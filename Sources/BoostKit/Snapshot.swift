@@ -18,6 +18,7 @@ public enum Snapshot {
     @MainActor
     public static func run(to directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        RenderMode.offscreen = true
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         // The render borrows a few settings. They are put back before exit so

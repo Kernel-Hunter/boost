@@ -328,7 +328,7 @@ private struct SidebarItem: View {
     @ViewBuilder private func pill<Label: View>(_ label: Label) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
         if selected {
-            if #available(macOS 26, *) {
+            if #available(macOS 26, *), !RenderMode.offscreen {
                 label.boostGlass(cornerRadius: Radius.small, tint: Color.brandStrong, interactive: true)
             } else {
                 label.background(shape.fill(Color.brandStrong.gradient))

@@ -64,7 +64,7 @@ private struct BoostGlassModifier: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         #if compiler(>=6.2)
-        if #available(macOS 26, *), !reduceTransparency {
+        if #available(macOS 26, *), !reduceTransparency, !RenderMode.offscreen {
             content.glassEffect(glass, in: shape)
         } else {
             material(content, shape)
@@ -135,7 +135,7 @@ struct BoostGlassContainer<Content: View>: View {
 
     var body: some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             GlassEffectContainer(spacing: spacing) { content }
         } else {
             content
@@ -152,7 +152,7 @@ extension View {
     /// Glass button, or a bordered one on earlier systems.
     @ViewBuilder func boostButton() -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             buttonStyle(.glass)
         } else {
             buttonStyle(.bordered)
@@ -166,7 +166,7 @@ extension View {
     /// prominent button. Pass `.red` for the destructive one.
     @ViewBuilder func boostProminentButton(tint: Color = .brandStrong) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             buttonStyle(.glassProminent).tint(tint)
         } else {
             buttonStyle(.borderedProminent).tint(tint)
@@ -405,7 +405,7 @@ struct FloatingBar<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             BoostGlassContainer(spacing: 12) {
                 HStack(spacing: 10) { content }
             }
@@ -441,7 +441,7 @@ struct InfoPill<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             content
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .boostGlassCapsule()
@@ -457,7 +457,7 @@ extension View {
     /// that the bar is a plain inset and the rows stop above it.
     @ViewBuilder func boostBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *) {
+        if #available(macOS 26, *), !RenderMode.offscreen {
             safeAreaBar(edge: .bottom, spacing: 0) { bar() }
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) { bar() }
@@ -466,4 +466,13 @@ extension View {
         safeAreaInset(edge: .bottom, spacing: 0) { bar() }
         #endif
     }
+}
+
+/// `--snapshot` draws views into a bitmap from an offscreen window. Liquid Glass
+/// samples what is behind it through the window server, and there is nothing
+/// there, so on macOS 26 and later the glass comes out blank. While this is on,
+/// every glass surface uses its material fallback instead.
+@MainActor
+enum RenderMode {
+    static var offscreen = false
 }
