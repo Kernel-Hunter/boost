@@ -127,12 +127,18 @@ enum SystemScan {
     /// a window that small is reached eventually. Without this set that costs an
     /// unbounded loop appending forever — on an app whose entire job is
     /// reclaiming memory, the failure would be exhausting it.
-    static func descendants(of root: pid_t, children: [pid_t: [pid_t]]) -> [pid_t] {
+    ///
+    /// `stopAt` holds pids that own a row of their own, such as another running
+    /// app launched from inside this one's tree. Those and everything under them
+    /// are left out, so no process counts toward two rows.
+    static func descendants(of root: pid_t, children: [pid_t: [pid_t]],
+                            stopAt: Set<pid_t> = []) -> [pid_t] {
         var found: [pid_t] = []
         var seen: Set<pid_t> = [root]
         var queue = children[root] ?? []
         while let next = queue.popLast() {
             guard seen.insert(next).inserted else { continue }
+            if stopAt.contains(next) { continue }
             found.append(next)
             queue.append(contentsOf: children[next] ?? [])
         }
@@ -161,6 +167,7 @@ enum SystemScan {
         // their owner instead of listing them as mystery entries.
         let helperSuffixes = [" Web Content", " Networking", " Graphics and Media"]
         var deferredHelpers: [(owner: String, app: NSRunningApplication)] = []
+        let ownRows = Set(running.map(\.processIdentifier))
 
         for app in running {
             let name = app.localizedName ?? "Unknown"
@@ -183,7 +190,7 @@ enum SystemScan {
                 category = isApple ? .system : .agent
             }
 
-            var pids = [pid] + descendants(of: pid, children: children)
+            var pids = [pid] + descendants(of: pid, children: children, stopAt: ownRows)
             pids = pids.filter { procs[$0] != nil }
             claimed.formUnion(pids)
 

@@ -29,6 +29,14 @@ struct ProcessTreeTests {
         #expect(Set(SystemScan.descendants(of: 3, children: tree)) == [5, 6])
     }
 
+    @Test("A process that owns its own row is not folded into its parent")
+    func stopsAtOwnRows() {
+        // 3 is another running app launched from inside 1's tree. It and its
+        // children 5 and 6 belong to its own row only.
+        let found = Set(SystemScan.descendants(of: 1, children: tree, stopAt: [3]))
+        #expect(found == [2, 4])
+    }
+
     @Test("A leaf has no descendants")
     func leafHasNone() {
         #expect(SystemScan.descendants(of: 6, children: tree).isEmpty)
