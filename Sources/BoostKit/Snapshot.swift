@@ -53,7 +53,26 @@ public enum Snapshot {
                 // The app scans this tab only when you press Scan, so the
                 // render does it for you. The list shows real files from this
                 // Mac, so check it before it goes anywhere public.
-                if tab == .largeFiles { LargeFileEngine.shared.scan() }
+                // The disk, projects and model scans can outlast any fixed
+                // settle time on a Mac with big caches, which left the Disk tab
+                // on "Measuring…". Wait for them to finish instead.
+                var waitFor: (@MainActor () -> Bool)?
+                switch tab {
+                case .largeFiles:
+                    LargeFileEngine.shared.scan()
+                    waitFor = { !LargeFileEngine.shared.scanning }
+                case .disk:
+                    DiskEngine.shared.scan()
+                    waitFor = { !DiskEngine.shared.scanning }
+                case .projects:
+                    ProjectEngine.shared.scan()
+                    waitFor = { !ProjectEngine.shared.scanning }
+                case .aiModels:
+                    ModelEngine.shared.scan()
+                    waitFor = { !ModelEngine.shared.scanning }
+                default: break
+                }
+                if let waitFor { waitUntil(timeout: 120, waitFor) }
                 write(ContentView(), size: CGSize(width: 1040, height: 760),
                       name: "\(tab.rawValue)-\(label)", scheme: scheme,
                       settle: tab == .memory ? 3.0 : 12.0, to: directory)
@@ -61,6 +80,20 @@ public enum Snapshot {
         }
         restoreSettings()
         exit(0)
+    }
+
+    /// Runs the main run loop until `condition` is true or `timeout` seconds
+    /// pass. Returns whether the condition was met.
+    @MainActor
+    @discardableResult
+    static func waitUntil(timeout: TimeInterval, poll: TimeInterval = 0.1,
+                          _ condition: @MainActor () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() >= deadline { return false }
+            RunLoop.main.run(until: Date().addingTimeInterval(poll))
+        }
+        return true
     }
 
     @MainActor
