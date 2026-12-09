@@ -1,3 +1,5 @@
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Português (Brasil)](README.pt-BR.md) | [Русский](README.ru.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [العربية](README.ar.md)
+
 <div align="center">
 
 <img src="docs/images/icon.png" alt="Boost" width="112" height="112">
@@ -240,6 +242,9 @@ Use `Scripts/test.sh` rather than `swift test`. See
 messages blame the wrong thing. Issues and pull requests are welcome. The bug
 report form asks for a Copy Report from the popover, which makes memory problems
 much easier to track down.
+
+Translations are welcome, and corrections from native speakers are welcome as
+pull requests. The English README is the source.
 
 To regenerate the screenshots from the real views:
 
