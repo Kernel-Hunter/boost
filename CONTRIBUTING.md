@@ -71,6 +71,11 @@ Explain the problem, not the diff. A reader can see what changed; what they
 cannot see is what was wrong, why the obvious fix was wrong, and what
 convinced you it works now.
 
+## Translations
+
+Translations of the README are welcome, and corrections from native speakers are
+welcome as pull requests. The English `README.md` is the source.
+
 ## Releasing
 
 Maintainers: see [docs/releasing.md](docs/releasing.md). Pushing a tag builds
