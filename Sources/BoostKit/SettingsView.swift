@@ -46,6 +46,15 @@ public struct BoostSettingsView: View {
                 }
             }
 
+            Section("About") {
+                HStack {
+                    Text("Boost is free software.").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(StarText.star) { StarLinks.open() }
+                        .help(StarText.settingsHelp)
+                }
+            }
+
             Section("Sleeping apps") {
                 Toggle("Pause apps I leave alone", isOn: $autoPause.enabled)
                     .help("Freezes the apps listed below after they have been in the "

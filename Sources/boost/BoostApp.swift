@@ -9,7 +9,10 @@ struct BoostApp: App {
         if let directory = Snapshot.requestedDirectory() {
             MainActor.assumeIsolated { Snapshot.run(to: directory) }
         }
-        MainActor.assumeIsolated { Updates.shared.start() }
+        MainActor.assumeIsolated {
+            Updates.shared.start()
+            StarPromptController.shared.start()
+        }
     }
 
     var body: some Scene {
@@ -23,6 +26,7 @@ struct BoostApp: App {
             // Under the app name, next to About, where Mac apps put it.
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton()
+                StarOnGitHubButton()
             }
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { Engine.shared.refresh() }
