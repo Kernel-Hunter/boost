@@ -162,7 +162,7 @@ public struct BoostSettingsView: View {
     /// As tall as the content likes (about 820 points), but never taller than the
     /// screen has room for, and never so short the form is unusable. The form
     /// scrolls inside whatever this returns.
-    static func windowHeight(forScreenHeight screen: CGFloat) -> CGFloat {
+    nonisolated static func windowHeight(forScreenHeight screen: CGFloat) -> CGFloat {
         min(max(screen - 80, 360), 820)
     }
 
