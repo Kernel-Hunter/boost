@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// The app's real Settings window (⌘,), rather than configuration buried in
 /// a footer overflow menu. Everything here was already a setting before —
@@ -13,6 +14,16 @@ public struct BoostSettingsView: View {
     public init() {}
 
     public var body: some View {
+        // The form lays itself out at full height and an outer ScrollView does the
+        // scrolling. A grouped Form scrolling on its own did not, inside this window.
+        ScrollView { form.scrollDisabled(true) }
+            // The window is as tall as the content wants, but never taller than the
+            // screen. Past that the form scrolls. It used to be fixed to the content
+            // height, so on a short screen the bottom was cut off with no way to reach it.
+            .frame(width: 460, height: Self.idealHeight)
+    }
+
+    private var form: some View {
         Form {
             Section("General") {
                 Toggle("Start Boost at login", isOn: Binding(
@@ -141,8 +152,18 @@ public struct BoostSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Room left on the screen once the menu bar, Dock and title bar are out.
+    private static var idealHeight: CGFloat {
+        windowHeight(forScreenHeight: NSScreen.main?.visibleFrame.height ?? 800)
+    }
+
+    /// As tall as the content likes (about 820 points), but never taller than the
+    /// screen has room for, and never so short the form is unusable. The form
+    /// scrolls inside whatever this returns.
+    static func windowHeight(forScreenHeight screen: CGFloat) -> CGFloat {
+        min(max(screen - 80, 360), 820)
     }
 
     private var updateStatus: String {
