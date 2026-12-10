@@ -167,6 +167,7 @@ public struct BoostSettingsView: View {
     }
 
     private var updateStatus: String {
+        if let new = updates.availableVersion { return "Boost \(new) is available" }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         guard let last = updates.lastChecked else { return "Boost \(version)" }
         return "Boost \(version), last checked \(last.formatted(.relative(presentation: .named)))"

@@ -24,6 +24,29 @@ import Sparkle
 /// Every download is checked against the EdDSA key in Info.plist
 /// (`SUPublicEDKey`) before anything is replaced, so a feed or zip someone
 /// tampered with is refused.
+/// Sparkle shows the alert for a check it started itself (not one you clicked)
+/// at launch, or when the Mac has been idle for minutes. Otherwise it holds the
+/// alert until you next switch to the app. Boost lives in the menu bar for days,
+/// so that meant a new version could sit unseen until you opened Settings. This
+/// takes over the timing: when a check finds an update, `onUpdate` fires at once.
+@MainActor
+private final class UpdateReminders: NSObject, @preconcurrency SPUStandardUserDriverDelegate {
+    var onUpdate: (@MainActor (SUAppcastItem) -> Void)?
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool
+    ) -> Bool { false }
+
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState
+    ) {
+        guard !handleShowingUpdate, !state.userInitiated else { return }
+        onUpdate?(update)
+    }
+}
+
 @MainActor
 public final class Updates: ObservableObject {
     public static let shared = Updates()
@@ -54,6 +77,11 @@ public final class Updates: ObservableObject {
     /// Sparkle there only produces an error dialog about a missing SUFeedURL.
     public let isAvailable: Bool
 
+    /// Set when a check has found a newer version, for the Settings status line.
+    @Published public private(set) var availableVersion: String?
+
+    private let reminders: UpdateReminders
+    private var promptedVersions: Set<String> = []
     private let controller: SPUStandardUpdaterController
     private var isRunning = false
     private var watchers: Set<AnyCancellable> = []
@@ -61,8 +89,10 @@ public final class Updates: ObservableObject {
     private var updater: SPUUpdater { controller.updater }
 
     private init() {
+        let reminders = UpdateReminders()
+        self.reminders = reminders
         controller = SPUStandardUpdaterController(
-            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil)
+            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: reminders)
         isAvailable = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil
     }
 
@@ -70,6 +100,7 @@ public final class Updates: ObservableObject {
     /// with automatic checks off, or not yet agreed to, it schedules nothing.
     public func start() {
         guard isAvailable, !isRunning else { return }
+        reminders.onUpdate = { [weak self] update in self?.found(update) }
         controller.startUpdater()
         isRunning = true
 
@@ -97,6 +128,17 @@ public final class Updates: ObservableObject {
                 self.automaticallyChecks = value
             }
             .store(in: &watchers)
+    }
+
+    /// A check found a newer version. Say so right away, once per version per run:
+    /// bring Boost forward and let Sparkle show the release and the Install button.
+    /// "Remind Me Later" is respected until Boost is opened again, and the version
+    /// stays in the Settings status line meanwhile.
+    private func found(_ update: SUAppcastItem) {
+        availableVersion = update.displayVersionString
+        guard promptedVersions.insert(update.versionString).inserted else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        controller.checkForUpdates(nil)
     }
 
     /// Switching back to Boost counts as opening it. If the last check was over
