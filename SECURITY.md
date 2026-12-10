@@ -39,13 +39,12 @@ an exact version in `Package.swift`.
   is never set). Like any request it carries your IP address and a User-Agent
   with Boost's and Sparkle's version numbers. If you install an update, the zip
   is downloaded from GitHub Releases.
-- **When.** Never on the first launch. On the second launch Sparkle asks
-  whether to check automatically; say no and nothing is sent unless you click
-  Check for Updates. Say yes and it checks about once a day.
+- **When.** When Boost opens, and then about once a day. If a newer version
+  exists, Boost tells you and shows an Install button.
 - **How to turn it off.** Settings, Updates, "Check for updates
   automatically".
-- **What gets installed.** Nothing without your click. Automatic installs are
-  disabled (`SUAllowsAutomaticUpdates` is off). Every update zip must carry an
+- **What gets installed.** Nothing without your click, unless you turn on
+  "Install updates automatically" in Settings. It is off by default. Every update zip must carry an
   EdDSA signature that matches the public key built into the app
   (`SUPublicEDKey`), or Sparkle refuses it before replacing anything. The
   private key never leaves the maintainer's Mac and is not stored in GitHub, so

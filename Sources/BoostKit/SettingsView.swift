@@ -34,8 +34,12 @@ public struct BoostSettingsView: View {
             if updates.isAvailable {
                 Section("Updates") {
                     Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
-                        .help("Once a day, Boost asks GitHub whether a newer version exists. "
-                            + "Nothing is installed until you click Install.")
+                        .help("When Boost opens and about once a day, it asks GitHub whether a "
+                            + "newer version exists.")
+                    Toggle("Install updates automatically", isOn: $updates.automaticallyInstalls)
+                        .disabled(!updates.automaticallyChecks)
+                        .help("Off by default. When on, a new version downloads and installs "
+                            + "in the background without asking.")
                     HStack {
                         Text(updateStatus)
                             .font(.caption).foregroundStyle(.secondary)

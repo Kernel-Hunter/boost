@@ -9,14 +9,13 @@ import Sparkle
 /// reads a small feed (`SUFeedURL` in Info.plist), and when it lists a newer
 /// version it shows the release and an Install button.
 ///
-/// What it does not do on its own, on purpose:
-/// - It does not check anything until the person says yes. Sparkle asks on the
-///   second launch, not the first, and nothing goes over the network before
-///   that answer. Info.plist leaves `SUEnableAutomaticChecks` unset so that
-///   prompt happens; setting it would decide for them.
-/// - It never installs without a click. `SUAllowsAutomaticUpdates` is off in
-///   Info.plist, which also removes the "install automatically" checkbox from
-///   Sparkle's prompt.
+/// How it behaves:
+/// - It checks when Boost opens and then about once a day
+///   (`SUEnableAutomaticChecks` is on in Info.plist). If a newer version
+///   exists, Sparkle shows the release notes and an Install button.
+/// - It never installs without a click, until you turn on "Install updates
+///   automatically" in Settings (or tick the same box in Sparkle's window).
+///   `SUAllowsAutomaticUpdates` is on so that choice exists; the default stays off.
 /// - It sends no system profile. `SUEnableSystemProfiling` is never set.
 ///
 /// Every download is checked against the EdDSA key in Info.plist
@@ -36,6 +35,14 @@ public final class Updates: ObservableObject {
         didSet {
             guard isRunning, automaticallyChecks != updater.automaticallyChecksForUpdates else { return }
             updater.automaticallyChecksForUpdates = automaticallyChecks
+        }
+    }
+
+    /// Download and install updates without asking each time. Off until chosen.
+    @Published public var automaticallyInstalls = false {
+        didSet {
+            guard isRunning, automaticallyInstalls != updater.automaticallyDownloadsUpdates else { return }
+            updater.automaticallyDownloadsUpdates = automaticallyInstalls
         }
     }
 
@@ -67,6 +74,16 @@ public final class Updates: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] in self?.canCheck = $0 }
             .store(in: &watchers)
+        updater.publisher(for: \.automaticallyDownloadsUpdates)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] value in
+                guard let self, self.automaticallyInstalls != value else { return }
+                self.automaticallyInstalls = value
+            }
+            .store(in: &watchers)
+        // Tell the person about a new version when they open Boost, not up to a
+        // day later. A background check shows a window only if there is an update.
+        if updater.automaticallyChecksForUpdates { updater.checkForUpdatesInBackground() }
         updater.publisher(for: \.automaticallyChecksForUpdates)
             .receive(on: RunLoop.main)
             .sink { [weak self] value in

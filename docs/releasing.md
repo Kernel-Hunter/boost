@@ -44,10 +44,12 @@ Boost uses [Sparkle](https://sparkle-project.org) 2, pinned in
 `Package.swift`. The app reads `SUFeedURL` (the appcast above) and
 `SUPublicEDKey` from its Info.plist, both set in `Scripts/build.sh`.
 
-- **Nothing is checked until the user agrees.** Sparkle asks on the second
-  launch whether to check automatically. "Check for Updates…" in the Boost
-  menu and the toggle in Settings work at any time.
-- **Nothing is installed without a click.** `SUAllowsAutomaticUpdates` is off.
+- **Boost checks when it opens, then about once a day.**
+  `SUEnableAutomaticChecks` is on. A person can turn it off in Settings, and
+  "Check for Updates…" in the Boost menu works at any time.
+- **Nothing is installed without a click, unless the person opts in.**
+  `SUAllowsAutomaticUpdates` is on so Settings can offer "Install updates
+  automatically", but the default is off.
 - **Every update must be signed with our EdDSA key.** The app refuses a zip
   whose signature does not match the public key it shipped with, before it
   replaces anything.
