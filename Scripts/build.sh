@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 
 # One place. The release workflow reads it from here rather than being told
 # separately, so a tag and a bundle cannot disagree about what they are.
-VERSION="1.5.4"
+VERSION="1.5.5"
 
 # Where the app looks for new versions, and the key every update must be
 # signed with. The feed is docs/appcast.xml, served by the project's GitHub
@@ -94,6 +94,7 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>SUFeedURL</key><string>$FEED_URL</string>
   <key>SUPublicEDKey</key><string>$ED_PUBLIC_KEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>3600</integer>
   <key>SUAllowsAutomaticUpdates</key><true/>
 </dict></plist>
 PLIST

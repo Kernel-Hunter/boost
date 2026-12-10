@@ -52,8 +52,8 @@ builds with the Command Line Tools, so Xcode is not required.
 ### Updating
 
 From 1.5.0 on, Boost updates itself. Choose Check for Updates… in the Boost
-menu, or let it check once a day (it asks the second time you open it). When a
-new version is out you see what changed and click Install. There is nothing to
+menu, or let it check when Boost opens and about once an hour. When a new version
+is out you see what changed and click Install. There is nothing to
 delete or download by hand, and this works the same if you installed with
 Homebrew.
 

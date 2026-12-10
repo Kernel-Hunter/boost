@@ -45,7 +45,7 @@ public struct BoostSettingsView: View {
             if updates.isAvailable {
                 Section("Updates") {
                     Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
-                        .help("When Boost opens and about once a day, it asks GitHub whether a "
+                        .help("When Boost opens and about once an hour, it asks GitHub whether a "
                             + "newer version exists.")
                     Toggle("Install updates automatically", isOn: $updates.automaticallyInstalls)
                         .disabled(!updates.automaticallyChecks)

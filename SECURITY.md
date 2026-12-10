@@ -39,7 +39,7 @@ an exact version in `Package.swift`.
   is never set). Like any request it carries your IP address and a User-Agent
   with Boost's and Sparkle's version numbers. If you install an update, the zip
   is downloaded from GitHub Releases.
-- **When.** When Boost opens, and then about once a day. If a newer version
+- **When.** When Boost opens, when you switch back to it, and about once an hour. If a newer version
   exists, Boost tells you and shows an Install button.
 - **How to turn it off.** Settings, Updates, "Check for updates
   automatically".

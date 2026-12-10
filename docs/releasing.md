@@ -44,7 +44,7 @@ Boost uses [Sparkle](https://sparkle-project.org) 2, pinned in
 `Package.swift`. The app reads `SUFeedURL` (the appcast above) and
 `SUPublicEDKey` from its Info.plist, both set in `Scripts/build.sh`.
 
-- **Boost checks when it opens, then about once a day.**
+- **Boost checks when it opens, when you switch back to it, and about once an hour.**
   `SUEnableAutomaticChecks` is on. A person can turn it off in Settings, and
   "Check for Updates…" in the Boost menu works at any time.
 - **Nothing is installed without a click, unless the person opts in.**

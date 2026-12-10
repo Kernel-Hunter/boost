@@ -10,7 +10,10 @@ import Sparkle
 /// version it shows the release and an Install button.
 ///
 /// How it behaves:
-/// - It checks when Boost opens and then about once a day
+/// - It checks when Boost opens, when you switch back to it, and about once
+///   an hour (`SUScheduledCheckInterval`, Sparkle's minimum). Boost lives in the
+///   menu bar for days, so a check only at launch would miss every release made
+///   after it started.
 ///   (`SUEnableAutomaticChecks` is on in Info.plist). If a newer version
 ///   exists, Sparkle shows the release notes and an Install button.
 /// - It never installs without a click, until you turn on "Install updates
@@ -84,6 +87,9 @@ public final class Updates: ObservableObject {
         // Tell the person about a new version when they open Boost, not up to a
         // day later. A background check shows a window only if there is an update.
         if updater.automaticallyChecksForUpdates { updater.checkForUpdatesInBackground() }
+        NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in self?.checkIfStale() }
+            .store(in: &watchers)
         updater.publisher(for: \.automaticallyChecksForUpdates)
             .receive(on: RunLoop.main)
             .sink { [weak self] value in
@@ -91,6 +97,15 @@ public final class Updates: ObservableObject {
                 self.automaticallyChecks = value
             }
             .store(in: &watchers)
+    }
+
+    /// Switching back to Boost counts as opening it. If the last check was over
+    /// an hour ago, look again, so a release made while Boost was running shows
+    /// up now and not at the next scheduled check.
+    private func checkIfStale() {
+        guard isRunning, updater.automaticallyChecksForUpdates else { return }
+        if let last = updater.lastUpdateCheckDate, Date().timeIntervalSince(last) < 3600 { return }
+        updater.checkForUpdatesInBackground()
     }
 
     /// The "Check for Updates…" action. Boost is often in the background when
