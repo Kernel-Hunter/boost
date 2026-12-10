@@ -186,6 +186,14 @@ download sends (your IP address, and a User-Agent naming Boost's version). It
 happens only after you say yes to automatic checks, or when you click Check for
 Updates. Turn it off in Settings, under Updates. See [SECURITY.md](SECURITY.md).
 
+Once, after real use (your third launch, or about a minute of active use with
+Boost in front), a small card asks for a GitHub star. It never takes focus,
+stays about nine seconds and makes no network request: the button opens the
+repository in your browser. Remind me later brings it back once, after three
+more launches or three days. Not now ends it for good. The only record is a
+counter in Boost's own preferences. **Star on GitHub** stays in the Boost menu
+and in Settings.
+
 </details>
 
 <details>

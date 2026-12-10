@@ -43,10 +43,18 @@ public enum Snapshot {
 
         for scheme in [ColorScheme.dark, ColorScheme.light] {
             let label = scheme == .dark ? "dark" : "light"
-            write(MenuBarContent(), size: nil, name: "popover-\(label)", scheme: scheme, settle: 0.5, to: directory)
+            let cardOnly = CommandLine.arguments.contains("--star-card-only")
+            if !cardOnly {
+                write(MenuBarContent(), size: nil, name: "popover-\(label)", scheme: scheme, settle: 0.5, to: directory)
+            }
 
             write(BoostSettingsView(), size: CGSize(width: 460, height: 760),
                   name: "settings-\(label)", scheme: scheme, settle: 0.5, to: directory)
+
+            write(StarCard(snoozed: false, onStar: {}, onLater: {}, onDismiss: {}, onHover: { _ in }).padding(24),
+                  size: nil, name: "star-card-\(label)", scheme: scheme, settle: 0.5, to: directory)
+            // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.
+            if cardOnly { continue }
 
             for tab in Tab.allCases {
                 UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
