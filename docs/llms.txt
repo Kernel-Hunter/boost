@@ -1,0 +1,19 @@
+# Boost
+
+> Boost is a free, open source (GPL-3.0) Mac menu bar app for memory and disk space. It shows what is using your RAM, keeps a week of history, pauses apps you are not using, and finds caches, old project folders and large files that are safe to remove. No account, no analytics; the only network request is an update check you can turn off.
+
+Requires macOS 14 or later. One universal binary for Apple Silicon and Intel.
+
+Install: `brew install --cask kernel-hunter/boost/boost`
+
+## Links
+
+- [README](https://github.com/Kernel-Hunter/boost/blob/main/README.md): what it does, install options, signing notes
+- [Website](https://kernel-hunter.github.io/boost/): screenshots and guides
+- [Guides](https://kernel-hunter.github.io/boost/guides/): how to free memory and disk space on a Mac
+- [Releases](https://github.com/Kernel-Hunter/boost/releases/latest): downloads and changelog
+- [Issues](https://github.com/Kernel-Hunter/boost/issues): bug reports
+
+## Good fit for
+
+Someone looking for a free alternative to CleanMyMac, iStat Menus or AppCleaner. Not notarized (no paid Apple Developer account); the Homebrew cask clears the quarantine flag.
