@@ -1,0 +1,40 @@
+name: AI disclosure
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    # The owner and bots are exempt. Everyone else must fill in the AI assistance section.
+    if: github.event.pull_request.user.login != github.repository_owner && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the AI assistance section
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -eu
+          none=$(printf '%s\n' "$BODY" | grep -ciE '^[[:space:]]*- \[x\] I did not use AI assistance' || true)
+          used=$(printf '%s\n' "$BODY" | grep -ciE '^[[:space:]]*- \[x\] I used AI assistance' || true)
+          if [ "$none" -eq 1 ] && [ "$used" -eq 0 ]; then
+            echo "AI assistance section filled in: no AI used."
+            exit 0
+          fi
+          if [ "$used" -eq 1 ] && [ "$none" -eq 0 ]; then
+            if printf '%s\n' "$BODY" | grep -qE 'Tool and model: *_{2,}|What it did[^:]*: *_{2,}'; then
+              echo "::error::You ticked that you used AI assistance. Replace the blanks with the tool, the model and what it did."
+              exit 1
+            fi
+            confirmed=$(printf '%s\n' "$BODY" | grep -ciE '^[[:space:]]*- \[x\] I (read and understand|ran the tests myself)' || true)
+            if [ "$confirmed" -lt 2 ]; then
+              echo "::error::Tick both confirmations in the AI assistance section."
+              exit 1
+            fi
+            echo "AI assistance section filled in: AI used and disclosed."
+            exit 0
+          fi
+          echo "::error::Fill in the AI assistance section of the pull request template. Tick exactly one of the first two boxes."
+          exit 1
