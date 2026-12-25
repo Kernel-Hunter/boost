@@ -69,6 +69,7 @@ Falls du die zip trotzdem heruntergeladen hast: Klicke unter macOS 14 mit der re
 | | |
 | --- | --- |
 | **Popover in der Menüleiste** | Speicherdruck, ein kurzer Verlauf, Swap, gecachter und komprimierter Speicher und die fünf Apps mit dem höchsten Verbrauch. Zeige auf eine, um sie zu pausieren oder zu beenden. Free Memory ist einen Klick entfernt. |
+| **Verwaiste Prozesse** | Findet MCP-Server, Dev-Server, Coding-Agenten und andere Werkzeuge, die nach dem Schließen von Terminal oder App weiterlaufen (in der App Stray Processes). Zeigt Speicher, Projektordner und Befehl. Nichts ist vorausgewählt, Dienste von launchd oder `brew services` werden nicht aufgeführt. |
 | **Eine Woche Verlauf** | Eine Messung pro Minute, sieben Tage lang. Als Diagramm über 2 Stunden, 24 Stunden oder 7 Tage, mit Spitzenwert, Durchschnitt und der Häufigkeit, mit der dein Mac in den Swap ging. |
 | **Pausieren statt beenden** | Friert eine App und ihre Hilfsprozesse ein. Keine CPU-Last, der Zustand bleibt erhalten, und es geht genau dort weiter, wo es stand. Apps lassen sich nach 5 bis 60 Minuten im Hintergrund automatisch pausieren. |
 | **Hinweise, die etwas bedeuten** | Eine Benachrichtigung, wenn der Swap 1, 2 oder 4 GB überschreitet oder der Speicher eine volle Minute lang knapp bleibt. Sie nennt die App mit dem höchsten Verbrauch. Kurze Spitzen werden ignoriert. |

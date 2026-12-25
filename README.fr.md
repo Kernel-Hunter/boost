@@ -69,6 +69,7 @@ Si vous avez quand même téléchargé le zip : sous macOS 14, faites un clic dr
 | | |
 | --- | --- |
 | **Popover de la barre des menus** | Pression mémoire, un court graphique, swap, mémoire en cache et compressée, et les cinq apps qui en utilisent le plus. Pointez l'une d'elles pour la mettre en pause ou la quitter. Free Memory est à un clic. |
+| **Processus orphelins** | Trouve les serveurs MCP, serveurs de développement, agents de code et autres outils encore actifs après la fermeture de leur terminal ou app (Stray Processes dans l’interface). Affiche la mémoire, le dossier du projet et la commande de chacun. Rien n’est coché d’avance, et les services de launchd ou `brew services` ne sont pas listés. |
 | **Une semaine d'historique** | Une mesure par minute pendant sept jours. Affichez-la sur 2 heures, 24 heures ou 7 jours, avec le pic, la moyenne et le nombre de fois où votre Mac est passé en swap. |
 | **Mettre en pause, pas quitter** | Fige une app et ses processus auxiliaires. Pas de CPU, l'état est conservé et la reprise se fait exactement là où elle s'était arrêtée. Mettez les apps en pause automatiquement après 5 à 60 minutes en arrière-plan. |
 | **Des alertes qui ont du sens** | Une notification quand le swap dépasse 1, 2 ou 4 Go, ou quand la mémoire reste tendue pendant une minute entière. Elle nomme l'app qui en utilise le plus. Les pics brefs sont ignorés. |

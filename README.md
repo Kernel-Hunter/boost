@@ -22,7 +22,7 @@ It lives in your menu bar, shows what is really using your RAM, pauses apps you 
 
 <br>
 
-<img src="docs/images/memory.png" alt="Boost's Memory tab: a pressure gauge, a history chart, and running apps grouped with their helper processes" width="820">
+<img src="docs/images/memory.png" alt="Boost's Memory tab: a pressure gauge, one bar splitting memory into app, wired, compressed, cached and free, a history chart, and running apps grouped with their helper processes" width="820">
 
 </div>
 
@@ -97,6 +97,11 @@ dark mode, and Liquid Glass on macOS 26. Older systems get a plain material look
 
 ## Screenshots
 
+<p align="center">
+  <img src="docs/images/strays.png" alt="Boost's Stray Processes tab: an MCP server and a dev server still running after their terminal closed, each with its memory, project folder and command" width="820"><br>
+  <sub><b>Stray Processes</b>: what your terminal left running</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%"><img src="docs/images/disk.png" alt="Boost's Disk tab: reclaimable caches with an explanation of each and nothing ticked by default"></td>
@@ -108,7 +113,7 @@ dark mode, and Liquid Glass on macOS 26. Older systems get a plain material look
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/uninstall.png" alt="Boost's Uninstall tab: a searchable list of installed apps with sizes and when each was last used"></td>
-    <td width="50%" align="center"><img src="docs/images/popover.png" alt="Boost's menu bar popover: a memory pressure gauge, a graph, the apps using the most memory, and free disk space" width="240"></td>
+    <td width="50%" align="center"><img src="docs/images/popover.png" alt="Boost's menu bar popover: a memory pressure gauge and bar, a graph, the apps using the most memory, and free disk space" width="240"></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Uninstall</b>: leftovers listed before anything moves</sub></td>
