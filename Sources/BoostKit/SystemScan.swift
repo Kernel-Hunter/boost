@@ -20,6 +20,16 @@ enum SystemScan {
     @MainActor
     final class Sampler {
         static let shared = Sampler()
+        /// The stray finder's own, so its scans do not shorten the interval
+        /// the CPU figures on the Memory tab are measured over.
+        static let strays = Sampler()
+
+        /// CPU times come in Mach units, which are nanoseconds only on Intel.
+        private let nanosPerTick: Double = {
+            var t = mach_timebase_info_data_t()
+            mach_timebase_info(&t)
+            return Double(t.numer) / Double(max(t.denom, 1))
+        }()
 
         private var pathCache: [pid_t: (start: Int, path: String)] = [:]
         private var prevCPU: [pid_t: UInt64] = [:]
@@ -91,10 +101,10 @@ enum SystemScan {
                     // drops compressed pages, so an idle process looks tiny.
                     rss = ri.ri_phys_footprint
                     known = true
-                    let total = ri.ri_user_time &+ ri.ri_system_time      // nanoseconds, cumulative
+                    let total = ri.ri_user_time &+ ri.ri_system_time      // Mach units, cumulative
                     cpuNow[pid] = total
                     if let was = prevCPU[pid], total >= was {
-                        cpuPct = Double(total - was) / (elapsed * 1_000_000_000) * 100
+                        cpuPct = Double(total - was) * nanosPerTick / (elapsed * 1_000_000_000) * 100
                     }
                 }
 
@@ -343,6 +353,22 @@ enum SystemScan {
 
     // MARK: - Memory
 
+    /// Page counts to bytes, the way Activity Monitor adds them up: app memory
+    /// is the anonymous pages that cannot be thrown away, cached files are the
+    /// file-backed and purgeable ones.
+    static func memStats(total: UInt64, page: UInt64, free: UInt64, speculative: UInt64,
+                         wired: UInt64, compressor: UInt64, internalPages: UInt64,
+                         external: UInt64, purgeable: UInt64) -> MemStats {
+        var m = MemStats()
+        m.total = total
+        m.free = (free - min(speculative, free)) * page
+        m.wired = wired * page
+        m.compressed = compressor * page
+        m.cached = (external + purgeable) * page
+        m.used = (internalPages - min(purgeable, internalPages)) * page + m.wired + m.compressed
+        return m
+    }
+
     /// Same reading, named so the off-main-actor reclaim loop can call it
     /// without pretending it is UI work.
     static func memoryNonIsolated() -> MemStats { memory() }
@@ -365,14 +391,12 @@ enum SystemScan {
         var pageSize: vm_size_t = 0
         guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS else { return m }
         let page = UInt64(pageSize)
-        m.free       = UInt64(vmStats.free_count) * page
-        m.compressed = UInt64(vmStats.compressor_page_count) * page
-        m.cached     = (UInt64(vmStats.inactive_count) + UInt64(vmStats.purgeable_count)
-                        + UInt64(vmStats.speculative_count)) * page
-        let wired    = UInt64(vmStats.wire_count) * page
-        let active   = UInt64(vmStats.active_count) * page
-        m.wired      = wired
-        m.used       = active + wired + m.compressed
+        m = memStats(total: m.total, page: page,
+                     free: UInt64(vmStats.free_count), speculative: UInt64(vmStats.speculative_count),
+                     wired: UInt64(vmStats.wire_count), compressor: UInt64(vmStats.compressor_page_count),
+                     internalPages: UInt64(vmStats.internal_page_count),
+                     external: UInt64(vmStats.external_page_count),
+                     purgeable: UInt64(vmStats.purgeable_count))
 
         var usage = xsw_usage()
         var size = MemoryLayout<xsw_usage>.size

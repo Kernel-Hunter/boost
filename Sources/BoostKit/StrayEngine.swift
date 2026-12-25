@@ -10,9 +10,10 @@ public final class StrayEngine: ObservableObject {
         find: {
             // The process table comes from the main actor; launchctl and the
             // per-process reads must not hold the window up.
-            let samples = SystemScan.sampleProcesses()
+            let samples = SystemScan.Sampler.strays.sample()
+            let keep = Engine.shared.keepList
             return await Task.detached(priority: .userInitiated) {
-                StrayScan.strays(samples: samples)
+                StrayScan.strays(samples: samples, keep: keep)
             }.value
         },
         startSec: { StrayScan.startSec(of: $0) },
@@ -88,9 +89,14 @@ public final class StrayEngine: ObservableObject {
         for old in ticked {
             guard let stray = now.first(where: { $0.id == old.id && $0.startSec == old.startSec })
             else { continue }
-            for pid in stray.pids {
-                guard let start = startSec(pid), send(pid, start, SIGTERM) else { continue }
-                asked.append(Survivor(pid: pid, startSec: start, name: stray.name))
+            // Only what was on screen when it was ticked, each checked against
+            // the start time it had then.
+            for member in old.members where stray.pids.contains(member.pid) {
+                guard startSec(member.pid) == member.startSec,
+                      send(member.pid, member.startSec, SIGTERM) else { continue }
+                // A paused process cannot act on the request until it is woken.
+                _ = send(member.pid, member.startSec, SIGCONT)
+                asked.append(Survivor(pid: member.pid, startSec: member.startSec, name: stray.name))
             }
         }
         try? await Task.sleep(for: grace)

@@ -44,8 +44,16 @@ struct Stray: Identifiable, Equatable, Sendable {
     let command: String
     let folder: String?
     let started: Date
-    let pids: [pid_t]
+    /// The stray and what it started, each with the start time it was listed
+    /// with, which is what proves a pid is still the same process.
+    let members: [Member]
     let bytes: UInt64
+
+    struct Member: Equatable, Sendable {
+        let pid: pid_t
+        let startSec: Int
+    }
+    var pids: [pid_t] { members.map(\.pid) }
 }
 
 /// Decides what counts as a stray: a developer process whose parent has gone,
@@ -83,14 +91,18 @@ enum Strays {
         let arg0 = ((p.args.first ?? "") as NSString).lastPathComponent.lowercased()
         let names = [leaf.lowercased(), arg0]
         let line = p.args.joined(separator: " ").lowercased()
+        // These outlive their terminal on purpose and look after other work.
+        if line.contains("god daemon") || line.contains("gradledaemon") { return nil }
 
         if names.contains(where: agents.contains)
             || p.path.contains("/claude/versions/") || line.contains("@anthropic-ai/claude-code") {
             return .agent
         }
-        if runsMCP(p) { return .mcpServer }
+        // What a program is given counts only if it is a language runtime: an
+        // rsync or ffmpeg job on a file named "mcp" is not a server.
         guard names.contains(where: { runtimes.contains($0) || $0.hasPrefix("python") })
-        else { return nil }
+        else { return names.contains { $0.contains("mcp") } ? .mcpServer : nil }
+        if runsMCP(p) { return .mcpServer }
         if devServerMarks.contains(where: line.contains) { return .devServer }
         return .tool
     }
@@ -123,26 +135,56 @@ enum Strays {
         }
     }
 
-    /// Strays with their process trees, largest first. A stray found inside
-    /// another stray's tree is counted there and not listed again.
-    static func build(_ procs: [StrayProcess], rss: [pid_t: UInt64],
-                      uid: uid_t, now: Date) -> [Stray] {
+    /// Strays with their process trees, largest first. A tree with a terminal
+    /// anywhere in it is in use. Apps, launchd jobs, protected and kept programs
+    /// inside a tree are left alone, along with what they started.
+    static func build(_ procs: [StrayProcess], rss: [pid_t: UInt64], uid: uid_t, now: Date,
+                      keep: Set<String> = [], daemons: Set<String> = []) -> [Stray] {
         var children: [pid_t: [pid_t]] = [:]
-        for p in procs { children[p.ppid, default: []].append(p.pid) }
+        var byPID: [pid_t: StrayProcess] = [:]
+        for p in procs {
+            children[p.ppid, default: []].append(p.pid)
+            byPID[p.pid] = p
+        }
+
+        func untouchable(_ p: StrayProcess) -> Bool {
+            p.uid != uid || p.launchdManaged || keep.contains(p.path) || daemons.contains(p.path)
+                || (p.path.contains(".app/") && !p.path.contains("/Python.app/"))
+                || Guard.isProtected(id: p.path, name: (p.path as NSString).lastPathComponent)
+        }
 
         var out: [Stray] = []
         // Only direct children of launchd qualify, so no root can sit inside
         // another root's tree.
         for p in procs {
-            guard let kind = classify(p, uid: uid, now: now) else { continue }
-            let pids = [p.pid] + SystemScan.descendants(of: p.pid, children: children).sorted()
+            guard !keep.contains(p.path), !daemons.contains(p.path),
+                  let kind = classify(p, uid: uid, now: now) else { continue }
+            let tree = SystemScan.descendants(of: p.pid, children: children)
+            guard !tree.contains(where: { byPID[$0]?.hasTTY == true }) else { continue }
+            let spared = Set(tree.filter { byPID[$0].map(untouchable) ?? true })
+            let pids = [p.pid] + SystemScan.descendants(of: p.pid, children: children, stopAt: spared).sorted()
             out.append(Stray(
                 id: p.pid, startSec: p.startSec, kind: kind,
                 name: name(of: p), command: p.args.joined(separator: " "),
                 folder: p.folder, started: Date(timeIntervalSince1970: Double(p.startSec)),
-                pids: pids, bytes: pids.reduce(0) { $0 + (rss[$1] ?? 0) }))
+                members: pids.compactMap { byPID[$0].map { .init(pid: $0.pid, startSec: $0.startSec) } },
+                bytes: pids.reduce(0) { $0 + (rss[$1] ?? 0) }))
         }
         return out.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+    }
+
+    /// Programs that LaunchDaemons run as this user. `launchctl list` shows
+    /// only the login session's jobs, so these would look unmanaged.
+    static func daemonPrograms(in directory: URL, user: String) -> Set<String> {
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil)) ?? []
+        return Set(files.compactMap { file -> String? in
+            guard let data = try? Data(contentsOf: file),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
+                  let job = plist as? [String: Any], job["UserName"] as? String == user
+            else { return nil }
+            return job["Program"] as? String ?? (job["ProgramArguments"] as? [String])?.first
+        })
     }
 
     /// A short label: the script or module being run, else the program.

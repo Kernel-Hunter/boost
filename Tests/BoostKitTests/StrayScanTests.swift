@@ -76,4 +76,17 @@ struct StrayScanTests {
         let expected = Double(usage.ri_phys_footprint)
         #expect(abs(Double(shown) - expected) < expected * 0.15)
     }
+
+    /// The kernel reports CPU time in Mach units, not nanoseconds.
+    @MainActor
+    @Test("A busy process reads as busy")
+    func cpuUnits() {
+        let sampler = SystemScan.Sampler()
+        _ = sampler.sample()
+        let end = Date().addingTimeInterval(0.4)
+        var x = 0.0
+        while Date() < end { x += 1 }
+        #expect(x > 0)
+        #expect((sampler.sample()[getpid()]?.cpu ?? 0) > 50)
+    }
 }

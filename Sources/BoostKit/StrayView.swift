@@ -56,7 +56,7 @@ struct StrayView: View {
         if !engine.hasScanned { return "Looking…" }
         if engine.items.isEmpty { return "Everything running still has a parent." }
         return engine.selection.isEmpty
-            ? "Their terminal or app is gone. Nothing is ticked."
+            ? "What started them is gone. Some may be meant to run, so nothing is ticked."
             : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))"
     }
 

@@ -80,7 +80,8 @@ Security, and click Open Anyway next to the message about Boost.
 
 | | |
 | --- | --- |
-| **Menu bar popover** | Memory pressure, a short graph, swap, cached and compressed memory, and the five apps using the most. Point at one to pause or quit it. Free Memory is one click away. |
+| **Menu bar popover** | Memory pressure, one bar showing app, wired, compressed, cached and free memory, a short graph, swap, and the five apps using the most. Point at one to pause or quit it. Free Memory is one click away. |
+| **Stray processes** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds, its project folder and its command. Nothing is ticked until you tick it, and services run by launchd or `brew services` are never listed. |
 | **A week of history** | One reading a minute for seven days. Chart it over 2 hours, 24 hours or 7 days, with the peak, the average and how often your Mac went into swap. |
 | **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
 | **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |

@@ -141,8 +141,8 @@ enum Guard {
 
 struct MemStats {
     var total: UInt64 = 0
-    var used: UInt64 = 0          // app + wired + compressed
-    var cached: UInt64 = 0        // inactive + purgeable + speculative — reclaimable
+    var used: UInt64 = 0          // app + wired + compressed, as Activity Monitor
+    var cached: UInt64 = 0        // file-backed + purgeable, given up on demand
     var free: UInt64 = 0
     var compressed: UInt64 = 0
     var wired: UInt64 = 0

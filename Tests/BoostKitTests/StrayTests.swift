@@ -126,4 +126,66 @@ struct StrayTests {
         #expect(Strays.shortCommand("node server.js") == "node server.js")
         #expect(Strays.shortCommand("") == "")
     }
+
+    @Test("A backup or encode that merely names mcp is not an MCP server")
+    func mcpArgumentsOfOtherPrograms() {
+        for (path, args) in [("/opt/homebrew/bin/rsync", ["rsync", "-a", "/Users/x/mcp-notes/", "nas:b"]),
+                             ("/opt/homebrew/bin/ffmpeg", ["ffmpeg", "mcp-talk.mov"])] {
+            #expect(kind(proc(path: path, args: args)) == nil)
+        }
+    }
+
+    @Test("Daemons that manage other work are not strays")
+    func selfDaemonisers() {
+        #expect(kind(proc(args: ["PM2 v5.3.0: God Daemon (/Users/x/.pm2)"])) == nil)
+        #expect(kind(proc(path: "/opt/homebrew/bin/java",
+                          args: ["java", "org.gradle.launcher.daemon.bootstrap.GradleDaemon"])) == nil)
+    }
+
+    private func build(_ procs: [StrayProcess], keep: Set<String> = [], daemons: Set<String> = []) -> [Stray] {
+        Strays.build(procs, rss: [:], uid: 501, now: now, keep: keep, daemons: daemons)
+    }
+
+    @Test("A tree with someone's terminal in it is in use")
+    func childWithTerminal() {
+        #expect(build([proc(pid: 100), proc(pid: 101, ppid: 100, tty: true)]).isEmpty)
+    }
+
+    @Test("Apps, services and kept programs inside a tree are left out, with what they started")
+    func protectedChildren() {
+        let found = build([
+            proc(pid: 100),
+            proc(pid: 101, ppid: 100, path: "/Applications/Safari.app/Contents/MacOS/Safari"),
+            proc(pid: 102, ppid: 101),
+            proc(pid: 103, ppid: 100, launchd: true),
+            proc(pid: 104, ppid: 100, path: "/opt/homebrew/bin/redis-server"),
+            proc(pid: 105, ppid: 100),
+        ], keep: ["/opt/homebrew/bin/redis-server"])
+        #expect(found.first?.pids == [100, 105])
+    }
+
+    @Test("A program on the Keep list, or run by a system daemon, is never listed")
+    func keptAndDaemons() {
+        #expect(build([proc()], keep: ["/opt/homebrew/bin/node"]).isEmpty)
+        #expect(build([proc()], daemons: ["/opt/homebrew/bin/node"]).isEmpty)
+    }
+
+    @Test("Each process keeps the start time it was listed with")
+    func memberStartTimes() {
+        let found = build([proc(pid: 100, age: 3600), proc(pid: 101, ppid: 100, age: 600)])
+        #expect(found.first?.members.map(\.startSec) == [996_400, 999_400])
+    }
+
+    @Test("Programs that daemons run as this user are read from their plists")
+    func daemonPlists() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func write(_ name: String, _ plist: [String: Any]) throws {
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                .write(to: dir.appendingPathComponent(name))
+        }
+        try write("a.plist", ["UserName": "me", "ProgramArguments": ["/opt/x/node", "s.js"]])
+        try write("b.plist", ["UserName": "other", "Program": "/opt/y/node"])
+        #expect(Strays.daemonPrograms(in: dir, user: "me") == ["/opt/x/node"])
+    }
 }

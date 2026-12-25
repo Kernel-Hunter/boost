@@ -2,7 +2,7 @@ import SwiftUI
 
 /// One part of installed memory.
 struct MemSegment: Identifiable {
-    enum Kind: String, CaseIterable { case app, wired, compressed, cached, free }
+    enum Kind: String, CaseIterable { case app, wired, compressed, cached, free, other }
     let kind: Kind
     let bytes: UInt64
     var id: Kind { kind }
@@ -16,6 +16,7 @@ struct MemSegment: Identifiable {
         case .compressed: return Color(red: 0.95, green: 0.68, blue: 0.25)
         case .cached:     return .brand.opacity(0.35)
         case .free:       return .primary.opacity(0.10)
+        case .other:      return .primary.opacity(0.28)
         }
     }
 
@@ -24,8 +25,9 @@ struct MemSegment: Identifiable {
         case .app:        return "Memory your apps are working with"
         case .wired:      return "Held by macOS itself; it cannot be moved or compressed"
         case .compressed: return "Idle memory squeezed to take less room"
-        case .cached:     return "Kept in case it is needed again, given up when something else asks"
+        case .cached:     return "Files kept in case they are needed again, given up when something else asks"
         case .free:       return "Not in use"
+        case .other:      return "Held back by the system and not counted in any other part"
         }
     }
 }
@@ -38,12 +40,14 @@ extension MemStats {
         let compressedShown = min(compressed, taken)
         let wiredShown = min(wired, taken - compressedShown)
         let cachedShown = min(cached, total - taken)
+        let freeShown = min(free, total - taken - cachedShown)
         return [
             MemSegment(kind: .app, bytes: taken - compressedShown - wiredShown),
             MemSegment(kind: .wired, bytes: wiredShown),
             MemSegment(kind: .compressed, bytes: compressedShown),
             MemSegment(kind: .cached, bytes: cachedShown),
-            MemSegment(kind: .free, bytes: total - taken - cachedShown),
+            MemSegment(kind: .free, bytes: freeShown),
+            MemSegment(kind: .other, bytes: total - taken - cachedShown - freeShown),
         ]
     }
 }
@@ -87,7 +91,7 @@ struct MemoryBar: View {
 
     private func legend(_ parts: [MemSegment]) -> some View {
         HStack(spacing: 16) {
-            ForEach(parts) { part in
+            ForEach(parts.filter { $0.bytes > 0 }) { part in
                 HStack(spacing: 4) {
                     Circle().fill(part.color).frame(width: 6, height: 6)
                     Text(part.title).foregroundStyle(.secondary)

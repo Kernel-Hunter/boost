@@ -78,7 +78,7 @@ enum StrayScan {
 
     /// Arguments and folders are only read for processes that could qualify:
     /// orphans of this user, and their descendants.
-    static func strays(samples: [pid_t: ProcSample], now: Date = Date()) -> [Stray]? {
+    static func strays(samples: [pid_t: ProcSample], keep: Set<String> = [], now: Date = Date()) -> [Stray]? {
         guard let managed = launchdPIDs() else { return nil }
         let uid = getuid()
         var children: [pid_t: [pid_t]] = [:]
@@ -104,7 +104,9 @@ enum StrayScan {
         }
         var rss: [pid_t: UInt64] = [:]
         for p in procs { rss[p.pid] = samples[p.pid]?.rssBytes ?? 0 }
-        return Strays.build(procs, rss: rss, uid: uid, now: now)
+        return Strays.build(procs, rss: rss, uid: uid, now: now, keep: keep,
+                            daemons: Strays.daemonPrograms(
+                                in: URL(fileURLWithPath: "/Library/LaunchDaemons"), user: NSUserName()))
     }
 
     // MARK: - Signalling
