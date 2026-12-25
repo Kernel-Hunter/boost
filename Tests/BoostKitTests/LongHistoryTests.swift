@@ -212,6 +212,14 @@ struct AutoPauseTests {
         #expect(due([item("a", cpu: 40)], listed: ["a"], seen: seen).isEmpty)
     }
 
+    /// A browser or Electron app left in the background keeps using a few
+    /// percent. That is what this feature is for.
+    @Test("Background chatter does not count as busy")
+    func chatter() {
+        let seen = ["a": now.addingTimeInterval(-9999)]
+        #expect(due([item("a", cpu: 12)], listed: ["a"], seen: seen).count == 1)
+    }
+
     @Test("Does not pause what is already paused, or what it has never seen")
     func alreadyOrUnseen() {
         let seen = ["a": now.addingTimeInterval(-9999)]

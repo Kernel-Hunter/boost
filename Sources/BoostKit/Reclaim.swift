@@ -36,7 +36,7 @@ enum Reclaim {
     struct Outcome: Sendable {
         /// Bytes that stopped being spoken for.
         ///
-        /// Measured as the fall in `used` — active plus wired plus compressed —
+        /// Measured as the fall in `used` (app, wired and compressed memory),
         /// and deliberately not as the rise in `free`. Free is volatile: macOS
         /// hands reclaimed pages straight back out as cache, so a run that
         /// genuinely released half a gigabyte can leave `free` slightly lower

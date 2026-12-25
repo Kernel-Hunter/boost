@@ -17,8 +17,9 @@ public final class AutoPause: ObservableObject {
     /// An app doing real work, such as compiling or exporting, is not idle even
     /// when it is in the background. Playing audio or video, a call and many
     /// downloads show up as a power assertion rather than as CPU, so those
-    /// are checked separately.
-    static let busyCPU = 3.0
+    /// are checked separately. In percent of one core, summed over the app's
+    /// processes: browsers and Electron apps idle somewhere around 5 to 15.
+    static let busyCPU = 25.0
 
     @Published public var enabled: Bool = UserDefaults.standard.bool(forKey: "autoPauseEnabled") {
         didSet {
