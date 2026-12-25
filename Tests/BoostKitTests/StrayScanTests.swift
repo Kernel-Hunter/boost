@@ -89,4 +89,13 @@ struct StrayScanTests {
         #expect(x > 0)
         #expect((sampler.sample()[getpid()]?.cpu ?? 0) > 50)
     }
+
+    @Test("Asking launchd again and again leaves no files open")
+    func launchctlClosesItsPipes() {
+        func openFiles() -> Int { (0..<4096).count { fcntl(Int32($0), F_GETFD) != -1 } }
+        let before = openFiles()
+        for _ in 0..<60 { _ = StrayScan.launchdPIDs() }
+        // Three lists a call, so a leak of one pipe each would be 180.
+        #expect(openFiles() - before < 40)
+    }
 }

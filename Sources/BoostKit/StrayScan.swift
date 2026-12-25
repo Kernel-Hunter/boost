@@ -80,6 +80,9 @@ enum StrayScan {
         guard (try? task.run()) != nil else { return nil }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
+        // Closed by hand: where nothing drains an autorelease pool, as in a
+        // command line loop, these stay open until no more can be.
+        try? pipe.fileHandleForReading.close()
         guard task.terminationStatus == 0 else { return nil }
         return String(decoding: data, as: UTF8.self)
     }
