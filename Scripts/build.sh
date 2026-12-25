@@ -61,6 +61,13 @@ for arch in arm64 x86_64; do
 done
 echo "  universal binary: $SLICES"
 
+# Liquid Glass is compiled in only with the macOS 26 SDK. An older one builds
+# fine and ships an app without it, so CI must not produce such a build. The
+# symbols are the proof; the SDK number in the binary is not reliable.
+if [ -n "${CI:-}" ] && ! nm -u "$BUILD/Boost" | grep -i glasseffect >/dev/null; then
+  echo "error: built without Liquid Glass; build with the macOS 26 SDK or later" >&2; exit 1
+fi
+
 rm -rf "$STAGE"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources" "$STAGE/Contents/Frameworks"
 cp "$BUILD/Boost" "$STAGE/Contents/MacOS/Boost"
