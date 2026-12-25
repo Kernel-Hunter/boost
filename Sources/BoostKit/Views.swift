@@ -40,13 +40,14 @@ enum IconCache {
 // MARK: - Root
 
 public enum Tab: String, CaseIterable, Identifiable {
-    case memory, disk, projects, largeFiles, uninstall
+    case memory, strays, disk, projects, largeFiles, uninstall
     case aiModels
     public var id: String { rawValue }
 
     var title: String {
         switch self {
         case .memory:    return "Memory"
+        case .strays:    return "Stray Processes"
         case .disk:      return "Disk"
         case .projects:  return "Projects"
         case .largeFiles: return "Large Files"
@@ -58,6 +59,7 @@ public enum Tab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .memory:    return "memorychip"
+        case .strays:    return "moon.zzz"
         case .disk:      return "internaldrive"
         case .projects:  return "hammer"
         case .largeFiles: return "doc.text.magnifyingglass"
@@ -69,6 +71,7 @@ public enum Tab: String, CaseIterable, Identifiable {
     var help: String {
         switch self {
         case .memory:    return "Running apps and memory"
+        case .strays:    return "Developer processes left running after their terminal or app closed"
         case .disk:      return "Reclaimable disk space"
         case .projects:  return "Old build and dependency folders in your projects"
         case .largeFiles: return "The biggest files in your own folders"
@@ -115,6 +118,7 @@ public struct ContentView: View {
                 case .largeFiles: LargeFileView(engine: LargeFileEngine.shared)
                 case .uninstall: UninstallView()
                 case .aiModels: ModelView(engine: ModelEngine.shared)
+                case .strays: StrayView(engine: StrayEngine.shared)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

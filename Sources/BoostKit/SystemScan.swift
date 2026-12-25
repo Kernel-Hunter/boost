@@ -87,7 +87,9 @@ enum SystemScan {
                 }
                 var cpuPct = 0.0
                 if ok == 0 {
-                    rss = ri.ri_resident_size
+                    // The footprint, as Activity Monitor shows it. Resident size
+                    // drops compressed pages, so an idle process looks tiny.
+                    rss = ri.ri_phys_footprint
                     known = true
                     let total = ri.ri_user_time &+ ri.ri_system_time      // nanoseconds, cumulative
                     cpuNow[pid] = total
