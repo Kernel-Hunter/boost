@@ -125,7 +125,7 @@ public enum DiskScan {
 
             CleanupTarget(
                 id: "app-caches", name: "Application caches",
-                detail: "What apps keep under ~/Library/Caches so they need not redo work. "
+                detail: "What apps keep under ~/Library/Caches so they need not redo work: "
                       + "thumbnails, decoded images, fetched data. Apps rebuild it. Some will "
                       + "feel slow once, and a few may want signing in to again.",
                 paths: [h.appending(path: "Library/Caches")],
