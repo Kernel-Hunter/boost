@@ -139,7 +139,7 @@ enum Strays {
     /// anywhere in it is in use. Apps, launchd jobs, protected and kept programs
     /// inside a tree are left alone, along with what they started.
     static func build(_ procs: [StrayProcess], rss: [pid_t: UInt64], uid: uid_t, now: Date,
-                      keep: Set<String> = [], daemons: Set<String> = []) -> [Stray] {
+                      keep: Set<String> = []) -> [Stray] {
         var children: [pid_t: [pid_t]] = [:]
         var byPID: [pid_t: StrayProcess] = [:]
         for p in procs {
@@ -148,7 +148,7 @@ enum Strays {
         }
 
         func untouchable(_ p: StrayProcess) -> Bool {
-            p.uid != uid || p.launchdManaged || keep.contains(p.path) || daemons.contains(p.path)
+            p.uid != uid || p.launchdManaged || keep.contains(p.path)
                 || (p.path.contains(".app/") && !p.path.contains("/Python.app/"))
                 || Guard.isProtected(id: p.path, name: (p.path as NSString).lastPathComponent)
         }
@@ -157,7 +157,7 @@ enum Strays {
         // Only direct children of launchd qualify, so no root can sit inside
         // another root's tree.
         for p in procs {
-            guard !keep.contains(p.path), !daemons.contains(p.path),
+            guard !keep.contains(p.path),
                   let kind = classify(p, uid: uid, now: now) else { continue }
             let tree = SystemScan.descendants(of: p.pid, children: children)
             guard !tree.contains(where: { byPID[$0]?.hasTTY == true }) else { continue }
@@ -171,20 +171,6 @@ enum Strays {
                 bytes: pids.reduce(0) { $0 + (rss[$1] ?? 0) }))
         }
         return out.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
-    }
-
-    /// Programs that LaunchDaemons run as this user. `launchctl list` shows
-    /// only the login session's jobs, so these would look unmanaged.
-    static func daemonPrograms(in directory: URL, user: String) -> Set<String> {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil)) ?? []
-        return Set(files.compactMap { file -> String? in
-            guard let data = try? Data(contentsOf: file),
-                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
-                  let job = plist as? [String: Any], job["UserName"] as? String == user
-            else { return nil }
-            return job["Program"] as? String ?? (job["ProgramArguments"] as? [String])?.first
-        })
     }
 
     /// A short label: the script or module being run, else the program.
@@ -204,6 +190,23 @@ enum Strays {
         guard let program = parts.first, !program.isEmpty else { return command }
         parts[0] = (program as NSString).lastPathComponent
         return parts.joined(separator: " ")
+    }
+
+    /// The running services in `launchctl print` of a domain. `launchctl list`
+    /// covers only the login session, so daemons run as you would be missed.
+    static func launchdPIDs(fromDomain text: String) -> Set<pid_t> {
+        var inServices = false
+        var out: Set<pid_t> = []
+        for line in text.split(separator: "\n") {
+            let word = line.trimmingCharacters(in: .whitespaces)
+            if word == "services = {" { inServices = true; continue }
+            guard inServices else { continue }
+            if word == "}" { break }
+            if let pid = word.split(separator: " ").first.flatMap({ pid_t($0) }), pid > 0 {
+                out.insert(pid)
+            }
+        }
+        return out
     }
 
     /// The pids in the output of `launchctl list`.

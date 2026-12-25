@@ -142,8 +142,8 @@ struct StrayTests {
                           args: ["java", "org.gradle.launcher.daemon.bootstrap.GradleDaemon"])) == nil)
     }
 
-    private func build(_ procs: [StrayProcess], keep: Set<String> = [], daemons: Set<String> = []) -> [Stray] {
-        Strays.build(procs, rss: [:], uid: 501, now: now, keep: keep, daemons: daemons)
+    private func build(_ procs: [StrayProcess], keep: Set<String> = []) -> [Stray] {
+        Strays.build(procs, rss: [:], uid: 501, now: now, keep: keep)
     }
 
     @Test("A tree with someone's terminal in it is in use")
@@ -164,10 +164,9 @@ struct StrayTests {
         #expect(found.first?.pids == [100, 105])
     }
 
-    @Test("A program on the Keep list, or run by a system daemon, is never listed")
-    func keptAndDaemons() {
+    @Test("A program on the Keep list is never listed")
+    func kept() {
         #expect(build([proc()], keep: ["/opt/homebrew/bin/node"]).isEmpty)
-        #expect(build([proc()], daemons: ["/opt/homebrew/bin/node"]).isEmpty)
     }
 
     @Test("Each process keeps the start time it was listed with")
@@ -176,16 +175,21 @@ struct StrayTests {
         #expect(found.first?.members.map(\.startSec) == [996_400, 999_400])
     }
 
-    @Test("Programs that daemons run as this user are read from their plists")
-    func daemonPlists() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        func write(_ name: String, _ plist: [String: Any]) throws {
-            try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-                .write(to: dir.appendingPathComponent(name))
+    @Test("Service pids are read from a launchd domain listing")
+    func domainListing() {
+        let out = """
+        com.apple.xpc.launchd.domain.system = {
+        \ttype = system
+        \tservices = {
+        \t\t       0      - \tcom.apple.idle
+        \t\t     424      - \tcom.apple.runningboardd
+        \t\t   26494   (pe) \tcom.example.node
+        \t}
+        \tendpoints = {
+        \t\t     999      - \tnot.a.service
+        \t}
         }
-        try write("a.plist", ["UserName": "me", "ProgramArguments": ["/opt/x/node", "s.js"]])
-        try write("b.plist", ["UserName": "other", "Program": "/opt/y/node"])
-        #expect(Strays.daemonPrograms(in: dir, user: "me") == ["/opt/x/node"])
+        """
+        #expect(Strays.launchdPIDs(fromDomain: out) == [424, 26494])
     }
 }

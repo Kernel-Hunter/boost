@@ -57,12 +57,23 @@ enum StrayScan {
 
     // MARK: - launchd
 
-    /// Pids of the user's launchd jobs. Nil when the list cannot be read, and
-    /// then nothing may be called a stray.
+    /// Pids of everything launchd runs for this login, this user and the
+    /// system. Nil when any list cannot be read, and then nothing may be called
+    /// a stray.
     static func launchdPIDs() -> Set<pid_t>? {
+        guard let session = launchctl(["list"]),
+              let user = launchctl(["print", "user/\(getuid())"]),
+              let system = launchctl(["print", "system"]) else { return nil }
+        let own = Strays.launchdPIDs(fromList: session)
+        let daemons = Strays.launchdPIDs(fromDomain: system)
+        guard !own.isEmpty, !daemons.isEmpty else { return nil }
+        return own.union(daemons).union(Strays.launchdPIDs(fromDomain: user))
+    }
+
+    private static func launchctl(_ arguments: [String]) -> String? {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-        task.arguments = ["list"]
+        task.arguments = arguments
         let pipe = Pipe()
         task.standardOutput = pipe
         task.standardError = FileHandle.nullDevice
@@ -70,8 +81,7 @@ enum StrayScan {
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         task.waitUntilExit()
         guard task.terminationStatus == 0 else { return nil }
-        let pids = Strays.launchdPIDs(fromList: String(decoding: data, as: UTF8.self))
-        return pids.isEmpty ? nil : pids
+        return String(decoding: data, as: UTF8.self)
     }
 
     // MARK: - Scan
@@ -104,9 +114,7 @@ enum StrayScan {
         }
         var rss: [pid_t: UInt64] = [:]
         for p in procs { rss[p.pid] = samples[p.pid]?.rssBytes ?? 0 }
-        return Strays.build(procs, rss: rss, uid: uid, now: now, keep: keep,
-                            daemons: Strays.daemonPrograms(
-                                in: URL(fileURLWithPath: "/Library/LaunchDaemons"), user: NSUserName()))
+        return Strays.build(procs, rss: rss, uid: uid, now: now, keep: keep)
     }
 
     // MARK: - Signalling
