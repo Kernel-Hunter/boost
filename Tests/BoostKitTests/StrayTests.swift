@@ -192,4 +192,14 @@ struct StrayTests {
         """
         #expect(Strays.launchdPIDs(fromDomain: out) == [424, 26494])
     }
+
+    @Test("A tool that says it is running as a daemon was meant to outlive its terminal")
+    func declaredDaemons() {
+        #expect(kind(proc(path: "/usr/local/bin/codex",
+                          args: ["codex", "app-server", "--listen", "unix://", "--managed-daemon"])) == nil)
+        #expect(kind(proc(path: "/usr/local/bin/codex",
+                          args: ["codex", "app-server", "daemon", "pid-update-loop"])) == nil)
+        #expect(kind(proc(args: ["node", "watcher.js", "--daemon"])) == nil)
+        #expect(kind(proc(args: ["node", "/x/daemon-notes/server.js"])) == .tool)
+    }
 }

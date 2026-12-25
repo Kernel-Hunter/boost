@@ -93,6 +93,9 @@ enum Strays {
         let line = p.args.joined(separator: " ").lowercased()
         // These outlive their terminal on purpose and look after other work.
         if line.contains("god daemon") || line.contains("gradledaemon") { return nil }
+        if p.args.dropFirst().contains(where: { ["daemon", "--daemon", "--managed-daemon"].contains($0) }) {
+            return nil
+        }
 
         if names.contains(where: agents.contains)
             || p.path.contains("/claude/versions/") || line.contains("@anthropic-ai/claude-code") {
