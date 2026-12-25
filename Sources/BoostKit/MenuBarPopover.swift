@@ -21,9 +21,9 @@ public struct MenuBarContent: View {
     public var body: some View {
         VStack(spacing: 12) {
             summary
+            MemoryBar(mem: engine.mem, height: 8)
             freeButton
             if engine.history.count >= 2 { graph }
-            breakdown
             if !topItems.isEmpty { hogs }
             if !engine.pausedItems.isEmpty { paused }
             DiskStrip()
@@ -127,20 +127,6 @@ public struct MenuBarContent: View {
         .boostSurface()
     }
 
-    private var breakdown: some View {
-        BoostGlassContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                StatChip(title: "Cached", value: fmtBytes(engine.mem.cached),
-                         hint: "Counts as available. macOS gives it back on demand.")
-                StatChip(title: "Compressed", value: fmtBytes(engine.mem.compressed),
-                         hint: "Squeezed in RAM, which is faster than swap.")
-                StatChip(title: "Swap", value: engine.mem.swapUsed == 0 ? "None" : fmtBytes(engine.mem.swapUsed),
-                         hint: "The number that matters. None means your Mac is coping.",
-                         tint: engine.mem.swapUsed == 0 ? nil : statusColor)
-            }
-        }
-    }
-
     private var topItems: [Item] {
         // Real apps first: a command-line tool with no bundle, such as an npm
         // process, is not something you recognise or want to act on from here.
@@ -211,7 +197,12 @@ public struct MenuBarContent: View {
 
     // MARK: - Helpers
 
-    private var statusText: String { engine.mem.level.statusText }
+    /// Swap sits with the verdict: the memory bar covers what is in RAM, and
+    /// swap is the part that is not.
+    private var statusText: String {
+        let status = engine.mem.level.statusText
+        return engine.mem.swapUsed == 0 ? status : "\(status) · \(fmtBytes(engine.mem.swapUsed)) swap"
+    }
     private var statusColor: Color { engine.mem.level.color }
 
     private func copyReport() {
@@ -306,28 +297,6 @@ struct PopoverRow: View {
 }
 
 // MARK: - Chip
-
-struct StatChip: View {
-    let title: String
-    let value: String
-    let hint: String
-    var tint: Color?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .contentTransition(.numericText())
-                .foregroundStyle(tint ?? Color.primary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 11).padding(.vertical, 8)
-        .boostGlass(cornerRadius: Radius.medium, tint: tint.map { $0.opacity(0.22) })
-        .help(hint)
-    }
-}
 
 // MARK: - Disk
 

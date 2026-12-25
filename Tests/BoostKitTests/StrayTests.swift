@@ -118,4 +118,12 @@ struct StrayTests {
         #expect(kind(proc(args: ["node", "/x/node_modules/@playwright/mcp/cli.js"])) == .mcpServer)
         #expect(kind(proc(path: "/usr/local/bin/github-mcp-server", args: ["github-mcp-server"])) == .mcpServer)
     }
+
+    @Test("The row drops the interpreter's long path, not the arguments")
+    func shortCommand() {
+        #expect(Strays.shortCommand("/opt/homebrew/Cellar/x/bin/Python -m http.server 8799")
+                == "Python -m http.server 8799")
+        #expect(Strays.shortCommand("node server.js") == "node server.js")
+        #expect(Strays.shortCommand("") == "")
+    }
 }

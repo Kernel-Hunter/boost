@@ -37,6 +37,11 @@ struct HistoryCard: View {
             HStack {
                 Text("History")
                     .font(.system(size: 12, weight: .semibold))
+                if points.count < 3 {
+                    Text("Collecting readings, one a minute.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Picker("Range", selection: $selection.range) {
                     ForEach(HistoryRange.allCases) { Text($0.title).tag($0) }
@@ -46,12 +51,7 @@ struct HistoryCard: View {
                 .frame(width: 150)
             }
 
-            if points.count < 3 {
-                Text("Collecting readings. Boost records one a minute and keeps a week, so this fills in as you use your Mac.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
-            } else {
+            if points.count >= 3 {
                 HistoryChart(points: points, range: range, now: now)
                     .frame(height: 46)
                 HStack {

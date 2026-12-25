@@ -145,6 +145,7 @@ struct MemStats {
     var cached: UInt64 = 0        // inactive + purgeable + speculative — reclaimable
     var free: UInt64 = 0
     var compressed: UInt64 = 0
+    var wired: UInt64 = 0
     var swapUsed: UInt64 = 0
 
     /// Fraction of RAM genuinely spoken for. This is the number worth watching.

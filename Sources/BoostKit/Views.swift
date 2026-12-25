@@ -140,6 +140,7 @@ public struct ContentView: View {
     private var memoryTab: some View {
         VStack(spacing: 0) {
             MemoryHeader(engine: engine)
+            StrayNotice(engine: StrayEngine.shared) { tabs.tab = .strays }
             HistoryCard(history: engine.longHistory)
             FilterBar(engine: engine)
             Divider().opacity(0.5)
@@ -165,18 +166,17 @@ public struct ContentView: View {
             ForEach(Category.allCases) { category in
                 let rows = engine.items(in: category)
                 if !rows.isEmpty {
-                    Section {
-                        if engine.isExpanded(category) {
-                            ForEach(rows) { item in
-                                ItemRow(engine: engine, item: item)
-                                    .listRowInsets(EdgeInsets())
-                                    .listRowSeparator(.hidden)
-                                    .listRowBackground(Color.clear)
-                            }
+                    SectionHeader(engine: engine, category: category, items: rows)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                    if engine.isExpanded(category) {
+                        ForEach(rows) { item in
+                            ItemRow(engine: engine, item: item)
+                                .listRowInsets(EdgeInsets())
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
                         }
-                    } header: {
-                        SectionHeader(engine: engine, category: category, items: rows)
-                            .listRowInsets(EdgeInsets())
                     }
                 }
             }
@@ -388,8 +388,6 @@ struct MemoryHeader: View {
                         .font(.caption.weight(.medium))
                         .foregroundStyle(statusColor)
                         .labelStyle(DotLabel())
-                    Text("\(fmtBytes(engine.mem.cached)) cached")
-                        .font(.caption).foregroundStyle(.secondary)
                     Text(engine.mem.swapUsed == 0
                          ? "no swap"
                          : "\(fmtBytes(engine.mem.swapUsed)) swap")
@@ -460,7 +458,12 @@ struct MemoryHeader: View {
                 .font(.system(size: 10, weight: .medium))
             }
         }
-        .padding(.horizontal, 22).padding(.vertical, 16)
+        .padding(.horizontal, 22).padding(.top, 16)
+        .padding(.bottom, 4)
+        .safeAreaInset(edge: .bottom, spacing: 8) {
+            MemoryBar(mem: engine.mem)
+                .padding(.horizontal, 22).padding(.bottom, 14)
+        }
         .boostHeaderCard()
     }
 }
@@ -639,14 +642,8 @@ struct SectionHeader: View {
             .buttonStyle(.plain)
         }
         .boostAnimation(.spring(duration: 0.28, bounce: 0), value: engine.isExpanded(category))
-        .padding(.horizontal, 22).padding(.vertical, 7)
-        .background {
-            ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                Color.primary.opacity(0.04)
-            }
-        }
-        .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+        .padding(.horizontal, 36)
+        .padding(.top, 10).padding(.bottom, 3)
     }
 }
 
@@ -707,13 +704,20 @@ struct ItemRow: View {
 
             if hover.on { rowActions.transition(.opacity) }
 
+            // Below 10% an integer reads as "0%" for almost everything, so
+            // fmtCPU says "<1%" instead.
+            Text("CPU \(fmtCPU(item.cpu))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(item.cpu > 40 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
+                .frame(width: 58, alignment: .trailing)
+
+            memoryMeter
+
             Text(item.rssKnown ? fmtBytes(item.rssBytes) : "-")
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(item.rssKnown ? .secondary : .tertiary)
                 .help(item.rssKnown ? "" : "Owned by root, so macOS will not report its memory to us")
                 .frame(width: 74, alignment: .trailing)
-
-            cpuMeter
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .opacity(item.isPaused ? 0.62 : 1)
@@ -791,24 +795,17 @@ struct ItemRow: View {
         .foregroundStyle(.secondary)
     }
 
-    private var cpuMeter: some View {
-        HStack(spacing: 5) {
-            Capsule().fill(Color.primary.opacity(0.08))
-                .frame(width: 34, height: 4)
-                .overlay(alignment: .leading) {
-                    Capsule()
-                        .fill(item.cpu > 40 ? Color.orange : Color.secondary.opacity(0.65))
-                        .frame(width: 34 * min(item.cpu, 100) / 100)
-                }
-            // Below 10%, an integer percentage reads as "0%" for almost
-            // everything on a Mac that's actually idle — real activity in
-            // the 0.1–9% range is exactly what this column exists to show,
-            // and rounding it away made the whole column look broken.
-            Text(fmtCPU(item.cpu))
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(.tertiary)
-                .frame(width: 30, alignment: .trailing)
-        }
+    /// Memory against the largest in the list, so the bars compare rows.
+    private var memoryMeter: some View {
+        let largest = engine.visibleItems.map(\.rssBytes).max() ?? 0
+        let share = largest == 0 ? 0 : Double(item.rssBytes) / Double(largest)
+        return Capsule().fill(Color.primary.opacity(0.07))
+            .frame(width: 56, height: 4)
+            .overlay(alignment: .leading) {
+                Capsule().fill(Color.brand.gradient)
+                    .frame(width: item.rssBytes == 0 ? 0 : max(4, 56 * share), height: 4)
+            }
+            .accessibilityHidden(true)
     }
 }
 

@@ -155,6 +155,15 @@ enum Strays {
         return "\(program) \((script as NSString).lastPathComponent)"
     }
 
+    /// The command with the program's folder taken off, so what it was asked
+    /// to do is what shows.
+    static func shortCommand(_ command: String) -> String {
+        var parts = command.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard let program = parts.first, !program.isEmpty else { return command }
+        parts[0] = (program as NSString).lastPathComponent
+        return parts.joined(separator: " ")
+    }
+
     /// The pids in the output of `launchctl list`.
     static func launchdPIDs(fromList text: String) -> Set<pid_t> {
         Set(text.split(separator: "\n").compactMap { line in

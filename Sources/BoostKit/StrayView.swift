@@ -138,6 +138,44 @@ struct StrayView: View {
     }
 }
 
+/// One line on the Memory tab, shown only while there is something to review.
+struct StrayNotice: View {
+    @ObservedObject var engine: StrayEngine
+    let review: () -> Void
+
+    var body: some View {
+        // A stack, not a Group: with nothing to show a Group has no view to
+        // hang the task on, and the first scan would never run.
+        VStack(spacing: 0) {
+            if !engine.items.isEmpty {
+                Button(action: review) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "moon.zzz").foregroundStyle(Color.brand)
+                        Text("\(engine.items.count) stray process\(engine.items.count == 1 ? "" : "es") "
+                             + "holding \(fmtBytes(engine.totalBytes))")
+                        Spacer()
+                        Text("Review").foregroundStyle(Color.brand)
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .padding(.horizontal, 18).padding(.vertical, 9)
+                    .boostSurface()
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 18).padding(.bottom, 6)
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await engine.scan()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+}
+
 private struct StrayRow: View {
     @ObservedObject var engine: StrayEngine
     let item: Stray
@@ -184,9 +222,9 @@ private struct StrayRow: View {
                       age, processes].compactMap { $0 }.joined(separator: " · "))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
-                Text(item.command)
+                Text(Strays.shortCommand(item.command))
                     .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
 

@@ -371,6 +371,7 @@ enum SystemScan {
                         + UInt64(vmStats.speculative_count)) * page
         let wired    = UInt64(vmStats.wire_count) * page
         let active   = UInt64(vmStats.active_count) * page
+        m.wired      = wired
         m.used       = active + wired + m.compressed
 
         var usage = xsw_usage()
