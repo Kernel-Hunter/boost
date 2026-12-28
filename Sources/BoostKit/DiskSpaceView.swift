@@ -28,15 +28,15 @@ public enum DiskSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// One family, from sea to slate: the greener, the easier to let go of.
+    /// The same in the map, the bar and the list.
     var color: Color {
         switch self {
         case .overview:   return .secondary
-        case .caches:     return Color(red: 0.18, green: 0.72, blue: 0.60)
-        case .projects:   return Color(red: 0.14, green: 0.64, blue: 0.68)
-        case .largeFiles: return Color(red: 0.50, green: 0.55, blue: 0.66)
-        case .aiModels:   return Color(red: 0.20, green: 0.57, blue: 0.80)
-        case .apps:       return Color(red: 0.32, green: 0.46, blue: 0.74)
+        case .caches:     return .mint1
+        case .projects:   return .violet1
+        case .largeFiles: return .coral1
+        case .aiModels:   return .amber1
+        case .apps:       return .sky1
         }
     }
 
@@ -62,7 +62,7 @@ final class DiskSectionSelection: ObservableObject {
         }
     }
     /// The add-on section on screen instead, when there is one.
-    @Published var addOn: String?
+    @Published var addOn: String? { willSet { Arrival.opened = Date() } }
     init() {
         section = DiskSection(rawValue: UserDefaults.standard.string(forKey: "diskSection") ?? "") ?? .overview
     }
@@ -102,7 +102,7 @@ struct DiskSpaceView: View {
                 }
             }
             ForEach(AddOns.at(.disk)) { addOn in
-                SectionButton(title: addOn.title, symbol: addOn.symbol, color: .brand,
+                SectionButton(title: addOn.title, symbol: addOn.locked ? "lock.fill" : addOn.symbol, color: addOn.locked ? .secondary : .brand,
                               selected: selection.addOn == addOn.id) { selection.addOn = addOn.id }
                     .help(addOn.help)
             }
@@ -126,13 +126,13 @@ private struct SectionButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(selected ? color : Color.secondary)
+                    .foregroundStyle(selected ? Color.paper : color)
                 Text(title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(selected || hover.on ? Color.primary : Color.secondary)
+                    .foregroundStyle(selected ? Color.paper : hover.on ? Color.primary : Color.secondary)
             }
             .fixedSize()
             .padding(.horizontal, AddOns.at(.disk).isEmpty ? 13 : 9).padding(.vertical, 6)
-            .background(Color.primary.opacity(selected ? 0.12 : hover.on ? 0.05 : 0), in: Capsule())
+            .background(selected ? Color.ink : Color.primary.opacity(hover.on ? 0.08 : 0), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -242,17 +242,13 @@ struct DiskOverviewView: View {
     private var header: some View {
         let disk = engine.diskSpace ?? (free: 0, total: 0)
         let safe = caches.safeBytes
-        return VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(fmtDisk(disk.free)).font(.boostDisplay).monospacedDigit().kerning(-0.6)
-                        Text("free of \(fmtDisk(disk.total))")
-                            .font(.system(size: 14)).foregroundStyle(.secondary)
-                    }
-                    Text(scanning ? "Measuring what fills the rest…"
-                         : safe > 0 ? "\(fmtSize(safe)) is safe to clean right now." : "Nothing here needs cleaning.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+        let groups = groups
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Disk Space").font(.boostDisplay).kerning(-0.6)
+                    Text(scanning ? "Measuring what fills it…" : "What fills your disk, and what can go.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Button { scanEverything() } label: {
@@ -260,26 +256,38 @@ struct DiskOverviewView: View {
                         if scanning { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
                         Text(scanAll ? "Scan Again" : "Scan Everything")
                     }
-                    .padding(.vertical, 4)
                 }
-                .buttonStyle(.bordered).controlSize(.large)
+                .boostButton().controlSize(.large)
                 .disabled(scanning)
                 .help("Also looks at large files and AI models. macOS may ask to allow your folders.")
-
                 Button { caches.confirmingSafe = true } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "sparkles")
-                        Text(caches.cleaning ? "Cleaning…" : "Clean Safe Items").fontWeight(.semibold)
+                        Text(caches.cleaning ? "Cleaning…" : "Clean Safe Items")
                     }
-                    .padding(.vertical, 4)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(Color.brandStrong)
+                .boostProminentButton().controlSize(.large)
                 .disabled(safe == 0 || caches.scanning || caches.cleaning)
             }
+            .padding(.horizontal, 4).padding(.bottom, 2)
+
+            HStack(spacing: 12) {
+                StatCard(style: .ink, symbol: "internaldrive", title: "Free", value: fmtDisk(disk.free), detail: "of \(fmtDisk(disk.total))") {
+                    DotGrid(share: disk.total == 0 ? 0 : Double(disk.free) / Double(disk.total), color: .paper)
+                }
+                .boostArrive(0)
+                StatCard(style: .accent, symbol: "sparkles", title: "Safe to clean", value: caches.scanning && safe == 0 ? "…" : fmtSize(safe),
+                         detail: "Comes back when needed") { EmptyView() }.boostArrive(1)
+                StatCard(symbol: groups.first?.section.symbol ?? "square.grid.2x2", title: "Largest", value: scanning ? "…" : groups.first.map { fmtDisk($0.bytes) } ?? "None",
+                         detail: scanning ? "Measuring" : groups.first?.section.title ?? "Nothing found") { EmptyView() }.boostArrive(2)
+                StatCard(symbol: "trash", title: "Removed so far", value: history.log.total == 0 ? "None" : fmtSize(history.log.total),
+                         detail: "With Boost") { EmptyView() }.boostArrive(3)
+            }
+
             DiskBar(total: disk.total, free: disk.free, parts: groups.map { ($0.section, $0.bytes) })
+                .padding(16)
+                .boostSurface(cornerRadius: Radius.large).boostArrive(4)
         }
-        .padding(.horizontal, 22).padding(.vertical, 18)
-        .boostGlass(cornerRadius: Radius.large)
     }
 
     // MARK: Map
@@ -334,7 +342,7 @@ struct DiskOverviewView: View {
                 Spacer()
                 if history.log.total > 0 {
                     Text(fmtSize(history.log.total))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                        .font(.system(size: 13, weight: .semibold)).monospacedDigit()
                 }
             }
             if history.log.entries.isEmpty {
@@ -351,7 +359,7 @@ struct DiskOverviewView: View {
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6)
-                        Text(fmtSize(entry.bytes)).font(.system(size: 12, design: .rounded)).monospacedDigit()
+                        Text(fmtSize(entry.bytes)).font(.system(size: 12)).monospacedDigit()
                             .foregroundStyle(.secondary)
                     }
                     .help(entry.what)
@@ -405,7 +413,7 @@ private struct OverviewRow: View {
                 }
                 Spacer(minLength: 6)
                 Text(bytes.map(fmtSize) ?? state)
-                    .font(.system(size: 12, weight: bytes == nil ? .regular : .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: bytes == nil ? .regular : .semibold))
                     .monospacedDigit().foregroundStyle(bytes == nil ? .secondary : .primary)
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
             }
@@ -435,7 +443,7 @@ private struct DiskBar: View {
                 let unit = total == 0 ? 0 : width / CGFloat(max(total, known + free))
                 HStack(spacing: 2) {
                     ForEach(parts, id: \.0) { part in
-                        Rectangle().fill(part.0.color.gradient).frame(width: max(2, CGFloat(part.1) * unit))
+                        Rectangle().fill(part.0.color).frame(width: max(2, CGFloat(part.1) * unit))
                     }
                     Rectangle().fill(Color.primary.opacity(0.28)).frame(width: max(0, CGFloat(other) * unit))
                     Rectangle().fill(Color.primary.opacity(0.08))
@@ -516,14 +524,14 @@ private struct SpaceBlock: View {
 
         Button(action: action) {
             ZStack(alignment: .topLeading) {
-                shape.fill(section.color.opacity(hover.on ? 0.24 : 0.15))
+                shape.fill(section.color.opacity(hover.on ? 0.2 : 0.1)).background(Color.paper.opacity(0.6), in: shape)
                 HStack(spacing: 6) {
                     Image(systemName: section.symbol).font(.system(size: 10, weight: .bold))
                         .foregroundStyle(section.color)
-                    Text(section.title).font(.system(size: 12, weight: .semibold))
+                    if size.width > 92 { Text(section.title).font(.system(size: 12, weight: .semibold)) }
                     Spacer(minLength: 4)
                     if size.width > 165 {
-                        Text(fmtSize(bytes)).font(.system(size: 12, weight: .semibold, design: .rounded))
+                        Text(fmtSize(bytes)).font(.system(size: 12, weight: .semibold))
                             .monospacedDigit()
                     }
                 }
@@ -533,7 +541,7 @@ private struct SpaceBlock: View {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { i, item in
                     let rect = tiles[i].insetBy(dx: 1.5, dy: 1.5)
                     if rect.width > 3, rect.height > 3 {
-                        tile(item, rect.size, strength: 1 - Double(i) / Double(shown.count + 3))
+                        tile(item, rect.size, first: i == 0, strength: 1 - Double(i) / Double(shown.count + 3))
                             .frame(width: rect.width, height: rect.height)
                             .offset(x: rect.minX, y: rect.minY)
                     }
@@ -552,9 +560,9 @@ private struct SpaceBlock: View {
 
     private func fits(_ size: CGSize) -> Bool { size.width > 62 && size.height > 26 }
 
-    private func tile(_ item: SpaceItem, _ size: CGSize, strength: Double) -> some View {
+    private func tile(_ item: SpaceItem, _ size: CGSize, first: Bool, strength: Double) -> some View {
         RoundedRectangle(cornerRadius: 7, style: .continuous)
-            .fill(section.color.opacity(0.18 + 0.36 * strength))
+            .fill(section.color.opacity(first ? 0.95 : 0.16 + 0.3 * strength))
             .overlay {
                 // Too small to write in: an app can still show its icon.
                 if section == .apps, item.id.hasPrefix("/"), !fits(size), min(size.width, size.height) > 18 {
@@ -568,11 +576,12 @@ private struct SpaceBlock: View {
                         Text(item.name).font(.system(size: 11, weight: .semibold))
                             .lineLimit(size.height > 58 ? 2 : 1)
                         if size.height > 38 {
-                            Text(fmtSize(item.bytes)).font(.system(size: 11, design: .rounded)).monospacedDigit()
+                            Text(fmtSize(item.bytes)).font(.system(size: 11)).monospacedDigit()
                                 .opacity(0.8).lineLimit(1)
                         }
                     }
-                    .padding(6)
+                    .foregroundStyle(first ? Color.black : Color.primary)
+                    .padding(7)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))

@@ -1,0 +1,169 @@
+import SwiftUI
+import QuartzCore
+
+/// Free Memory: the one button Boost is about. It glows, light runs across it
+/// now and then, and a ring turns around it while it works.
+struct HeroButtonStyle: ButtonStyle {
+    let busy: Bool
+    var height: CGFloat = 36
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, busy: busy, height: height) }
+
+    private struct Face: View {
+        let configuration: ButtonStyle.Configuration
+        let busy: Bool
+        let height: CGFloat
+        @StateObject private var hover = RowHover()
+        @Environment(\.accessibilityReduceMotion) private var still
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 13.5, weight: .bold)).foregroundStyle(.black)
+                .padding(.horizontal, 18).frame(height: height)
+                .background(HeroGlow(color: NSColor(Color.brandFill), busy: busy, lit: hover.on, still: still))
+                .scaleEffect(configuration.isPressed ? 0.96 : hover.on && !still ? 1.03 : 1)
+                .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
+                .animation(.spring(response: 0.28, dampingFraction: 0.7), value: hover.on)
+                .contentShape(Capsule())
+                .onHover { hover.on = $0 }
+        }
+    }
+}
+
+/// Moves by Core Animation, outside this process: a button that is always on
+/// screen must not keep the processor awake.
+private struct HeroGlow: NSViewRepresentable {
+    let color: NSColor
+    let busy: Bool
+    let lit: Bool
+    let still: Bool
+
+    func makeNSView(context: Context) -> Glow { Glow() }
+    func updateNSView(_ view: Glow, context: Context) { view.show(color: color, busy: busy, lit: lit, still: still) }
+
+    final class Glow: NSView {
+        private let halo = CALayer(), face = CAGradientLayer(), sheen = CAGradientLayer(), ring = CAGradientLayer()
+        private var state: (busy: Bool, still: Bool)?
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            layer?.masksToBounds = false
+            halo.shadowOffset = .zero
+            halo.shadowRadius = 13
+            halo.shadowOpacity = 0.55
+            face.masksToBounds = true
+            face.startPoint = CGPoint(x: 0.5, y: 1)
+            face.endPoint = CGPoint(x: 0.5, y: 0)
+            face.borderWidth = 1
+            face.borderColor = NSColor.white.withAlphaComponent(0.45).cgColor
+            sheen.startPoint = CGPoint(x: 0, y: 0.4)
+            sheen.endPoint = CGPoint(x: 1, y: 0.6)
+            sheen.colors = [0, 0.75, 0].map { NSColor.white.withAlphaComponent($0).cgColor }
+            face.addSublayer(sheen)
+            ring.type = .conic
+            ring.startPoint = CGPoint(x: 0.5, y: 0.5)
+            ring.endPoint = CGPoint(x: 0.5, y: 1)
+            for sub in [halo, face] { layer?.addSublayer(sub) }
+        }
+        required init?(coder: NSCoder) { nil }
+
+        /// Clicks belong to the button this is drawn behind.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        func show(color: NSColor, busy: Bool, lit: Bool, still: Bool) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let base = color.usingColorSpace(.sRGB) ?? color
+            halo.backgroundColor = base.cgColor
+            halo.shadowColor = base.cgColor
+            halo.shadowRadius = lit || busy ? 20 : 13
+            face.colors = [base.blended(withFraction: lit ? 0.45 : 0.28, of: .white)!.cgColor, base.cgColor]
+            ring.colors = [NSColor.white.cgColor, base.withAlphaComponent(0).cgColor, NSColor.white.cgColor]
+            CATransaction.commit()
+            if state?.busy != busy || state?.still != still {
+                state = (busy, still)
+                move()
+            }
+        }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let box = bounds, round = box.height / 2
+            for sub in [halo, face] { sub.frame = box; sub.cornerRadius = round }
+            halo.shadowPath = CGPath(roundedRect: box, cornerWidth: round, cornerHeight: round, transform: nil)
+            sheen.frame = CGRect(x: -70, y: 0, width: 60, height: box.height)
+            CATransaction.commit()
+            move()
+        }
+
+        // Layers lose their animations whenever the window is put away.
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            move()
+        }
+
+        private func move() {
+            [halo, sheen].forEach { $0.removeAllAnimations() }
+            layer?.sublayers?.filter { $0.name == "ring" }.forEach { $0.removeFromSuperlayer() }
+            guard let state, window != nil, bounds.width > 0 else { return }
+            if state.busy { addRing(turning: !state.still) }
+            guard !state.still else { return }
+
+            let breath = CABasicAnimation(keyPath: "shadowOpacity")
+            breath.fromValue = 0.35
+            breath.toValue = 0.95
+            breath.duration = state.busy ? 0.6 : 2
+            breath.autoreverses = true
+            breath.repeatCount = .infinity
+            breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            breath.isRemovedOnCompletion = false
+            halo.add(breath, forKey: "breath")
+
+            let run = CABasicAnimation(keyPath: "transform.translation.x")
+            run.fromValue = 0
+            run.toValue = bounds.width + 140
+            run.duration = 1.1
+            run.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            let round = CAAnimationGroup()
+            round.animations = [run]
+            round.duration = state.busy ? 1.2 : 4.5
+            round.repeatCount = .infinity
+            round.isRemovedOnCompletion = false
+            sheen.add(round, forKey: "run")
+        }
+
+        /// A bright arc that runs around the edge.
+        private func addRing(turning: Bool) {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let edge = bounds.insetBy(dx: -4, dy: -4)
+            let shape = CAShapeLayer()
+            shape.path = CGPath(roundedRect: CGRect(origin: .zero, size: edge.size), cornerWidth: edge.height / 2, cornerHeight: edge.height / 2, transform: nil)
+            shape.fillColor = nil
+            shape.strokeColor = NSColor.black.cgColor
+            shape.lineWidth = 2.5
+            // The colours turn, the outline they show through does not.
+            let holder = CALayer()
+            holder.frame = edge
+            holder.mask = shape
+            let side = edge.width * 1.5
+            ring.removeAllAnimations()
+            ring.frame = CGRect(x: (edge.width - side) / 2, y: (edge.height - side) / 2, width: side, height: side)
+            holder.addSublayer(ring)
+            holder.name = "ring"
+            layer?.addSublayer(holder)
+            CATransaction.commit()
+            guard turning else { return }
+            let turn = CABasicAnimation(keyPath: "transform.rotation.z")
+            turn.fromValue = 0
+            turn.toValue = -2 * Double.pi
+            turn.duration = 1.1
+            turn.repeatCount = .infinity
+            turn.isRemovedOnCompletion = false
+            ring.add(turn, forKey: "turn")
+        }
+    }
+}

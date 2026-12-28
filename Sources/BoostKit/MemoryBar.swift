@@ -12,9 +12,9 @@ struct MemSegment: Identifiable {
     var color: Color {
         switch kind {
         case .app:        return .brand
-        case .wired:      return Color(red: 0.30, green: 0.55, blue: 0.93)
-        case .compressed: return Color(red: 0.95, green: 0.68, blue: 0.25)
-        case .cached:     return .brand.opacity(0.35)
+        case .wired:      return Look.current == .sky ? .mint1 : .sky1
+        case .compressed: return Look.current == .amber ? .coral1 : .amber1
+        case .cached:     return Look.current == .violet ? .rose1 : .violet1.opacity(0.75)
         case .free:       return .primary.opacity(0.10)
         case .other:      return .primary.opacity(0.28)
         }

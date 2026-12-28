@@ -164,9 +164,8 @@ private struct BoardTile: View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         let roomy = size.width > 74 && size.height > 34
         shape
-            .fill(item.locked ? Color.primary.opacity(0.07) : color.opacity(chosen ? 0.92 : 0.16 + 0.26 * strength))
-            // White text goes on top, so a chosen tile is a deeper step.
-            .overlay(shape.fill(Color.black.opacity(chosen ? 0.34 : 0)))
+            .fill(item.locked ? Color.primary.opacity(0.07) : color.opacity(chosen ? 1 : 0.20 + 0.36 * strength))
+            .background(Color.paper.opacity(0.55), in: shape)
             .overlay(alignment: .topLeading) {
                 if roomy {
                     VStack(alignment: .leading, spacing: 2) {
@@ -174,27 +173,27 @@ private struct BoardTile: View {
                             .lineLimit(size.height > 70 ? 2 : 1)
                         if size.height > 48 {
                             Text(item.locked ? "In use, \(amount)" : amount)
-                                .font(.system(size: size.height > 90 && size.width > 150 ? 13 : 11, design: .rounded)).monospacedDigit().opacity(0.8)
+                                .font(.system(size: size.height > 90 && size.width > 150 ? 13 : 11)).monospacedDigit().opacity(0.8)
                         }
                     }
-                    .foregroundStyle(chosen ? Color.white : item.locked ? Color.secondary : Color.primary)
+                    .foregroundStyle(chosen ? Color.black : item.locked ? Color.secondary : Color.primary)
                     .padding(9)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if size.width > 110, size.height > 92 {
                     BoardPicture(picture: item.picture, size: min(44, size.height * 0.28))
-                        .foregroundStyle(chosen ? Color.white.opacity(0.9) : color.opacity(0.75)).padding(10)
+                        .foregroundStyle(chosen ? Color.black.opacity(0.7) : color).padding(10)
                 } else if !roomy, min(size.width, size.height) > 24 {
                     BoardPicture(picture: item.picture, size: 18)
-                        .foregroundStyle(chosen ? Color.white : color)
+                        .foregroundStyle(chosen ? Color.black : color)
                         .frame(width: size.width, height: size.height)
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if chosen, roomy {
                     Image(systemName: "checkmark.circle.fill").font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white).padding(8)
+                        .foregroundStyle(.black).padding(8)
                 }
             }
             .overlay(shape.strokeBorder(lit && !item.locked ? Color.primary.opacity(0.55) : Color.white.opacity(0.06), lineWidth: lit ? 1.5 : 1))
@@ -231,7 +230,7 @@ private struct BoardRow: View {
                     }
                 }
                 Spacer(minLength: 16)
-                Text(amount(item.bytes)).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(amount(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(item.locked ? .secondary : .primary).frame(minWidth: 68, alignment: .trailing)
                 if opens { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.tertiary) }
             }

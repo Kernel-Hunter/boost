@@ -33,33 +33,31 @@ struct HistoryCard: View {
         let range = selection.range
         let points = history.points(for: range, now: now)
 
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text("History")
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                Picker("Range", selection: $selection.range) {
-                    ForEach(HistoryRange.allCases) { Text($0.title).tag($0) }
+        Panel(symbol: "waveform.path.ecg", title: "Trend", subtitle: history.peak(in: range, now: now).map { "Peak \(Int($0.pressure * 100))%" } ?? "How full it was", tint: .brand) {
+            HStack(spacing: 2) {
+                ForEach(HistoryRange.allCases) { r in
+                    Button(r.title) { selection.range = r }
+                        .buttonStyle(.plain).font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(r == range ? Color.paper : Color.secondary)
+                        .frame(width: 34, height: 22)
+                        .background(r == range ? Color.ink : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(Rectangle())
+                        .accessibilityAddTraits(r == range ? .isSelected : [])
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 150)
             }
-
+            .padding(2).background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        } content: { VStack(alignment: .leading, spacing: 6) {
             if points.count >= 3 {
                 HistoryChart(points: points, range: range, now: now)
                     .frame(minHeight: 52, maxHeight: .infinity)
-                    .help("Orange marks when swap was in use")
+                    .help(summary(range: range, now: now))
                 HStack {
                     Text(range.axisLabel)
                     Spacer()
                     Text("now")
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 10, design: .monospaced)).padding(.leading, HistoryChart.axis)
                 .foregroundStyle(.secondary)
-                Text(summary(range: range, now: now))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.85)
             } else {
                 Text("Boost takes a reading a minute. The chart starts after a few.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -80,9 +78,7 @@ struct HistoryCard: View {
                 }
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .boostSurface(cornerRadius: Radius.large)
+        }
     }
 
     private func recordedSpan(now: Date) -> TimeInterval {
@@ -114,66 +110,42 @@ struct HistoryChart: View {
     let range: HistoryRange
     let now: Date
 
-    /// Runs of readings with nothing missing between them. A line drawn across
-    /// the hours Boost was closed would show readings nobody took.
-    nonisolated static func stretches(_ dates: [Date], range: HistoryRange) -> [Range<Int>] {
-        guard !dates.isEmpty else { return [] }
-        let longest = range.seconds / 24
-        var out: [Range<Int>] = [], start = 0
-        for i in 1..<max(1, dates.count) where dates[i].timeIntervalSince(dates[i - 1]) > longest {
-            out.append(start..<i)
-            start = i
+    static let slots = 24
+    /// Room for the scale on the left.
+    static let axis: CGFloat = 34
+
+    /// The average of each slice of the range that has readings.
+    nonisolated static func bars(_ points: [ChartPoint], start: Date, range: HistoryRange) -> [(slot: Int, pressure: Double)] {
+        let slots = 24
+        var sums: [Int: (Double, Int)] = [:]
+        for p in points {
+            let slot = Int(p.date.timeIntervalSince(start) / range.seconds * Double(slots))
+            guard (0...slots).contains(slot) else { continue }
+            let old = sums[min(slot, slots - 1)] ?? (0, 0)
+            sums[min(slot, slots - 1)] = (old.0 + p.pressure, old.1 + 1)
         }
-        return out + [start..<dates.count]
+        return sums.map { ($0.key, min(1, max(0, $0.value.0 / Double($0.value.1)))) }.sorted { $0.slot < $1.slot }
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            let start = now.addingTimeInterval(-range.seconds)
-            let coords = points.map { p in
-                CGPoint(x: CGFloat(p.date.timeIntervalSince(start) / range.seconds) * w,
-                        y: h - CGFloat(max(0, min(1, p.pressure))) * h)
+        Canvas { context, size in
+            let w = size.width - Self.axis, h = size.height - 12
+            for level in [0, 0.25, 0.5, 0.75, 1] {
+                let y = 6 + h - CGFloat(level) * h
+                let mark = context.resolve(Text("\(Int(level * 100))%").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.secondary))
+                context.draw(mark, at: CGPoint(x: Self.axis - 7, y: y), anchor: .trailing)
+                context.fill(Path(CGRect(x: Self.axis, y: y - 0.5, width: w, height: 1)), with: .color(.primary.opacity(level == 0 ? 0.2 : 0.09)))
             }
-
-            ZStack(alignment: .topLeading) {
-                ForEach([0.75, 0.9], id: \.self) { level in
-                    Path { p in
-                        let y = h - CGFloat(level) * h
-                        p.move(to: CGPoint(x: 0, y: y))
-                        p.addLine(to: CGPoint(x: w, y: y))
-                    }
-                    .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                }
-
-                ForEach(Self.stretches(points.map(\.date), range: range), id: \.lowerBound) { stretch in
-                    let coords = Array(coords[stretch])
-                    if let first = coords.first, let last = coords.last {
-                    Path { p in
-                        p.move(to: CGPoint(x: first.x, y: h))
-                        for c in coords { p.addLine(to: c) }
-                        p.addLine(to: CGPoint(x: last.x, y: h))
-                        p.closeSubpath()
-                    }
-                    .fill(LinearGradient(colors: [Color.brand.opacity(0.32), Color.brand.opacity(0.02)],
-                                         startPoint: .top, endPoint: .bottom))
-
-                    Path { p in p.addLines(coords) }
-                        .stroke(Color.brand.opacity(0.9),
-                                style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                    }
-                }
-
-                ForEach(Array(zip(points.indices, points)), id: \.0) { i, p in
-                    if p.swapped {
-                        Capsule().fill(Color.orange)
-                            .frame(width: max(2, w / CGFloat(max(points.count, 1))), height: 3)
-                            .position(x: coords[i].x, y: h - 1.5)
-                    }
-                }
+            // One bar for each slice of time. No bar where Boost was closed.
+            let step = w / CGFloat(Self.slots)
+            for bar in Self.bars(points, start: now.addingTimeInterval(-range.seconds), range: range) {
+                let tall = max(3, h * bar.pressure), wide = max(2, step * 0.66)
+                let color = bar.pressure > 0.9 ? Color.coral1 : bar.pressure > 0.8 ? Color.amber1 : Color.brand
+                let box = CGRect(x: Self.axis + (CGFloat(bar.slot) + 0.5) * step - wide / 2, y: 6 + h - tall, width: wide, height: tall)
+                context.fill(Path(roundedRect: box, cornerRadii: RectangleCornerRadii(topLeading: 3, topTrailing: 3)),
+                             with: .linearGradient(Gradient(colors: [color, color.opacity(0.35)]), startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)))
             }
         }
-        .clipShape(Rectangle())
         .accessibilityLabel("Memory pressure history")
     }
 }

@@ -104,17 +104,22 @@ struct DiagnosisTests {
 @Suite("History chart gaps")
 struct HistoryGapTests {
     private let start = Date(timeIntervalSince1970: 0)
-    private func at(_ minutes: [Double]) -> [Date] { minutes.map { start.addingTimeInterval($0 * 60) } }
-
-    @Test("The line breaks where Boost was not running")
-    func breaks() {
-        #expect(HistoryChart.stretches(at([0, 1, 2, 60, 61]), range: .twoHours) == [0..<3, 3..<5])
+    private func at(_ readings: [(minute: Double, pressure: Double)]) -> [(slot: Int, pressure: Double)] {
+        HistoryChart.bars(readings.map { ChartPoint(date: start.addingTimeInterval($0.minute * 60), pressure: $0.pressure, swapped: false) },
+                          start: start, range: .twoHours)
     }
 
-    @Test("Steady readings are one line, one reading is one stretch, none is none")
-    func steady() {
-        #expect(HistoryChart.stretches(at([0, 1, 2]), range: .twoHours) == [0..<3])
-        #expect(HistoryChart.stretches(at([5]), range: .day) == [0..<1])
-        #expect(HistoryChart.stretches([], range: .day) == [])
+    @Test("There is no bar for the time Boost was not running")
+    func gaps() {
+        // Two hours in 24 slots is five minutes each.
+        #expect(at([(0, 0.5), (6, 0.6), (60, 0.7)]).map(\.slot) == [0, 1, 12])
+        #expect(at([]).isEmpty)
+    }
+
+    @Test("A bar is the average of its readings, and the newest reading is never dropped")
+    func averages() {
+        #expect(at([(0, 0.4), (1, 0.6)]).map(\.pressure) == [0.5])
+        #expect(at([(120, 0.9)]).map(\.slot) == [23])
+        #expect(at([(-5, 0.9)]).isEmpty)
     }
 }

@@ -29,7 +29,7 @@ public struct MenuBarContent: View {
         }
         .padding(16)
         .frame(width: 340)
-        .boostBackdrop(center: UnitPoint(x: 0.2, y: 0.0), strength: 0.12, opaque: false)
+        .boostBackdrop(soft: true)
     }
 
     // MARK: - Pieces
@@ -40,7 +40,7 @@ public struct MenuBarContent: View {
                 RadialGauge(progress: engine.mem.pressure, tint: engine.mem.level.color, lineWidth: 7)
                     .frame(width: 64, height: 64)
                 Text("\(Int(engine.mem.pressure * 100))%")
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .bold))
                     .monospacedDigit()
             }
             .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
@@ -67,16 +67,14 @@ public struct MenuBarContent: View {
                 engine.freeMemory()
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: "memorychip.fill")
+                    Image(systemName: "bolt.fill")
                         .boostPulse(active: engine.busy != nil)
                     Text(engine.busy ?? "Free Memory").fontWeight(.semibold)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
             }
-            .boostProminentButton()
-            .controlSize(.large)
-            .disabled(engine.busy != nil)
+            .buttonStyle(HeroButtonStyle(busy: engine.busy != nil, height: 42))
+            .allowsHitTesting(engine.busy == nil)
 
             if let report = engine.lastReport {
                 Text(report)
@@ -234,7 +232,7 @@ struct PopoverRow: View {
 
             ZStack(alignment: .trailing) {
                 Text(fmtBytes(item.rssBytes))
-                    .font(.system(size: 12, design: .rounded)).monospacedDigit()
+                    .font(.system(size: 12)).monospacedDigit()
                     .foregroundStyle(.secondary)
                     .opacity(hover.on ? 0 : 1)
                 HStack(spacing: 4) {

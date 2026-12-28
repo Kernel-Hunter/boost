@@ -1,19 +1,6 @@
 import SwiftUI
 import AppKit
 
-// MARK: - Brand
-
-extension Color {
-    /// Boost's own accent, not the generic system blue every other utility
-    /// defaults to. A controlled teal — reads as performance/clarity rather
-    /// than borrowing whatever the OS's accent color happens to be, so the
-    /// app has a visual identity of its own regardless of what someone set
-    /// in System Settings. Used for anything that should read as "this is
-    /// Boost speaking": primary actions, the gauge, the sparkline, the
-    /// sidebar's selected state.
-    public static let brand = Color(red: 0.10, green: 0.78, blue: 0.64)
-}
-
 // MARK: - Icons
 
 /// Main-actor confined rather than `nonisolated(unsafe)`: it is a plain mutable
@@ -102,7 +89,7 @@ final class TabSelection: ObservableObject {
         }
     }
     /// The add-on on screen instead of a tab, when there is one.
-    @Published var addOn: String?
+    @Published var addOn: String? { willSet { Arrival.opened = Date() } }
     init() {
         let saved = UserDefaults.standard.string(forKey: "selectedTab") ?? ""
         tab = Tab(rawValue: saved) ?? (saved.isEmpty ? .memory : .disk)   // tabs that moved into Disk Space
@@ -115,13 +102,19 @@ public struct ContentView: View {
     @ObservedObject private var tabs = TabSelection.shared
     @Environment(\.openWindow) private var openWindow
     @StateObject private var firstRun = FirstRun()
+    @ObservedObject private var look = Look.shared
+    @AppStorage("hidePro") private var hidePro = false
+    @ObservedObject private var feedback = Feedback.shared
 
     public init() {}
 
     public var body: some View {
         HStack(spacing: 0) {
-            Sidebar(tabs: tabs, engine: engine)
-            Divider().opacity(0.5)
+            // Colours are read, not observed, so a new look draws these again.
+            // The top bar is left out: the palette is open in it.
+            Sidebar(tabs: tabs, engine: engine).id("\(look.stamp)\(hidePro)")
+            VStack(spacing: 0) {
+            TopBar(title: place, searches: tabs.addOn == nil && tabs.tab == .memory, engine: engine)
             Group {
                 if let addOn = AddOns.at(.sidebar).first(where: { $0.id == tabs.addOn }) {
                     addOn.content()
@@ -134,14 +127,15 @@ public struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .id("\(look.stamp)\(hidePro)")
+            }
         }
-        .frame(minWidth: 960, minHeight: 600)
+        .frame(minWidth: 1000, minHeight: 640)
         .onAppear { AppWindows.openMainWindow = { openWindow(id: AppWindows.mainID) } }
-        // A flat system background is what made this read as "yet another
-        // SwiftUI utility" regardless of what sat on top of it. A wash with a
-        // hint of the brand colour gives the window a source of light, which
-        // is also what lets the glass above it have something to refract.
-        .boostBackdrop(center: UnitPoint(x: 0.28, y: 0.05), strength: 0.10)
+        .boostBackdrop(slide: slide)
+        .ignoresSafeArea(.container, edges: .top)
+        .background(WindowButtons())
+        .sheet(isPresented: $feedback.open) { FeedbackSheet() }
         .overlay(alignment: .bottom) {
             if let report = disk.report, tabs.tab == .disk {
                 Toast(text: report).padding(.bottom, 76)
@@ -150,18 +144,18 @@ public struct ContentView: View {
         .animation(.spring(duration: 0.3, bounce: 0), value: disk.report)
     }
 
+    private var place: String {
+        AddOns.at(.sidebar).first { $0.id == tabs.addOn }?.title ?? tabs.tab.title
+    }
+
+    /// The cloth shifts a little with every change of screen.
+    private var slide: CGFloat {
+        if let addOn = tabs.addOn, let i = AddOns.at(.sidebar).firstIndex(where: { $0.id == addOn }) { return -20 * CGFloat(i % 4) }
+        return [Tab.memory: 40, .strays: 10, .disk: -30][tabs.tab] ?? 0
+    }
+
     private var memoryTab: some View {
         VStack(spacing: 0) {
-            MemoryHeader(engine: engine)
-            HStack(alignment: .top, spacing: 12) {
-                DiagnosisCard(engine: engine).frame(maxHeight: .infinity)
-                HistoryCard(history: engine.longHistory).frame(maxHeight: .infinity)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 18).padding(.bottom, 4)
-            FilterBar(engine: engine)
-            if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
-            if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
             processList
         }
         .overlay(alignment: .bottom) {
@@ -181,34 +175,39 @@ public struct ContentView: View {
         // Worked out once here. Each row used to look for the largest itself,
         // walking the whole list once per row on every refresh.
         let largest = engine.visibleItems.map(\.rssBytes).max() ?? 0
-        return List {
+        // Not a List: with the cards on top as one tall row, List builds hundreds of
+        // rows nobody can see, and Boost took twice the memory for it.
+        return ScrollView { LazyVStack(spacing: 0) {
+            VStack(spacing: 12) {
+                MemoryTop(engine: engine)
+                FeedbackCard()
+                if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
+                if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
+            }
+            .padding(.bottom, 12)
+            FilterBar(engine: engine).background(CardSlice(top: true))
             ForEach(Category.allCases) { category in
                 let rows = engine.items(in: category)
                 if !rows.isEmpty {
                     SectionHeader(engine: engine, category: category, items: rows)
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                        .background(CardSlice())
                     if engine.isExpanded(category) {
                         ForEach(rows) { item in
                             ItemRow(engine: engine, item: item, largest: largest,
                                     selected: engine.isSelected(item), kept: engine.isKept(item),
                                     sleeps: AutoPause.shared.isListed(item), growth: engine.growthOf(item))
                                 .equatable()
-                                .listRowInsets(EdgeInsets())
-                                .listRowSeparator(.hidden)
-                                .listRowBackground(Color.clear)
+                                .background(CardSlice())
                         }
                     }
                 }
             }
             if engine.visibleItems.isEmpty {
-                emptyState.listRowSeparator(.hidden).listRowBackground(Color.clear)
+                emptyState.frame(maxWidth: .infinity).background(CardSlice())
             }
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 1)
+            Color.clear.frame(height: 14).background(CardSlice(bottom: true))
+        } }
+        .boostTopFade()
         .boostBottomBar { FooterBar(engine: engine) }
     }
 
@@ -245,32 +244,36 @@ public struct ContentView: View {
 struct Sidebar: View {
     @ObservedObject var tabs: TabSelection
     @ObservedObject var engine: Engine
+    @ObservedObject private var strays = StrayEngine.shared
+    @Namespace private var slide
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Image(systemName: "bolt.fill")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color.brand)
+                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
+                    .frame(width: 26, height: 26)
+                    .background(Color.brandFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(Edition.name)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .font(.system(size: 16, weight: .bold))
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 20)
-            .padding(.bottom, 24)
+            .padding(.horizontal, 14)
+            // Room for the window buttons, which sit over the sidebar.
+            .padding(.top, 40)
+            .padding(.bottom, 20)
 
             BoostGlassContainer(spacing: 6) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Tab.allCases) { t in
                         SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
-                                    selected: tabs.addOn == nil && tabs.tab == t) { tabs.tab = t }
+                                    selected: tabs.addOn == nil && tabs.tab == t, count: count(t), slide: slide) { tabs.tab = t }
                     }
                     if !AddOns.at(.sidebar).isEmpty {
                         Text("Pro").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                             .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
                         ForEach(AddOns.at(.sidebar)) { a in
                             SidebarItem(title: a.title, symbol: a.symbol, help: a.help,
-                                        selected: tabs.addOn == a.id) { tabs.addOn = a.id }
+                                        selected: tabs.addOn == a.id, locked: a.locked, slide: slide) { tabs.addOn = a.id }
                         }
                     }
                 }
@@ -280,10 +283,19 @@ struct Sidebar: View {
 
             memoryCard
         }
-        .frame(width: 176)
+        .frame(width: 190)
         .frame(maxHeight: .infinity)
-        .background(.bar)
+        .modifier(Frost(cornerRadius: Radius.large))
+        .padding([.vertical, .leading], 10)
         .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: tabs.addOn ?? tabs.tab.rawValue)
+    }
+
+    private func count(_ tab: Tab) -> Int? {
+        switch tab {
+        case .memory:  return engine.items(in: .app).count
+        case .strays:  return strays.items.isEmpty ? nil : strays.items.count
+        case .disk:    return nil
+        }
     }
 
     /// The pressure readout that stays put whichever tab is open.
@@ -293,7 +305,7 @@ struct Sidebar: View {
                 Text("Memory").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Text("\(Int(engine.mem.pressure * 100))%")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(size: 11, weight: .bold))
                     .monospacedDigit()
             }
             Capsule().fill(Color.primary.opacity(0.1)).frame(height: 5)
@@ -306,9 +318,8 @@ struct Sidebar: View {
                 .frame(height: 5)
         }
         .padding(12)
-        .boostGlass(cornerRadius: Radius.medium)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 12)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.medium - 2, style: .continuous))
+        .padding(10)
         .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Memory in use")
@@ -321,17 +332,11 @@ private struct SidebarItem: View {
     let symbol: String
     let help: String
     let selected: Bool
+    var count: Int?
+    var locked = false
+    let slide: Namespace.ID
     let action: () -> Void
     @StateObject private var hover = RowHover()
-    @Environment(\.controlActiveState) private var activeState
-
-    /// Glass tints desaturate in a window that is not frontmost, and white text
-    /// on that grey is unreadable, so the label follows the window's state.
-    private var selectedText: Color {
-        if #available(macOS 26, *), activeState == .inactive { return .primary }
-        return .white
-    }
-
     var body: some View {
         Button(action: action) {
             pill(label)
@@ -349,157 +354,179 @@ private struct SidebarItem: View {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 18)
-            Text(title).font(.system(size: 12.5, weight: .medium))
+            Text(title).font(.system(size: 13, weight: .semibold))
             Spacer(minLength: 0)
+            if locked {
+                Image(systemName: "lock.fill").font(.system(size: 9, weight: .bold)).opacity(0.7)
+                    .accessibilityLabel("Part of Boost Pro")
+            }
+            if let count {
+                Text("\(count)").font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background((selected ? Color.paper : Color.primary).opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
         }
-        .foregroundStyle(selected ? selectedText : hover.on ? Color.primary : Color.secondary)
+        .foregroundStyle(selected ? Color.paper : hover.on ? Color.primary : Color.secondary)
         .padding(.horizontal, 10)
-        .padding(.vertical, 7)
+        .frame(height: 36)
         .contentShape(Rectangle())
     }
 
-    /// Selected: a brand-tinted glass pill on macOS 26 (the glass is the label's
-    /// own surface, so the text sits above it), the solid brand fill before
-    /// that. Hovered: a faint fill, so the rest feel clickable.
-    @ViewBuilder private func pill<Label: View>(_ label: Label) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-        if selected {
-            if #available(macOS 26, *), !RenderMode.offscreen {
-                label.boostGlass(cornerRadius: Radius.small, tint: Color.brandStrong, interactive: true)
-            } else {
-                label.background(shape.fill(Color.brandStrong.gradient))
+    /// Selected: white, the brightest thing in the sidebar. Hovered: a faint
+    /// fill, so the rest feel clickable.
+    private func pill<Label: View>(_ label: Label) -> some View {
+        label.background(RoundedRectangle(cornerRadius: Radius.small + 1, style: .continuous)
+            .fill(Color.primary.opacity(hover.on && !selected ? 0.08 : 0)))
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: Radius.small + 1, style: .continuous).fill(Color.ink)
+                        .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                        .matchedGeometryEffect(id: "chosen", in: slide)
+                }
             }
-        } else {
-            label.background(shape.fill(Color.primary.opacity(hover.on ? 0.06 : 0)))
-        }
     }
 }
 
 // MARK: - Header
 
-struct MemoryHeader: View {
+/// Everything about memory at a glance: five figures, then what it is made of,
+/// what is wrong if anything is, and how the last hours went.
+struct MemoryTop: View {
     @ObservedObject var engine: Engine
     @StateObject private var info = Flag()
 
-    private var statusColor: Color { engine.mem.level.color }
+    private var recent: [Double] {
+        let points = engine.longHistory.points(for: .twoHours, now: Date()).map(\.pressure)
+        guard points.count > 7 else { return points }
+        return (0..<7).map { i in
+            let part = points[(i * points.count / 7)..<((i + 1) * points.count / 7)]
+            return part.reduce(0, +) / Double(part.count)
+        }
+    }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 26) {
-            ZStack {
-                RadialGauge(progress: engine.mem.pressure, tint: statusColor)
-                    .frame(width: 78, height: 78)
-                VStack(spacing: 0) {
-                    // Never rolls: each roll leaves hundreds of glyph pictures in memory
-                    // that macOS does not let go, and this changes all day.
-                    Text("\(Int(engine.mem.pressure * 100))")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    Text("%")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.secondary)
+        let mem = engine.mem
+        let disk = engine.diskSpace ?? (free: 0, total: 0)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Memory").font(.boostDisplay).kerning(-0.6)
+                    Text(engine.history.trend().map { mem.statusText + ". " + $0 } ?? mem.statusText)
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
-            }
-            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
-            .accessibilityElement()
-            .accessibilityLabel("Memory in use")
-            .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
-
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(fmtBytes(engine.mem.used))
-                        .font(.boostDisplay)
-                        .monospacedDigit()
-                        .kerning(-0.6)
-                        .contentTransition(.numericText())
-                    Text("of \(fmtBytes(engine.mem.total))")
-                        .font(.system(size: 14)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                StatusPill(text: Diagnosis.headline(engine.findings),
+                           color: engine.findings.contains(where: \.serious) ? .coral1 : engine.findings.isEmpty ? .brand : .amber1)
+                if engine.purgeOnBoost {
+                    Text("Asks for your password").font(.system(size: 12)).foregroundStyle(Color.boardCaution)
                 }
-                // Rolls when Free Memory finishes, which is worth watching. Rolling on
-                // every reading kept the processor busy for a digit nobody follows.
-                .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.lastReport)
-
-                HStack(spacing: 14) {
-                    Label(engine.mem.statusText, systemImage: "circle.fill")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(statusColor)
-                        .labelStyle(DotLabel())
-                    Text(engine.mem.swapUsed == 0
-                         ? "no swap"
-                         : "\(fmtBytes(engine.mem.swapUsed)) swap")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .monospacedDigit()
-
-                if engine.history.count >= 2, let trend = engine.history.trend() {
-                    Text(trend)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Spacer(minLength: 0)
-
-            VStack(alignment: .trailing, spacing: 10) {
-                // A solid prominent button, not a glass one: it sits on a glass
-                // card, and glass does not go on glass.
-                Button {
-                    engine.freeMemory()
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "memorychip.fill")
-                            .boostPulse(active: engine.busy != nil)
-                        Text(engine.busy ?? "Free Memory").fontWeight(.semibold)
-                    }
-                    .frame(minWidth: 168)
-                    .padding(.vertical, 7)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.brandStrong)
-                .controlSize(.large)
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(engine.busy != nil)
-                .accessibilityLabel("Free memory without closing anything")
-                .help("Reclaims idle memory without closing apps or asking for a password. "
-                    + "Stops on its own if your Mac starts paging to disk.")
-
-                HStack(spacing: 6) {
-                    // Only true while the opt-in purge is off: that is the one
-                    // thing Free Memory does that asks for a password.
-                    if engine.purgeOnBoost {
-                        Label("Also purges disk cache (asks for your password)", systemImage: "exclamationmark.circle.fill")
-                            .foregroundStyle(.orange)
-                    } else {
-                        Label("No app closing, no admin password", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    }
-                    Button {
-                        info.on.toggle()
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                    }
+                Button { info.on.toggle() } label: { Image(systemName: "questionmark.circle") }
                     .buttonStyle(QuietButtonStyle())
-                    .help("How Free Memory works")
+                    .help("How Free Memory works").accessibilityLabel("How Free Memory works")
                     .popover(isPresented: $info.on, arrowEdge: .bottom) {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("How Free Memory actually works").font(.system(size: 12, weight: .semibold))
+                            Text("How Free Memory works").font(.system(size: 12, weight: .semibold))
                             Text("It briefly asks macOS for memory so the system releases idle pages, then gives that request back. Apps stay open, swap is watched, and it stops before paging becomes the cost.")
-                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                                .font(.system(size: 12)).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(14).frame(width: 280)
                     }
+            }
+            .padding(.horizontal, 4).padding(.bottom, 2)
+
+            HStack(spacing: 12) {
+                StatCard(style: .ink, symbol: "memorychip", title: "Memory in use", value: figure(mem.used), detail: "of \(mem.total >> 30) GB") {
+                    MiniBars(values: recent, color: .paper)
                 }
-                .font(.system(size: 10, weight: .medium))
+                .boostArrive(0)
+                StatCard(symbol: "cpu", title: "Processor", value: engine.processor.map { "\(Int(($0 * 100).rounded()))%" } ?? "…",
+                         detail: heatText(engine.chip.cpuHeat) ?? engine.heat) {
+                    MiniMeter(share: engine.processor ?? 0)
+                }
+                .boostArrive(1)
+                StatCard(symbol: "display", title: "Graphics", value: engine.chip.gpuShare.map { "\(Int(($0 * 100).rounded()))%" } ?? "…",
+                         detail: heatText(engine.chip.gpuHeat) ?? "In use") {
+                    MiniMeter(share: engine.chip.gpuShare ?? 0)
+                }
+                .boostArrive(2)
+                StatCard(style: .accent, symbol: "gauge.with.needle", title: "Share in use", value: "\(Int(mem.pressure * 100))%",
+                         detail: mem.level == .easy ? "Normal" : mem.statusText) {
+                    DotGrid(share: mem.pressure, color: .black)
+                }
+                .boostArrive(3)
+                StatCard(symbol: "internaldrive", title: "Disk free", value: fmtDisk(disk.free), detail: "of \(fmtDisk(disk.total))") {
+                    MiniMeter(share: disk.total == 0 ? 0 : 1 - Double(disk.free) / Double(disk.total))
+                }
+                .boostArrive(4)
+            }
+
+            HStack(alignment: .top, spacing: 12) {
+                HistoryCard(history: engine.longHistory).boostArrive(5)
+                MemoryRing(mem: mem).frame(width: 246).boostArrive(6)
+                BiggestApps(engine: engine).frame(maxWidth: 330).boostArrive(7)
+            }
+            .frame(height: 236)
+
+            if !engine.findings.isEmpty { DiagnosisCard(engine: engine).boostArrive(8) }
+        }
+        .padding(.horizontal, 18).padding(.top, 18)
+        .task {
+            while !Task.isCancelled {
+                await StrayEngine.shared.scan()
+                try? await Task.sleep(for: .seconds(30))
             }
         }
-        .padding(.horizontal, 22).padding(.top, 16)
-        .padding(.bottom, 4)
-        .safeAreaInset(edge: .bottom, spacing: 8) {
-            MemoryBar(mem: engine.mem)
-                .padding(.horizontal, 22).padding(.bottom, 14)
+    }
+
+    private func figure(_ bytes: UInt64) -> String { String(format: "%.1f GB", Double(bytes) / 1_073_741_824) }
+
+    /// The open apps from largest to smallest, against the largest.
+}
+
+/// What the memory is made of.
+private struct MemoryRing: View {
+    let mem: MemStats
+
+    var body: some View {
+        let parts = mem.segments.filter { $0.bytes > 0 }
+        let total = Double(max(1, parts.reduce(0) { $0 + $1.bytes }))
+        Panel(symbol: "chart.pie", title: "What fills it", subtitle: mem.swapUsed == 0 ? "Nothing in swap" : "\(fmtBytes(mem.swapUsed)) in swap") { EmptyView() } content: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Canvas { context, size in
+                        var from = 0.0
+                        for part in parts {
+                            let share = Double(part.bytes) / total
+                            var arc = Path()
+                            arc.addArc(center: CGPoint(x: size.width / 2, y: size.height / 2), radius: size.width / 2 - 5.5,
+                                       startAngle: .degrees(360 * (from + 0.006) - 90), endAngle: .degrees(360 * max(from + 0.007, from + share - 0.006) - 90), clockwise: false)
+                            context.stroke(arc, with: .color(part.color), lineWidth: 11)
+                            from += share
+                        }
+                    }
+                    VStack(spacing: 0) {
+                        Text("\(mem.total >> 30)").font(.system(size: 20, weight: .bold, design: .monospaced))
+                        Text("GB").font(.system(size: 10)).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 94, height: 94)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(parts) { part in
+                        HStack(spacing: 6) {
+                            Circle().fill(part.color).frame(width: 6, height: 6)
+                            Text(part.kind == .compressed ? "Squeezed" : part.title).font(.system(size: 11)).foregroundStyle(.secondary)
+                            Spacer(minLength: 2)
+                            Text(String(format: "%.1f", Double(part.bytes) / 1_073_741_824)).font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        }
+                        .lineLimit(1).frame(maxHeight: .infinity)
+                        .help(part.help)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(part.title), \(fmtBytes(part.bytes))")
+                    }
+                }
+            }
         }
-        .boostHeaderCard()
     }
 }
 
@@ -548,21 +575,10 @@ struct FilterBar: View {
     var body: some View {
         BoostGlassContainer(spacing: 10) {
             HStack(spacing: 10) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.tertiary).font(.system(size: 12))
-                    TextField("Filter", text: $engine.search)
-                        .textFieldStyle(.plain)
-                        .frame(width: 170)
-                    if !engine.search.isEmpty {
-                        Button { engine.search = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Clear the filter")
-                    }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Running now").font(.system(size: 14, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Text("Tick what you want to pause or close").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .boostGlassCapsule()
 
                 Spacer()
 
@@ -586,7 +602,7 @@ struct FilterBar: View {
                 SortControl(engine: engine)
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 8)
+        .padding(.horizontal, 34).padding(.vertical, 12)
     }
 }
 
@@ -681,7 +697,7 @@ struct SectionHeader: View {
         }
         .boostAnimation(.spring(duration: 0.28, bounce: 0), value: engine.isExpanded(category))
         .padding(.horizontal, 36)
-        .padding(.top, 10).padding(.bottom, 3)
+        .padding(.vertical, 8)
     }
 }
 
@@ -709,7 +725,7 @@ struct ItemRow: View, Equatable {
         a.item.id == b.item.id && a.item.pids == b.item.pids
             && a.item.runningAppPID == b.item.runningAppPID && a.item.name == b.item.name
             && fmtBytes(a.item.rssBytes) == fmtBytes(b.item.rssBytes)
-            && Int(a.item.cpu) == Int(b.item.cpu) && a.item.isPaused == b.item.isPaused
+            && fmtCPU(a.item.cpu) == fmtCPU(b.item.cpu) && a.item.isPaused == b.item.isPaused
             && a.largest == b.largest && a.selected == b.selected && a.kept == b.kept
             && a.sleeps == b.sleeps && a.growth == b.growth
     }
@@ -759,8 +775,6 @@ struct ItemRow: View, Equatable {
 
             if hover.on { rowActions.transition(.opacity) }
 
-            // Below 10% an integer reads as "0%" for almost everything, so
-            // fmtCPU says "<1%" instead.
             Text(item.cpu < 1 ? "" : "\(fmtCPU(item.cpu)) CPU")
                 .font(.system(size: 11)).monospacedDigit()
                 .foregroundStyle(item.cpu > 80 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
@@ -769,7 +783,7 @@ struct ItemRow: View, Equatable {
             memoryMeter
 
             Text(item.rssKnown ? fmtBytes(item.rssBytes) : "-")
-                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                .font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .foregroundStyle(item.rssKnown ? .primary : .tertiary)
                 .help(item.rssKnown ? "" : "Owned by root, so macOS will not report its memory to us")
                 .frame(width: 74, alignment: .trailing)

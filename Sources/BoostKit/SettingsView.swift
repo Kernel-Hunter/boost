@@ -60,6 +60,8 @@ public struct BoostSettingsView: View {
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var cleaner = DiskEngine.shared
     @ObservedObject private var history = CleanHistory.shared
+    @ObservedObject private var look = Look.shared
+    @AppStorage("hidePro") private var hidePro = false
     @StateObject private var selection: SettingsSelection
 
     public init() { self.init(pane: .general) }
@@ -83,7 +85,8 @@ public struct BoostSettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: 660, height: Self.idealHeight)
-        .boostBackdrop(strength: 0.1)
+        .boostBackdrop(soft: true)
+        .background(WindowButtons())
         .ignoresSafeArea()
     }
 
@@ -101,7 +104,7 @@ public struct BoostSettingsView: View {
         .padding(.top, 44).padding([.horizontal, .bottom], 12)
         .frame(width: 184)
         .frame(maxHeight: .infinity)
-        .boostGlass(cornerRadius: Radius.large)
+        .boostSurface(cornerRadius: Radius.large)
         .padding(8)
     }
 
@@ -119,6 +122,16 @@ public struct BoostSettingsView: View {
     // MARK: - Panes
 
     @ViewBuilder private var general: some View {
+        Section {
+            Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
+            LabeledContent("Theme") { ThemePicker() }
+            LabeledContent("Accent color") { AccentPicker() }
+            if AddOns.all.isEmpty {
+                Toggle(isOn: Binding(get: { !hidePro }, set: { hidePro = !$0 })) {
+                    Explained("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.")
+                }
+            }
+        }
         Section {
             Toggle(isOn: Binding(get: { login.enabled }, set: { login.set($0) })) {
                 Explained("Start at login", "Boost can only record history while it is open.")

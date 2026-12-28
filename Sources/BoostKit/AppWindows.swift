@@ -47,3 +47,71 @@ public enum AppWindows {
         settings?.makeKeyAndOrderFront(nil)
     }
 }
+
+/// Moves the close, minimise and zoom buttons in from the corner, so they sit
+/// inside the floating sidebar. macOS puts them back whenever the window
+/// changes, so they are moved again each time.
+struct WindowButtons: NSViewRepresentable {
+    func makeNSView(context: Context) -> Mover { Mover() }
+    func updateNSView(_ view: Mover, context: Context) {}
+
+    final class Mover: NSView {
+        private static let inset = CGPoint(x: 24, y: 22)
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            guard let window else { return }
+            // A new appearance, title or toolbar lays the title bar out again
+            // without a word from the window, so the button itself is watched.
+            if let button = window.standardWindowButton(.closeButton) {
+                button.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(place), name: NSView.frameDidChangeNotification, object: button)
+            }
+            for name in [NSWindow.didResizeNotification, NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                         NSWindow.didExitFullScreenNotification, NSWindow.didEndLiveResizeNotification,
+                         // After every pass of the event loop. A new appearance
+                         // swaps the buttons for new ones and says nothing else.
+                         NSWindow.didUpdateNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(place), name: name, object: window)
+            }
+            place()
+            DispatchQueue.main.async { [weak self] in self?.place() }
+        }
+
+        private var placing = false
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            DispatchQueue.main.async { [weak self] in self?.place() }
+        }
+
+        @objc private func place() {
+            guard !placing, let window, !window.styleMask.contains(.fullScreen) else { return }
+            let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
+            guard buttons.count == 3, let bar = buttons[0].superview, let holder = bar.superview else { return }
+            placing = true
+            defer { placing = false }
+            let size = buttons[0].frame.size, gap = buttons[1].frame.minX - buttons[0].frame.minX
+            let height = Self.inset.y * 2 + size.height - 16
+            let there = NSPoint(x: Self.inset.x, y: height - Self.inset.y - size.height)
+            guard buttons[0].frame.origin != there || holder.frame.height != height else { return }
+            holder.frame = NSRect(x: 0, y: window.frame.height - height, width: holder.frame.width, height: height)
+            for (i, button) in buttons.enumerated() {
+                button.setFrameOrigin(NSPoint(x: Self.inset.x + CGFloat(i) * gap, y: height - Self.inset.y - size.height))
+            }
+        }
+    }
+}
+
+/// Empty space along the top that moves the window, as a title bar would.
+struct DragStrip: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Strip() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Strip: NSView {
+        override func mouseDown(with event: NSEvent) {
+            if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
+        }
+    }
+}

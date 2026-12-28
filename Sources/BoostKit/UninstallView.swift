@@ -197,9 +197,8 @@ private struct SelectedApp: View {
                     .frame(minWidth: 128)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .boostProminentButton()
                 .controlSize(.large)
-                .tint(Color.brandStrong)
                 .disabled(!engine.canTrash)
 
                 Button {
@@ -268,7 +267,7 @@ private struct SelectedApp: View {
                     }
                     if engine.leftovers.isEmpty {
                         Text("No leftovers found in your Library. Only exact matches on the app's bundle id or name are checked.")
-                            .font(.caption).foregroundStyle(.tertiary)
+                            .font(.caption).foregroundStyle(.secondary)
                             .padding(.horizontal, 36).padding(.vertical, 10)
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
@@ -356,7 +355,7 @@ private struct TickRow: View {
                     Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1).truncationMode(.middle)
                     Tag(kind, .secondary)
                 }
-                Text(subtitle).font(.system(size: 10)).foregroundStyle(.tertiary)
+                Text(subtitle).font(.system(size: 10)).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
             }
 

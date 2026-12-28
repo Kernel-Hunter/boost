@@ -92,7 +92,7 @@ struct LargeFileView: View {
         ) {
             Text("Nothing is moved until you pick files and confirm. Moved files go to the Trash.")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
 

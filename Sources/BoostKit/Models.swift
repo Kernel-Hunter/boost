@@ -215,6 +215,9 @@ func fmtBytes(_ b: UInt64) -> String {
 /// something this small to matter about. Genuinely below 1% either way —
 /// this says so plainly instead of pretending to more precision than a
 /// glance at a percentage column is ever going to be trusted for.
-func fmtCPU(_ percent: Double) -> String {
-    percent < 1 ? "<1%" : "\(Int(percent))%"
+/// Takes a share of one core, as the kernel counts it, and shows a share of the
+/// whole processor, so the rows add up to what the Processor card says.
+func fmtCPU(_ ofOneCore: Double, cores: Int = ProcessInfo.processInfo.activeProcessorCount) -> String {
+    let share = ofOneCore / Double(max(1, cores))
+    return share < 0.1 ? "<0.1%" : share < 9.95 ? String(format: "%.1f%%", share) : "\(Int(share.rounded()))%"
 }

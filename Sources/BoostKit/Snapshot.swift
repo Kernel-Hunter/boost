@@ -58,22 +58,35 @@ public enum Snapshot {
             // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.
             if cardOnly { continue }
 
+            // `--themes` draws the first screen once in each theme.
+            if CommandLine.arguments.contains("--themes") {
+                TabSelection.shared.tab = .memory
+                let was = (Look.shared.theme, Look.shared.accent)
+                for (theme, accent) in zip(Theme.allCases, [Accent.mint, .sky, .lime, .rose, .amber, .coral]) {
+                    Look.shared.theme = theme
+                    Look.shared.accent = accent
+                    write(ContentView(), size: CGSize(width: 1180, height: 800),
+                          name: "theme-\(theme.rawValue)-\(label)", scheme: scheme, settle: 1.5, to: directory)
+                }
+                (Look.shared.theme, Look.shared.accent) = was
+                continue
+            }
             // `--memory-only` skips the tabs that scan the disk, which take minutes.
             let tabs: [Tab] = CommandLine.arguments.contains("--memory-only") ? [.memory] : Tab.allCases
             for tab in tabs where tab != .disk {
                 UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
                 TabSelection.shared.tab = tab
-                write(ContentView(), size: CGSize(width: 1040, height: 760),
+                write(ContentView(), size: CGSize(width: 1180, height: 800),
                       name: "\(tab.rawValue)-\(label)", scheme: scheme, settle: 3, to: directory)
             }
-            for addOn in AddOns.all {
+            for addOn in AddOns.at(.sidebar) + AddOns.at(.disk) {
                 if addOn.place == .disk {
                     TabSelection.shared.tab = .disk
                     DiskSectionSelection.shared.addOn = addOn.id
                 } else {
                     TabSelection.shared.addOn = addOn.id
                 }
-                write(ContentView(), size: CGSize(width: 1040, height: 760),
+                write(ContentView(), size: CGSize(width: 1180, height: 800),
                       name: "\(addOn.id)-\(label)", scheme: scheme, settle: 4, to: directory)
             }
             TabSelection.shared.addOn = nil
@@ -96,16 +109,16 @@ public enum Snapshot {
             }
             for section in DiskSection.allCases {
                 DiskSectionSelection.shared.section = section
-                write(ContentView(), size: CGSize(width: 1040, height: 760),
+                write(ContentView(), size: CGSize(width: 1180, height: 800),
                       name: "disk-\(section.rawValue)-\(label)", scheme: scheme, settle: 1.5, to: directory)
                 if section == .caches {
                     DiskEngine.shared.selection = DiskScan.safeIDs(DiskEngine.shared.targets)
-                    write(ContentView(), size: CGSize(width: 1040, height: 760),
+                    write(ContentView(), size: CGSize(width: 1180, height: 800),
                           name: "disk-caches-chosen-\(label)", scheme: scheme, settle: 1, to: directory)
                     DiskEngine.shared.selection = []
                 } else if section == .apps, let app = UninstallEngine.shared.visibleApps.first {
                     UninstallEngine.shared.select(app)
-                    write(ContentView(), size: CGSize(width: 1040, height: 760),
+                    write(ContentView(), size: CGSize(width: 1180, height: 800),
                           name: "disk-app-\(label)", scheme: scheme, settle: 3, to: directory)
                     UninstallEngine.shared.clearSelection()
                 }

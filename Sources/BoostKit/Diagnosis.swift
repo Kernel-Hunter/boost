@@ -59,7 +59,7 @@ enum Diagnosis {
             out.append(Finding(
                 id: "heat", symbol: "thermometer.high",
                 title: "Your Mac is hot, so it is slowing itself down",
-                detail: culprit.map { "\($0.name) is working the hardest, at \(fmtCPU($0.cpu)) CPU." }
+                detail: culprit.map { "\($0.name) is working the hardest, at \(fmtCPU($0.cpu, cores: now.cores)) of the processor." }
                     ?? "No single app is to blame. Give it air, and keep it out of the sun.",
                 fix: culprit.map { .pause(id: $0.id, name: $0.name) }, serious: true))
         }

@@ -112,6 +112,12 @@ public final class Engine: ObservableObject {
     @AppStorage("aggressiveReclaim") var aggressiveReclaim = true
 
     private var timer: Timer?
+    private var ticks: CPUTicks?
+    /// Share of all cores in use, by everything on the Mac.
+    private(set) var processor: Double?
+    /// Temperatures, and how busy the graphics are.
+    private(set) var chip = ChipReading()
+    private var lastChip = Date.distantPast
 
     /// After every reading, seen or not. For the menu bar, which is always there.
     let didRead = PassthroughSubject<Void, Never>()
@@ -154,7 +160,7 @@ public final class Engine: ObservableObject {
         applyHotkey()
         // Started at login, Boost is in the background from the first moment and
         // hears nothing about it.
-        startTimer(every: Self.pace(watching: false, active: NSApp?.isActive == true))
+        keepPace()
         // SwiftUI views only see the change, so the timer follows the app.
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -163,10 +169,9 @@ public final class Engine: ObservableObject {
                 if !engine.seen, engine.look() { engine.refresh() }
             }
         }
-        for (name, interval) in [(NSApplication.didBecomeActiveNotification, 2.0),
-                                 (NSApplication.didResignActiveNotification, 10.0)] {
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { Engine.shared.startTimer(every: interval) }
+                MainActor.assumeIsolated { Engine.shared.keepPace() }
             }
         }
     }
@@ -178,7 +183,7 @@ public final class Engine: ObservableObject {
             refresh()
             Task { await StrayEngine.shared.scan() }
         }
-        startTimer(every: Self.pace(watching: on, active: NSApp.isActive))
+        keepPace()
     }
 
     /// Acts on a finding's suggestion.
@@ -225,9 +230,17 @@ public final class Engine: ObservableObject {
         if new != findings { findings = new }
     }
 
-    /// Two seconds while you're using it; ten in the background, to stay off the CPU
-    /// it is supposed to be saving.
-    static func pace(watching: Bool, active: Bool) -> TimeInterval { watching || active ? 2 : 10 }
+    /// Every second while you're using it, two while its window can be seen, and ten
+    /// otherwise, to stay off the CPU it is supposed to be saving.
+    static func pace(watching: Bool, active: Bool, visible: Bool) -> TimeInterval {
+        watching || active ? 1 : visible ? 2 : 10
+    }
+
+    /// Whichever pace fits now. Asked again at every reading.
+    private func keepPace() {
+        let wanted = Self.pace(watching: watching, active: NSApp?.isActive == true, visible: seen)
+        if timer?.timeInterval != wanted { startTimer(every: wanted) }
+    }
 
     private func startTimer(every interval: TimeInterval) {
         timer?.invalidate()
@@ -272,8 +285,24 @@ public final class Engine: ObservableObject {
     }
 
     public func refresh() {
-        seen = look()
+        // The first figures are drawn even behind another window, so it never
+        // comes up empty.
+        seen = look() || processor == nil || chip == ChipReading()
+        keepPace()
         defer { didRead.send() }
+        if let now = CPUTicks.now() {
+            if let before = ticks, let share = CPUTicks.share(from: before, to: now) { processor = share }
+            // It takes two readings to know, so the second follows at once.
+            if ticks == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.refresh() } }
+            ticks = now
+        }
+        if seen, Date().timeIntervalSince(lastChip) > 1.9 {
+            lastChip = Date()
+            Task {
+                let new = await Sensors.shared.read()
+                if new != chip { chip = new; tell() }
+            }
+        }
         var reading = SystemScan.memory()
         // Free Memory works by making the kernel report pressure for a few
         // seconds. That is ours, not the Mac's, so the last verdict stands.

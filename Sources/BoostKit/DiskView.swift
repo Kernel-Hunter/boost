@@ -117,11 +117,11 @@ private struct DockerInfoRow: View {
             Spacer(minLength: 12)
 
             Button(copied.on ? "Copied" : "Copy Command") { copy() }
-                .buttonStyle(.bordered)
+                .boostButton()
                 .controlSize(.small)
 
             Text(fmtSize(image.bytes))
-                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                .font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .frame(width: 110, alignment: .trailing)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)

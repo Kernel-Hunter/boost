@@ -5,9 +5,10 @@ import Testing
 struct EnginePaceTests {
     @Test("Often only while someone is looking, also when started at login")
     @MainActor func pace() {
-        #expect(Engine.pace(watching: false, active: true) == 2)
-        #expect(Engine.pace(watching: true, active: false) == 2)
-        #expect(Engine.pace(watching: false, active: false) == 10)
+        #expect(Engine.pace(watching: false, active: true, visible: true) == 1)
+        #expect(Engine.pace(watching: true, active: false, visible: false) == 1)
+        #expect(Engine.pace(watching: false, active: false, visible: true) == 2)
+        #expect(Engine.pace(watching: false, active: false, visible: false) == 10)
     }
 
     @Test("Figures nobody can see are not drawn")

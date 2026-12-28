@@ -92,7 +92,7 @@ struct ModelView: View {
             Text("Models are downloaded, not built, so removing one means downloading it again. "
                  + "Nothing is moved until you pick models and confirm. Moved models go to the Trash.")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 440)
 

@@ -182,7 +182,7 @@ enum SystemScan {
         let ownRows = Set(running.map(\.processIdentifier))
 
         for app in running {
-            let name = app.localizedName ?? "Unknown"
+            let name = shownName(app.localizedName, path: (app.bundleURL ?? app.executableURL)?.path)
             if let suffix = helperSuffixes.first(where: { name.hasSuffix($0) }) {
                 deferredHelpers.append((String(name.dropLast(suffix.count)), app))
                 continue
@@ -240,7 +240,7 @@ enum SystemScan {
                 let bid = helper.bundleIdentifier ?? (helper.localizedName ?? "helper")
                 items.append(Item(
                     baseID: bid, id: bid,
-                    name: helper.localizedName ?? owner,
+                    name: shownName(helper.localizedName, path: helper.bundleURL?.path ?? owner),
                     category: .system,
                     isAppleSoftware: true,
                     pids: hpids, rssBytes: bytes,
@@ -412,5 +412,41 @@ enum SystemScan {
         }
         m.kernelLevel = kernelPressureLevel()
         return m
+    }
+}
+
+/// How long all cores together were busy and idle, in the kernel's own ticks.
+/// It counts everything, also what macOS runs as root and will not show per app.
+struct CPUTicks: Equatable {
+    var busy: UInt32
+    var idle: UInt32
+
+    static func now() -> CPUTicks? {
+        var load = host_cpu_load_info()
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        let result = withUnsafeMutablePointer(to: &load) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count) }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        let t = load.cpu_ticks   // user, system, idle, nice
+        return CPUTicks(busy: t.0 &+ t.1 &+ t.3, idle: t.2)
+    }
+
+    /// The counters wrap around, so the difference does too.
+    static func share(from: CPUTicks, to: CPUTicks) -> Double? {
+        let busy = Double(to.busy &- from.busy), idle = Double(to.idle &- from.idle)
+        return busy + idle > 0 ? busy / (busy + idle) : nil
+    }
+}
+
+extension SystemScan {
+    /// Some system apps give an empty name, or one of invisible characters only.
+    static func shownName(_ given: String?, path: String?) -> String {
+        let seen = (given ?? "").unicodeScalars.contains { !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint && $0.properties.generalCategory != .control }
+        if let given, seen { return given }
+        let file = ((path ?? "") as NSString).lastPathComponent as NSString
+        return file.length == 0 ? "Unknown" : file.deletingPathExtension
     }
 }

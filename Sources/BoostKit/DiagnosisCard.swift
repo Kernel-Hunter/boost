@@ -28,7 +28,7 @@ struct DiagnosisCard: View {
     @ObservedObject var engine: Engine
 
     private var tint: Color {
-        engine.findings.contains(where: \.serious) ? (engine.mem.level == .tight ? .red : .orange) : .green
+        engine.findings.contains(where: \.serious) ? (engine.mem.level == .tight ? .coral1 : .amber1) : .brand
     }
 
     var body: some View {
@@ -43,7 +43,7 @@ struct DiagnosisCard: View {
                     .background(tint.opacity(0.16), in: Circle())
                     .accessibilityHidden(true)
                 Text(Diagnosis.headline(found))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .font(.system(size: 15, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
@@ -51,19 +51,11 @@ struct DiagnosisCard: View {
             ForEach(Array(found.prefix(3).enumerated()), id: \.element.id) { index, finding in
                 row(finding, leads: index == 0 && finding.serious)
             }
-            Spacer(minLength: 0)
-            if found.count < 2 { vitals }
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .boostSurface(cornerRadius: Radius.large)
         .boostAnimation(.spring(duration: 0.35, bounce: 0), value: found)
-        .task {
-            while !Task.isCancelled {
-                await StrayEngine.shared.scan()
-                try? await Task.sleep(for: .seconds(30))
-            }
-        }
     }
 
     /// The headline already says what the leading cause is, so its row only
@@ -95,43 +87,16 @@ struct DiagnosisCard: View {
         .transition(.opacity)
     }
 
-    /// What was checked, so "nothing is wrong" comes with its reasons.
-    private var vitals: some View {
-        HStack(alignment: .top, spacing: 12) {
-            vital("Biggest app", biggest.map { fmtBytes($0.rssBytes) } ?? "None", help: biggest?.name)
-            vital("Processor", "\(processor)%", help: "Share of all cores in use by apps")
-            vital("Disk", engine.diskSpace.map { "\(fmtDisk($0.free)) free" } ?? "Unknown")
-            vital("Heat", heat)
-        }
-    }
+}
 
-    private func vital(_ name: String, _ value: String, help: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.system(size: 11)).foregroundStyle(.secondary)
-            Text(value).font(.system(size: 13, weight: .semibold, design: .rounded)).monospacedDigit()
-        }
-        .lineLimit(1).minimumScaleFactor(0.8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .help(help ?? "")
-        .accessibilityElement(children: .combine)
-    }
-
-    private var biggest: Item? {
-        engine.items.filter { !$0.isProtected && $0.category != .system }.max { $0.rssBytes < $1.rssBytes }
-    }
-
-    private var processor: Int {
-        let cores = Double(max(1, ProcessInfo.processInfo.activeProcessorCount))
-        return min(100, Int(engine.items.reduce(0) { $0 + $1.cpu } / cores))
-    }
-
-    private var heat: String {
+extension Engine {
+    var heat: String {
         switch ProcessInfo.processInfo.thermalState {
-        case .nominal:  return "Normal"
-        case .fair:     return "Warm"
-        case .serious:  return "Hot"
+        case .nominal:  return "Running cool"
+        case .fair:     return "Running warm"
+        case .serious:  return "Running hot"
         case .critical: return "Very hot"
-        @unknown default: return "Unknown"
+        @unknown default: return "Heat unknown"
         }
     }
 }

@@ -14,6 +14,8 @@ public struct AddOn: Identifiable {
     public let symbol: String
     public let help: String
     public let content: @MainActor () -> AnyView
+    /// Shown, but not part of this app.
+    var locked = false
 
     public init<V: View>(id: String, place: Place = .sidebar, title: String, symbol: String, help: String,
                          @ViewBuilder content: @escaping @MainActor () -> V) {
@@ -30,7 +32,9 @@ public struct AddOn: Identifiable {
 public enum AddOns {
     /// Set before the first window opens.
     public static var all: [AddOn] = []
-    static func at(_ place: AddOn.Place) -> [AddOn] { all.filter { $0.place == place } }
+    static func at(_ place: AddOn.Place) -> [AddOn] {
+        shown(registered: all, hidden: UserDefaults.standard.bool(forKey: "hidePro")).filter { $0.place == place }
+    }
 }
 
 /// Which app this is. A build with another name keeps its files apart, so two
@@ -89,13 +93,20 @@ public struct BoostScene: Scene {
         Window(Edition.name, id: AppWindows.mainID) {
             ContentView()
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 1040, height: 760)
+        .defaultSize(width: 1180, height: 800)
         .commands {
             // Under the app name, next to About, where Mac apps put it.
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton()
                 StarOnGitHubButton()
+            }
+            CommandGroup(replacing: .help) {
+                Button("Report a Problem or an Idea…") {
+                    AppWindows.showMain()
+                    Feedback.shared.show()
+                }
             }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { AppWindows.showSettings() }
@@ -114,10 +125,12 @@ public struct BoostScene: Scene {
 @MainActor
 public final class BoostDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        Look.shared.apply()
         // Memory use is worth knowing before you go looking for it, so the
         // menu bar item is there whether or not the window is.
         StatusItemController.shared.start()
         Updates.shared.start()
+        Problems.shared.start()
         DiskEngine.shared.startSchedule()
         if AddOns.all.isEmpty { StarPromptController.shared.start() }
         if CommandLine.arguments.contains("--popover") {

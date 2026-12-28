@@ -83,27 +83,12 @@ struct ByteFormatTests {
 
 @Suite("CPU formatting")
 struct CPUFormatTests {
-
-    /// Regression: an integer alone rounds everything under 1% down to a
-    /// flat, wrong "0%" — the exact range where a mostly-idle Mac's real
-    /// activity lives, which made the column look broken rather than idle.
-    /// A first fix showed a decimal there instead ("0.1%", "0.4%"), which
-    /// swapped one problem for another: an oddly specific-looking number
-    /// for something this small nobody should be trusting to a tenth of a
-    /// percent. "<1%" is honest without pretending to precision.
-    @Test("Reads as <1% below one percent, neither flattened to 0% nor falsely precise", arguments: [
-        0.0, 0.1, 0.4, 0.9,
+    /// The kernel says 100 for one busy core. On ten cores that is a tenth of
+    /// the processor, and it has to agree with the Processor card.
+    @Test("Shown as a share of the whole processor", arguments: [
+        (0.0, "<0.1%"), (0.9, "<0.1%"), (4.0, "0.4%"), (97.0, "9.7%"), (99.6, "10%"), (520.0, "52%"), (1000.0, "100%"),
     ])
-    func belowOnePercent(percent: Double) {
-        #expect(fmtCPU(percent) == "<1%")
-    }
-
-    @Test("Shows a plain whole number at 1% and above", arguments: [
-        (1.0, "1%"),
-        (42.9, "42%"),
-        (100.0, "100%"),
-    ])
-    func wholeNumberAtOneAndAbove(percent: Double, expected: String) {
-        #expect(fmtCPU(percent) == expected)
+    func share(ofOneCore: Double, expected: String) {
+        #expect(fmtCPU(ofOneCore, cores: 10) == expected)
     }
 }
