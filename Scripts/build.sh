@@ -144,7 +144,13 @@ sign "$STAGE"
 codesign --verify --deep --strict "$STAGE"
 echo "  signed: $IDENTITY"
 
-if [ "$INSTALL" = 0 ]; then echo "built (not installed): $STAGE"; exit 0; fi
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+if [ "$INSTALL" = 0 ]; then
+  # This copy shares its bundle id with the installed app. While macOS knows
+  # about both it may start this one at login instead, so make it forget.
+  "$LSREGISTER" -u "$PWD/$STAGE" 2>/dev/null || true
+  echo "built (not installed): $STAGE"; exit 0
+fi
 
 pkill -x Boost 2>/dev/null || true
 sleep 1
@@ -157,9 +163,9 @@ done
 rm -rf "$DEST"
 cp -R "$STAGE" "$DEST"
 touch "$DEST"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
-  -f "$DEST" 2>/dev/null || true
+"$LSREGISTER" -f "$DEST" 2>/dev/null || true
 
+"$LSREGISTER" -u "$PWD/$STAGE" 2>/dev/null || true
 rm -rf "$STAGE"          # leave no second bundle behind
 sleep 1
 COPIES=$(mdfind -name "Boost.app" 2>/dev/null | grep -c "Boost.app$" || true)

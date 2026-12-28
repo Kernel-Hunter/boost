@@ -49,6 +49,13 @@ public final class Engine: ObservableObject {
     /// are going rather than only where they are.
     @Published private(set) var history = MemoryHistory()
     private var growth = AppGrowth()
+    /// What is slowing the Mac down right now. See `Diagnosis`.
+    @Published private(set) var findings: [Diagnosis.Finding] = []
+    /// Free space on the startup disk, read once a minute: asking is slow enough
+    /// to be felt when a view does it on every redraw.
+    @Published private(set) var diskSpace: (free: UInt64, total: UInt64)?
+    private var lastDiskCheck = Date.distantPast
+    private var streaks = BusyStreaks()
     /// A week of one-a-minute readings that survives quitting. Not @Published:
     /// it changes once a minute and the views already redraw every refresh.
     private(set) var longHistory = HistoryStore.load()
@@ -93,14 +100,11 @@ public final class Engine: ObservableObject {
     /// on your behalf by default.
     @AppStorage("purgeOnBoost") var purgeOnBoost = false
 
-    /// Off by default, and only ever turned on by hand in Settings. `warn`
-    /// asks the kernel to reclaim idle pages; `critical` pushes further —
-    /// enough that it can occasionally be the reason the kernel decides to
-    /// kill something itself, on its own schedule, with no dialog from
-    /// Boost. The swap-growth abort still runs exactly as it does at the
-    /// safe level; what changes is that this can escalate past the point
-    /// that abort is guaranteed to catch in time.
-    @AppStorage("aggressiveReclaim") var aggressiveReclaim = false
+    /// On by default. `warn` asks the kernel to reclaim idle pages; `critical`
+    /// asks harder and gets more back. At that level macOS may also end idle
+    /// background helpers by itself, which it does whenever memory runs out and
+    /// restarts when needed. The run still stops the moment swap grows.
+    @AppStorage("aggressiveReclaim") var aggressiveReclaim = true
 
     private var timer: Timer?
     /// Things the user has explicitly unticked. Without this, newly launched apps
@@ -125,12 +129,51 @@ public final class Engine: ObservableObject {
         applyAutoQuit(requesting: false)   // restore the setting across launches
         applyHotkey()
         startTimer(every: 2.0)
+        // SwiftUI views only see the change, so the timer follows the app.
         for (name, interval) in [(NSApplication.didBecomeActiveNotification, 2.0),
                                  (NSApplication.didResignActiveNotification, 10.0)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated { Engine.shared.startTimer(every: interval) }
             }
         }
+    }
+
+    /// Fresh figures while the popover is open, whichever app is in front.
+    func watchClosely(_ on: Bool) {
+        if on { refresh() }
+        startTimer(every: on || NSApp.isActive ? 2.0 : 10.0)
+    }
+
+    /// Acts on a finding's suggestion.
+    func apply(_ fix: Diagnosis.Fix) {
+        switch fix {
+        case .quit(let id, _):  if let item = items.first(where: { $0.id == id }) { quit(item) }
+        case .pause(let id, _): if let item = items.first(where: { $0.id == id }) { pause(item); refresh() }
+        case .freeMemory:       freeMemory()
+        case .strays:           AppWindows.showMain(tab: .strays)
+        case .disk:             AppWindows.showMain(tab: .disk)
+        }
+    }
+
+    private func diagnose() {
+        if Date().timeIntervalSince(lastDiskCheck) > 60 {
+            diskSpace = StartupVolume.space()
+            lastDiskCheck = Date()
+        }
+        let mine = items.filter { !$0.isProtected && $0.category != .system && !$0.isPaused }
+        streaks.record(Dictionary(mine.map { ($0.id, $0.cpu) }, uniquingKeysWith: max))
+        let strays = StrayEngine.shared
+        let new = Diagnosis.findings(.init(
+            mem: mem,
+            apps: mine.map {
+                .init(id: $0.id, name: $0.name, bytes: $0.rssBytes, cpu: $0.cpu,
+                      busyReadings: streaks[$0.id], growth: growth.growth(of: $0.id) ?? 0)
+            },
+            strayCount: strays.items.count, strayBytes: strays.totalBytes,
+            diskFree: diskSpace?.free ?? 0, diskTotal: diskSpace?.total ?? 0,
+            thermal: ProcessInfo.processInfo.thermalState,
+            cores: ProcessInfo.processInfo.activeProcessorCount))
+        if new != findings { findings = new }
     }
 
     /// Two seconds while you're using it; ten in the background, to stay off the CPU
@@ -197,6 +240,7 @@ public final class Engine: ObservableObject {
         }
         items = SystemScan.buildItems()            // ~4 ms; cheap enough to stay on main
         growth.record(items.map { (id: $0.id, bytes: $0.rssBytes) })
+        if busy == nil { diagnose() }
         Rules.shared.evaluate(swapBytes: mem.swapUsed,
                               pause: { [weak self] in self?.pauseSelected() })
         let biggest = items.filter { !$0.isProtected && $0.category != .system }

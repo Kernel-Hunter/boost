@@ -1,176 +1,300 @@
 import SwiftUI
 import AppKit
 
-/// The app's real Settings window (⌘,), rather than configuration buried in
-/// a footer overflow menu. Everything here was already a setting before —
-/// this just gives it a place a person would actually expect to find it.
+/// The parts of Settings, in the order people look for them.
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general, memory, alerts, sleeping, updates
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general:  return "General"
+        case .memory:   return "Free Memory"
+        case .alerts:   return "Alerts"
+        case .sleeping: return "Sleeping Apps"
+        case .updates:  return "Updates"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general:  return "gearshape"
+        case .memory:   return "memorychip"
+        case .alerts:   return "bell"
+        case .sleeping: return "moon.zzz"
+        case .updates:  return "arrow.triangle.2.circlepath"
+        }
+    }
+}
+
+final class SettingsSelection: ObservableObject {
+    @Published var pane: SettingsPane
+    init(_ pane: SettingsPane = .general) { self.pane = pane }
+}
+
+/// A switch or picker with its explanation under it, in view. These used to be
+/// tooltips, which nobody finds.
+private struct Explained: View {
+    let title: String
+    let detail: String
+
+    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Settings, one subject at a time.
 public struct BoostSettingsView: View {
     @ObservedObject var engine: Engine = .shared
     @ObservedObject private var rules = Rules.shared
     @ObservedObject private var autoPause = AutoPause.shared
     @StateObject private var login = LoginItemModel()
     @ObservedObject private var updates = Updates.shared
+    @StateObject private var selection: SettingsSelection
 
-    public init() {}
+    public init() { self.init(pane: .general) }
+    init(pane: SettingsPane) { _selection = StateObject(wrappedValue: SettingsSelection(pane)) }
 
     public var body: some View {
-        // The form lays itself out at full height and an outer ScrollView does the
-        // scrolling. A grouped Form scrolling on its own did not, inside this window.
-        ScrollView { form.scrollDisabled(true) }
-            // The window is as tall as the content wants, but never taller than the
-            // screen. Past that the form scrolls. It used to be fixed to the content
-            // height, so on a short screen the bottom was cut off with no way to reach it.
-            .frame(width: 460, height: Self.idealHeight)
+        HStack(spacing: 0) {
+            sidebar
+            VStack(alignment: .leading, spacing: 0) {
+                Text(selection.pane.title)
+                    .font(.boostTitle)
+                    .padding(.horizontal, 24).padding(.top, 20)
+                    .accessibilityAddTraits(.isHeader)
+                // The form lays itself out in full and this scrolls it. A grouped
+                // Form left to scroll by itself did not, inside this window.
+                ScrollView {
+                    Form { content }.formStyle(.grouped).scrollDisabled(true)
+                        .scrollContentBackground(.hidden)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(width: 660, height: Self.idealHeight)
+        .boostBackdrop(strength: 0.1)
+        .ignoresSafeArea()
     }
 
-    private var form: some View {
-        Form {
-            Section("General") {
-                Toggle("Start Boost at login", isOn: Binding(
-                    get: { login.enabled },
-                    set: { login.set($0) }
-                ))
-                if let problem = login.problem {
-                    Text(problem).font(.caption).foregroundStyle(.orange)
-                }
-                Toggle("Always show the percentage in the menu bar", isOn: $engine.menuBarAlways)
-                    .help("Otherwise the number appears only when memory is getting busy.")
-                Toggle("Close button quits the app", isOn: $engine.autoQuitOnClose)
-                Toggle("Global shortcut (⌥⌘B)", isOn: $engine.globalHotkey)
-                    .help("Opens Boost and closes what is ticked, from any app.")
-                Toggle("Resume everything when Boost quits", isOn: $engine.resumeOnQuit)
-                    .help("Nothing is ever left frozen because Boost went away.")
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(SettingsPane.allCases) { pane in
+                PaneButton(pane: pane, selected: selection.pane == pane) { selection.pane = pane }
             }
+            Spacer()
+            Text("Boost \(version)")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+        }
+        // Room for the window's close button, which sits over the sidebar.
+        .padding(.top, 44).padding([.horizontal, .bottom], 12)
+        .frame(width: 184)
+        .frame(maxHeight: .infinity)
+        .boostGlass(cornerRadius: Radius.large)
+        .padding(8)
+    }
 
-            if updates.isAvailable {
-                Section("Updates") {
-                    Toggle("Check for updates automatically", isOn: $updates.automaticallyChecks)
-                        .help("When Boost opens and about once an hour, it asks GitHub whether a "
-                            + "newer version exists.")
-                    Toggle("Install updates automatically", isOn: $updates.automaticallyInstalls)
-                        .disabled(!updates.automaticallyChecks)
-                        .help("Off by default. When on, a new version downloads and installs "
-                            + "in the background without asking.")
-                    HStack {
-                        Text(updateStatus)
-                            .font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Check Now") { updates.checkForUpdates() }
-                            .disabled(!updates.canCheck)
-                    }
-                }
+    @ViewBuilder private var content: some View {
+        switch selection.pane {
+        case .general:  general
+        case .memory:   memory
+        case .alerts:   alerts
+        case .sleeping: sleeping
+        case .updates:  about
+        }
+    }
+
+    // MARK: - Panes
+
+    @ViewBuilder private var general: some View {
+        Section {
+            Toggle(isOn: Binding(get: { login.enabled }, set: { login.set($0) })) {
+                Explained("Start at login", "Boost can only record history while it is open.")
             }
-
-            Section("About") {
-                HStack {
-                    Text("Boost is free software.").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(StarText.star) { StarLinks.open() }
-                        .help(StarText.settingsHelp)
-                }
+            if let problem = login.problem {
+                Text(problem).font(.caption).foregroundStyle(.orange)
             }
-
-            Section("Sleeping apps") {
-                Toggle("Pause apps I leave alone", isOn: $autoPause.enabled)
-                    .help("Freezes the apps listed below after they have been in the "
-                        + "background for a while, and wakes each one the moment you "
-                        + "switch to it. Nothing is closed.")
-
-                if autoPause.enabled {
-                    Picker("After", selection: $autoPause.idleMinutes) {
-                        ForEach(AutoPause.idleChoices, id: \.self) { Text("\($0) minutes").tag($0) }
-                    }
-                }
-
-                if autoPause.listed.isEmpty {
-                    Text("No apps listed. In the Memory tab, right-click an app and choose "
-                        + "Auto-pause when idle. Leave out anything that plays audio or "
-                        + "syncs in the background.")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else {
-                    ForEach(autoPause.listed.sorted(by: { $0.value < $1.value }), id: \.key) { id, name in
-                        HStack {
-                            Text(name)
-                            Spacer()
-                            Button("Remove") { autoPause.remove(id) }
-                                .buttonStyle(.borderless)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-
-            Section("Free Memory") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Toggle("Reclaim more aggressively", isOn: $engine.aggressiveReclaim)
-                    Text("Pushes memory_pressure to `critical` instead of `warn`. It "
-                        + "can reclaim more, and it can also be the reason the kernel "
-                        + "decides to kill something on its own, with no dialog from "
-                        + "Boost and no warning first. The instant-stop on swap growth "
-                        + "still runs; it just isn't guaranteed to catch this in time. "
-                        + "Off is the setting for almost everyone.")
-                        .font(.caption)
-                        .foregroundStyle(engine.aggressiveReclaim ? .orange : .secondary)
-                }
-                Toggle("Also purge disk cache", isOn: $engine.purgeOnBoost)
-                    .help("Asks for your admin password and drops macOS's disk "
-                        + "cache. Makes free memory look higher and the Mac "
-                        + "briefly slower. Rarely worth it, so it is off by default.")
-            }
-
-            Section("Alerts") {
-                Toggle("Warn me when swap climbs", isOn: Binding(
-                    get: { rules.enabled },
-                    set: { on in
-                        rules.enabled = on
-                        if on { rules.requestPermission() }
-                    }
-                ))
-                .help("Swap is the number that means your Mac has actually run out, "
-                    + "rather than merely being busy.")
-
-                if rules.enabled {
-                    Picker("Past", selection: $rules.swapThresholdGB) {
-                        Text("1 GB of swap").tag(1.0)
-                        Text("2 GB of swap").tag(2.0)
-                        Text("4 GB of swap").tag(4.0)
-                    }
-                    Picker("Then", selection: $rules.action) {
-                        ForEach(RuleAction.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-
-                Toggle("Warn me when memory stays tight", isOn: Binding(
-                    get: { rules.sustainedEnabled },
-                    set: { on in
-                        rules.sustainedEnabled = on
-                        if on { rules.requestPermission() }
-                    }
-                ))
-                .help("Tells you once pressure has stayed high for a minute, and which "
-                    + "app is using the most. A spike that passes on its own is ignored.")
+            Toggle(isOn: $engine.menuBarAlways) {
+                Explained("Always show the percentage in the menu bar",
+                          "Otherwise it appears only when memory is getting tight.")
             }
         }
-        .formStyle(.grouped)
+        Section {
+            Toggle(isOn: $engine.autoQuitOnClose) {
+                Explained("Closing the last window quits the app",
+                          "Works like Windows. Needs Accessibility access, to see when windows close.")
+            }
+            Toggle(isOn: $engine.globalHotkey) {
+                Explained("Shortcut: ⌥⌘B", "Opens Boost and closes the apps you ticked, from anywhere.")
+            }
+            Toggle(isOn: $engine.resumeOnQuit) {
+                Explained("Resume paused apps when Boost quits", "So nothing is left frozen.")
+            }
+        }
     }
 
-    /// Room left on the screen once the menu bar, Dock and title bar are out.
+    @ViewBuilder private var memory: some View {
+        Section {
+            Toggle(isOn: $engine.aggressiveReclaim) {
+                Explained("Reclaim more",
+                          "Asks macOS harder, so more comes back. macOS may also end idle background "
+                          + "helpers, as it does when memory runs out. Turn this off for the gentler way.")
+            }
+            Toggle(isOn: $engine.purgeOnBoost) {
+                Explained("Also clear the disk cache",
+                          "Asks for your password. Free memory looks higher, but apps open slower "
+                          + "for a while, so it is rarely worth it.")
+            }
+        } footer: {
+            Text("Free Memory never closes your apps, and stops as soon as swap starts to grow.")
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var alerts: some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { rules.sustainedEnabled },
+                set: { rules.sustainedEnabled = $0; if $0 { rules.requestPermission() } }
+            )) {
+                Explained("When memory stays tight",
+                          "After a minute of it, with the app using the most. Short spikes are ignored.")
+            }
+        }
+        Section {
+            Toggle(isOn: Binding(
+                get: { rules.enabled },
+                set: { rules.enabled = $0; if $0 { rules.requestPermission() } }
+            )) {
+                Explained("When swap climbs", "Swap is memory macOS had to move to the disk.")
+            }
+            if rules.enabled {
+                Picker("Above", selection: $rules.swapThresholdGB) {
+                    Text("1 GB").tag(1.0)
+                    Text("2 GB").tag(2.0)
+                    Text("4 GB").tag(4.0)
+                }
+                Picker("Then", selection: $rules.action) {
+                    ForEach(RuleAction.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var sleeping: some View {
+        Section {
+            Toggle(isOn: $autoPause.enabled) {
+                Explained("Pause apps I leave alone",
+                          "Freezes the apps below once they have been in the background for a while, "
+                          + "and wakes each one when you switch to it. Nothing is closed.")
+            }
+            if autoPause.enabled {
+                Picker("After", selection: $autoPause.idleMinutes) {
+                    ForEach(AutoPause.idleChoices, id: \.self) { Text("\($0) minutes").tag($0) }
+                }
+            }
+        }
+        Section("Apps") {
+            if autoPause.listed.isEmpty {
+                Text("None yet. In Boost's app list, right-click an app and choose Auto-pause when idle. "
+                    + "Leave out anything that plays audio or syncs in the background.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            } else {
+                ForEach(autoPause.listed.sorted(by: { $0.value < $1.value }), id: \.key) { id, name in
+                    HStack {
+                        Text(name)
+                        Spacer()
+                        Button("Remove") { autoPause.remove(id) }
+                            .buttonStyle(.borderless).foregroundStyle(.secondary)
+                            .accessibilityLabel("Remove \(name)")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var about: some View {
+        if updates.isAvailable {
+            Section {
+                Toggle(isOn: $updates.automaticallyChecks) {
+                    Explained("Check for updates", "When Boost opens and about once an hour, by asking GitHub.")
+                }
+                Toggle(isOn: $updates.automaticallyInstalls) {
+                    Explained("Install updates by itself", "Downloads and installs new versions without asking.")
+                }
+                .disabled(!updates.automaticallyChecks)
+                HStack {
+                    Text(updateStatus).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check Now") { updates.checkForUpdates() }.disabled(!updates.canCheck)
+                }
+            }
+        }
+        Section {
+            HStack {
+                Text("Boost is free software.").foregroundStyle(.secondary)
+                Spacer()
+                Button(StarText.star) { StarLinks.open() }.help(StarText.settingsHelp)
+            }
+        }
+    }
+
+    // MARK: - Size and status
+
     private static var idealHeight: CGFloat {
         windowHeight(forScreenHeight: NSScreen.main?.visibleFrame.height ?? 800)
     }
 
-    /// As tall as the content likes (about 820 points), but never taller than the
-    /// screen has room for, and never so short the form is unusable. The form
-    /// scrolls inside whatever this returns.
+    /// The same height for every pane, so the window does not jump, but never
+    /// taller than the screen has room for. Panes scroll inside it.
     nonisolated static func windowHeight(forScreenHeight screen: CGFloat) -> CGFloat {
-        min(max(screen - 80, 360), 820)
+        min(max(screen - 80, 360), 480)
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
 
     private var updateStatus: String {
         if let new = updates.availableVersion { return "Boost \(new) is available" }
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
-        guard let last = updates.lastChecked else { return "Boost \(version)" }
-        return "Boost \(version), last checked \(last.formatted(.relative(presentation: .named)))"
+        guard let last = updates.lastChecked else { return "Not checked yet" }
+        return "Last checked \(last.formatted(.relative(presentation: .named)))"
+    }
+}
+
+private struct PaneButton: View {
+    let pane: SettingsPane
+    let selected: Bool
+    let action: () -> Void
+    @StateObject private var hover = RowHover()
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: pane.symbol)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(selected ? Color.brand : Color.secondary)
+                    .frame(width: 20)
+                Text(pane.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(selected ? Color.brand.opacity(0.16) : Color.primary.opacity(hover.on ? 0.06 : 0),
+                        in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover.on = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

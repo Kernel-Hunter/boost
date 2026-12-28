@@ -3,30 +3,31 @@ import BoostKit
 
 @main
 struct BoostApp: App {
-    @ObservedObject private var engine = Engine.shared
+    @NSApplicationDelegateAdaptor(BoostDelegate.self) private var delegate
 
     init() {
         if let directory = Snapshot.requestedDirectory() {
             MainActor.assumeIsolated { Snapshot.run(to: directory) }
         }
-        MainActor.assumeIsolated {
-            Updates.shared.start()
-            StarPromptController.shared.start()
-        }
     }
 
+    // Nothing here observes the engine. This body describes every window and
+    // menu, and it used to be worked out again on every memory reading.
     var body: some Scene {
-        WindowGroup("Boost") {
+        Window("Boost", id: AppWindows.mainID) {
             ContentView()
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1040, height: 760)
         .commands {
-            CommandGroup(replacing: .newItem) {}
             // Under the app name, next to About, where Mac apps put it.
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesButton()
                 StarOnGitHubButton()
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { AppWindows.showSettings() }
+                    .keyboardShortcut(",", modifiers: .command)
             }
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { Engine.shared.refresh() }
@@ -35,19 +36,22 @@ struct BoostApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }
+    }
+}
 
-        // Memory pressure is worth knowing before you go looking for it, and the
-        // moment you want this app is the moment the Mac is too slow to go
-        // hunting for its window.
-        MenuBarExtra {
-            MenuBarContent()
-        } label: {
-            MenuBarLabel(engine: engine)
-        }
-        .menuBarExtraStyle(.window)
-
-        Settings {
-            BoostSettingsView()
+@MainActor
+final class BoostDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Memory use is worth knowing before you go looking for it, so the
+        // menu bar item is there whether or not the window is.
+        StatusItemController.shared.start()
+        Updates.shared.start()
+        StarPromptController.shared.start()
+        if CommandLine.arguments.contains("--popover") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { StatusItemController.shared.click() }
         }
     }
+
+    /// Boost lives in the menu bar, so closing its window is not quitting it.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

@@ -48,15 +48,19 @@ public enum Snapshot {
                 write(MenuBarContent(), size: nil, name: "popover-\(label)", scheme: scheme, settle: 0.5, to: directory)
             }
 
-            write(BoostSettingsView(), size: CGSize(width: 460, height: 760),
-                  name: "settings-\(label)", scheme: scheme, settle: 0.5, to: directory)
+            for pane in SettingsPane.allCases {
+                write(BoostSettingsView(pane: pane), size: CGSize(width: 660, height: 480),
+                      name: "settings-\(pane.rawValue)-\(label)", scheme: scheme, settle: 0.4, to: directory)
+            }
 
             write(StarCard(snoozed: false, onStar: {}, onLater: {}, onDismiss: {}, onHover: { _ in }).padding(24),
                   size: nil, name: "star-card-\(label)", scheme: scheme, settle: 0.5, to: directory)
             // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.
             if cardOnly { continue }
 
-            for tab in Tab.allCases {
+            // `--memory-only` skips the tabs that scan the disk, which take minutes.
+            let tabs: [Tab] = CommandLine.arguments.contains("--memory-only") ? [.memory] : Tab.allCases
+            for tab in tabs {
                 UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
                 // The app scans this tab only when you press Scan, so the
                 // render does it for you. The list shows real files from this

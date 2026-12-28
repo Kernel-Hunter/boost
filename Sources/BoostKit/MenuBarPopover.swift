@@ -3,30 +3,28 @@ import AppKit
 
 /// The menu bar popover: the surface people see every day.
 ///
-/// A plain menu answers "how bad is it" with two lines of text. A popover can
-/// answer it, show which way it is heading, name the apps responsible, and let
-/// you act on them without opening a window, which is the moment this app is
-/// actually for: the Mac already feels slow and hunting for a window is the
-/// last thing you want to do.
+/// It opens at the moment the Mac already feels slow, so it leads with the one
+/// button that helps, then says what the cause is and offers the fix for it.
 public struct MenuBarContent: View {
     @ObservedObject var engine: Engine
-    @ObservedObject var disk: DiskEngine
     @StateObject private var copied = Flag()
+    private let close: () -> Void
 
-    public init(engine: Engine = .shared, disk: DiskEngine = .shared) {
+    public init(engine: Engine = .shared, close: @escaping () -> Void = {}) {
         self.engine = engine
-        self.disk = disk
+        self.close = close
     }
 
     public var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             summary
             MemoryBar(mem: engine.mem, height: 8)
             freeButton
-            if engine.history.count >= 2 { graph }
-            if !topItems.isEmpty { hogs }
+            if let finding = engine.findings.first(where: { $0.fix != nil && $0.fix != .freeMemory }) {
+                cause(finding)
+            }
             if !engine.pausedItems.isEmpty { paused }
-            DiskStrip()
+            if !topItems.isEmpty { hogs }
             footer
         }
         .padding(16)
@@ -39,36 +37,29 @@ public struct MenuBarContent: View {
     private var summary: some View {
         HStack(spacing: 14) {
             ZStack {
-                RadialGauge(progress: engine.mem.pressure, tint: statusColor, lineWidth: 7)
+                RadialGauge(progress: engine.mem.pressure, tint: engine.mem.level.color, lineWidth: 7)
                     .frame(width: 64, height: 64)
-                Text("\(Int(engine.mem.pressure * 100))")
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                Text("\(Int(engine.mem.pressure * 100))%")
+                    .font(.system(size: 16, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
             }
-            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: engine.mem.pressure)
+            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
             .accessibilityElement()
-            .accessibilityLabel("Memory pressure")
+            .accessibilityLabel("Memory in use")
             .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(fmtBytes(engine.mem.used))
-                        .font(.boostValue)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text("of \(fmtBytes(engine.mem.total))")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                }
-                .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.mem.used)
-                Label(statusText, systemImage: "circle.fill")
-                    .labelStyle(DotLabel())
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(statusColor)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(engine.mem.statusText)
+                    .font(.boostTitle)
+                    .foregroundStyle(engine.mem.level == .easy ? Color.primary : engine.mem.level.color)
+                Text("\(fmtBytes(engine.mem.used)) of \(fmtBytes(engine.mem.total))"
+                    + (engine.mem.swapUsed == 0 ? "" : ", \(fmtBytes(engine.mem.swapUsed)) swap"))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 2)
     }
 
     private var freeButton: some View {
@@ -94,47 +85,45 @@ public struct MenuBarContent: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
             }
         }
-        .boostAnimation(.spring(duration: 0.3, bounce: 0), value: engine.lastReport)
     }
 
-    private var graph: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Pressure")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                Spacer()
-                Text("\(Int(engine.mem.pressure * 100))%")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(statusColor)
-                    .contentTransition(.numericText())
-            }
-            Sparkline(values: Array(engine.history.pressureSeries.suffix(90)), tint: statusColor,
-                      showsMarker: true)
-                .frame(height: 44)
-                .padding(.horizontal, 6)
-            if let trend = engine.history.trend() {
-                Text(trend)
-                    .font(.system(size: 11))
-                    .foregroundStyle(engine.history.swapStarted ? statusColor : .secondary)
+    /// The likeliest cause, with its fix.
+    private func cause(_ finding: Diagnosis.Finding) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: finding.symbol)
+                .font(.system(size: 13))
+                .foregroundStyle(finding.serious ? Color.orange : Color.secondary)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            Text(finding.title)
+                .font(.system(size: 12, weight: .medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .help(finding.detail)
+            Spacer(minLength: 6)
+            if let fix = finding.fix {
+                Button(fix.label) {
+                    engine.apply(fix)
+                    if fix == .strays || fix == .disk { close() }
+                }
+                .boostButton().controlSize(.small)
+                .lineLimit(1).fixedSize()
+                .help(fix.help)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .boostSurface()
     }
 
     private var topItems: [Item] {
         // Real apps first: a command-line tool with no bundle, such as an npm
         // process, is not something you recognise or want to act on from here.
-        engine.items
-            .filter { !$0.isProtected && $0.category != .system && !$0.isPaused && $0.bundlePath != nil }
+        Array(engine.items
+            .filter { !$0.isProtected && $0.category != .system && !$0.isPaused
+                && $0.bundlePath?.hasSuffix(".app") == true }
             .sorted { $0.rssBytes > $1.rssBytes }
-            .prefix(5)
-            .map { $0 }
+            .prefix(5))
     }
 
     private var hogs: some View {
@@ -144,10 +133,9 @@ public struct MenuBarContent: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 6)
                 .padding(.bottom, 4)
-            ForEach(topItems) { item in
-                PopoverRow(engine: engine, item: item)
-            }
+            ForEach(topItems) { PopoverRow(engine: engine, item: $0) }
         }
+        .padding(.horizontal, -6)
     }
 
     private var paused: some View {
@@ -160,50 +148,53 @@ public struct MenuBarContent: View {
                 Button("Resume All") { engine.resumeEverything() }
                     .boostButton().controlSize(.small)
             }
-            ForEach(engine.pausedItems) { item in
-                PopoverRow(engine: engine, item: item)
-            }
+            ForEach(engine.pausedItems) { PopoverRow(engine: engine, item: $0) }
         }
         .padding(10)
         .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.medium, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.2), lineWidth: 1)
-        }
     }
 
     private var footer: some View {
-        BoostGlassContainer(spacing: 6) {
-            HStack(spacing: 6) {
-                Button("Open Boost") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    openMainWindow()
-                }
-                Spacer(minLength: 0)
-                Button("Copy Report") { copyReport() }
-                    .help("Copies memory figures and app names as plain text, for a bug report. Nothing is sent anywhere.")
-                Button("Settings") {
-                    NSApp.activate(ignoringOtherApps: true)
-                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-                }
-                Button("Quit") { NSApp.terminate(nil) }
+        HStack(spacing: 6) {
+            Button("Open Boost") { close(); AppWindows.showMain() }
+                .boostButton()
+                .keyboardShortcut("o", modifiers: .command)
+            if let disk = engine.diskSpace {
+                Text("\(disk.free / 1_073_741_824) GB free")
+                    .help("Free space on your disk")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
+                    .lineLimit(1)
+                    .padding(.leading, 4)
             }
-            .boostButton()
-            .controlSize(.small)
-            .font(.system(size: 11))
+            Spacer(minLength: 0)
+            glyph(copied.on ? "checkmark" : "doc.on.doc", "Copy Report",
+                  help: "Copies memory figures and app names as plain text, for a bug report. Nothing is sent anywhere.") {
+                copyReport()
+            }
+            glyph("gearshape", "Settings", help: "Settings") { close(); AppWindows.showSettings() }
+            glyph("power", "Quit Boost", help: "Quit Boost") { close(); quit() }
         }
-        .padding(.top, 2)
+        .controlSize(.regular)
     }
 
-    // MARK: - Helpers
-
-    /// Swap sits with the verdict: the memory bar covers what is in RAM, and
-    /// swap is the part that is not.
-    private var statusText: String {
-        let status = engine.mem.statusText
-        return engine.mem.swapUsed == 0 ? status : "\(status) · \(fmtBytes(engine.mem.swapUsed)) swap"
+    private func glyph(_ symbol: String, _ label: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 16, height: 16)
+        }
+        .boostButton()
+        .help(help)
+        .accessibilityLabel(label)
     }
-    private var statusColor: Color { engine.mem.level.color }
+
+    // MARK: - Actions
+
+    /// After the popover has gone: quitting from inside its own click leaves
+    /// AppKit to close a window that is still handling the event.
+    private func quit() {
+        DispatchQueue.main.async { NSApp.terminate(nil) }
+    }
 
     private func copyReport() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -220,83 +211,67 @@ public struct MenuBarContent: View {
             flag.on = false
         }
     }
-
-    /// The window is closed, not destroyed, when you click its red button, so
-    /// bringing it back means finding it rather than making another.
-    private func openMainWindow() {
-        if let existing = NSApp.windows.first(where: { $0.canBecomeMain && $0.contentView != nil }) {
-            existing.makeKeyAndOrderFront(nil)
-        }
-    }
 }
 
 // MARK: - Row
 
-/// One app in the popover. The size is shown until you point at the row, then
-/// the two actions replace it, so the list stays quiet until you reach for it.
+/// One app in the popover. Pausing and quitting take the place of the size
+/// while you point at the row, in space that is always reserved for them, so
+/// nothing moves under the pointer.
 struct PopoverRow: View {
-    @ObservedObject var engine: Engine
+    let engine: Engine
     let item: Item
     @StateObject private var hover = RowHover()
 
     var body: some View {
         HStack(spacing: 10) {
             if let icon = IconCache.icon(for: item) {
-                Image(nsImage: icon).resizable().frame(width: 22, height: 22)
+                Image(nsImage: icon).resizable().frame(width: 24, height: 24)
             } else {
-                Image(systemName: "app").frame(width: 22, height: 22).foregroundStyle(.tertiary)
+                Image(systemName: "app").frame(width: 24, height: 24).foregroundStyle(.tertiary)
             }
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(item.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                if let grown = engine.growthOf(item) {
-                    Text("Up \(fmtBytes(grown)) and not coming back")
-                        .font(.system(size: 10)).foregroundStyle(.orange).lineLimit(1)
-                }
-            }
+            Text(item.name).font(.system(size: 13)).lineLimit(1)
             Spacer(minLength: 6)
 
-            if hover.on {
-                BoostGlassContainer(spacing: 4) {
-                    HStack(spacing: 4) {
-                        if item.isPaused {
-                            iconButton("play.fill", help: "Resume") { engine.resume(item) }
-                        } else {
-                            iconButton("pause.fill", help: "Pause. Reversible.") { engine.pause(item) }
-                            iconButton("xmark", help: "Quit") { engine.quit(item) }
-                        }
+            ZStack(alignment: .trailing) {
+                Text(fmtBytes(item.rssBytes))
+                    .font(.system(size: 12, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .opacity(hover.on ? 0 : 1)
+                HStack(spacing: 4) {
+                    if item.isPaused {
+                        iconButton("play.fill", "Resume \(item.name)") { engine.resume(item); engine.refresh() }
+                    } else {
+                        iconButton("pause.fill", "Pause \(item.name)") { engine.pause(item); engine.refresh() }
+                        iconButton("xmark", "Quit \(item.name)") { engine.quit(item); engine.refresh() }
                     }
                 }
-                .transition(.opacity)
-            } else {
-                Text(fmtBytes(item.rssBytes))
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .transition(.opacity)
+                .opacity(hover.on ? 1 : 0)
+                .allowsHitTesting(hover.on)
             }
+            .frame(width: 76, alignment: .trailing)
         }
-        .padding(.horizontal, 6).padding(.vertical, 4)
-        .frame(minHeight: 32)
-        .background(Color.primary.opacity(hover.on ? 0.06 : 0),
+        .padding(.horizontal, 6)
+        .frame(height: 34)
+        .background(Color.primary.opacity(hover.on ? 0.07 : 0),
                     in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hover.on = $0 }
-        .boostAnimation(.easeOut(duration: 0.12), value: hover.on)
     }
 
-    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
-                .boostIconButtonLabel()
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 30, height: 26)
+                .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
-
-// MARK: - Chip
 
 // MARK: - Disk
 
@@ -311,35 +286,5 @@ enum StartupVolume {
         ]), let free = values.volumeAvailableCapacityForImportantUsage,
             let total = values.volumeTotalCapacity, total > 0 else { return nil }
         return (UInt64(max(0, free)), UInt64(total))
-    }
-}
-
-struct DiskStrip: View {
-    var body: some View {
-        if let space = StartupVolume.space() {
-            let usedFraction = 1 - Double(space.free) / Double(space.total)
-            VStack(alignment: .leading, spacing: 7) {
-                HStack {
-                    Label("Disk", systemImage: "internaldrive")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(fmtBytes(space.free)) free")
-                        .font(.system(size: 11)).foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Capsule().fill(Color.primary.opacity(0.1)).frame(height: 5)
-                    .overlay(alignment: .leading) {
-                        GeometryReader { geo in
-                            Capsule()
-                                .fill((usedFraction > 0.9 ? Color.red : Color.brand).gradient)
-                                .frame(width: geo.size.width * min(1, max(0, usedFraction)))
-                        }
-                    }
-                    .frame(height: 5)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 10)
-            .boostSurface()
-        }
     }
 }

@@ -36,12 +36,7 @@ struct HistoryCard: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("History")
-                    .font(.system(size: 12, weight: .semibold))
-                if points.count < 3 {
-                    Text("Collecting readings, one a minute.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
+                    .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Picker("Range", selection: $selection.range) {
                     ForEach(HistoryRange.allCases) { Text($0.title).tag($0) }
@@ -53,16 +48,23 @@ struct HistoryCard: View {
 
             if points.count >= 3 {
                 HistoryChart(points: points, range: range, now: now)
-                    .frame(height: 46)
+                    .frame(minHeight: 52, maxHeight: .infinity)
+                    .help("Orange marks when swap was in use")
                 HStack {
                     Text(range.axisLabel)
-                    Spacer()
-                    Text(summary(range: range, now: now))
                     Spacer()
                     Text("now")
                 }
                 .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
+                Text(summary(range: range, now: now))
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.85)
+            } else {
+                Text("Boost takes a reading a minute. The chart starts after a few.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
             }
 
             if Self.showsLoginHint(span: recordedSpan(now: now), loginEnabled: login.enabled) {
@@ -78,9 +80,9 @@ struct HistoryCard: View {
                 }
             }
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .boostSurface()
-        .padding(.horizontal, 18).padding(.bottom, 6)
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .boostSurface(cornerRadius: Radius.large)
     }
 
     private func recordedSpan(now: Date) -> TimeInterval {
@@ -112,6 +114,19 @@ struct HistoryChart: View {
     let range: HistoryRange
     let now: Date
 
+    /// Runs of readings with nothing missing between them. A line drawn across
+    /// the hours Boost was closed would show readings nobody took.
+    nonisolated static func stretches(_ dates: [Date], range: HistoryRange) -> [Range<Int>] {
+        guard !dates.isEmpty else { return [] }
+        let longest = range.seconds / 24
+        var out: [Range<Int>] = [], start = 0
+        for i in 1..<max(1, dates.count) where dates[i].timeIntervalSince(dates[i - 1]) > longest {
+            out.append(start..<i)
+            start = i
+        }
+        return out + [start..<dates.count]
+    }
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
@@ -131,7 +146,9 @@ struct HistoryChart: View {
                     .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
                 }
 
-                if let first = coords.first, let last = coords.last {
+                ForEach(Self.stretches(points.map(\.date), range: range), id: \.lowerBound) { stretch in
+                    let coords = Array(coords[stretch])
+                    if let first = coords.first, let last = coords.last {
                     Path { p in
                         p.move(to: CGPoint(x: first.x, y: h))
                         for c in coords { p.addLine(to: c) }
@@ -144,6 +161,7 @@ struct HistoryChart: View {
                     Path { p in p.addLines(coords) }
                         .stroke(Color.brand.opacity(0.9),
                                 style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    }
                 }
 
                 ForEach(Array(zip(points.indices, points)), id: \.0) { i, p in

@@ -22,6 +22,23 @@ extension Color {
 @MainActor
 enum IconCache {
     private static var store: [String: NSImage] = [:]
+    /// App icons carry a megabyte of artwork at 1024 pixels. Rows show 28 points.
+    private static func small(_ image: NSImage) -> NSImage {
+        let side = 64
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0) else { return image }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
+        NSGraphicsContext.restoreGraphicsState()
+        let out = NSImage(size: NSSize(width: side / 2, height: side / 2))
+        out.addRepresentation(rep)
+        return out
+    }
+
     static func icon(for item: Item) -> NSImage? {
         let key = item.bundlePath ?? item.id
         if let hit = store[key] { return hit }
@@ -32,8 +49,8 @@ enum IconCache {
         if image == nil, let path = item.bundlePath, FileManager.default.fileExists(atPath: path) {
             image = NSWorkspace.shared.icon(forFile: path)
         }
-        if let image { store[key] = image }
-        return image
+        if let image { store[key] = small(image) }
+        return store[key]
     }
 }
 
@@ -88,7 +105,9 @@ public enum Tab: String, CaseIterable, Identifiable {
 /// A tiny ObservableObject rather than @State because @State is macro-backed
 /// in this SDK and SwiftUIMacros ships with Xcode, not with Command Line
 /// Tools — see CONTRIBUTING. Same reason as RowHover below.
+@MainActor
 final class TabSelection: ObservableObject {
+    static let shared = TabSelection()
     @Published var tab: Tab {
         didSet { UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab") }
     }
@@ -101,7 +120,8 @@ final class TabSelection: ObservableObject {
 public struct ContentView: View {
     @ObservedObject private var engine = Engine.shared
     @ObservedObject private var disk = DiskEngine.shared
-    @StateObject private var tabs = TabSelection()
+    @ObservedObject private var tabs = TabSelection.shared
+    @Environment(\.openWindow) private var openWindow
     @StateObject private var firstRun = FirstRun()
 
     public init() {}
@@ -124,6 +144,7 @@ public struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 960, minHeight: 600)
+        .onAppear { AppWindows.openMainWindow = { openWindow(id: AppWindows.mainID) } }
         // A flat system background is what made this read as "yet another
         // SwiftUI utility" regardless of what sat on top of it. A wash with a
         // hint of the brand colour gives the window a source of light, which
@@ -140,10 +161,13 @@ public struct ContentView: View {
     private var memoryTab: some View {
         VStack(spacing: 0) {
             MemoryHeader(engine: engine)
-            StrayNotice(engine: StrayEngine.shared) { tabs.tab = .strays }
-            HistoryCard(history: engine.longHistory)
+            HStack(alignment: .top, spacing: 12) {
+                DiagnosisCard(engine: engine).frame(maxHeight: .infinity)
+                HistoryCard(history: engine.longHistory).frame(maxHeight: .infinity)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 18).padding(.bottom, 4)
             FilterBar(engine: engine)
-            Divider().opacity(0.5)
             if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
             if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
             processList
@@ -162,7 +186,10 @@ public struct ContentView: View {
     }
 
     private var processList: some View {
-        List {
+        // Worked out once here. Each row used to look for the largest itself,
+        // walking the whole list once per row on every refresh.
+        let largest = engine.visibleItems.map(\.rssBytes).max() ?? 0
+        return List {
             ForEach(Category.allCases) { category in
                 let rows = engine.items(in: category)
                 if !rows.isEmpty {
@@ -172,7 +199,10 @@ public struct ContentView: View {
                         .listRowBackground(Color.clear)
                     if engine.isExpanded(category) {
                         ForEach(rows) { item in
-                            ItemRow(engine: engine, item: item)
+                            ItemRow(engine: engine, item: item, largest: largest,
+                                    selected: engine.isSelected(item), kept: engine.isKept(item),
+                                    sleeps: AutoPause.shared.isListed(item), growth: engine.growthOf(item))
+                                .equatable()
                                 .listRowInsets(EdgeInsets())
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
@@ -202,7 +232,7 @@ public struct ContentView: View {
         } else if !engine.showSystem {
             EmptyStateView(
                 symbol: "checkmark.circle", title: "Nothing of yours is running.",
-                detail: "macOS's own processes are hidden. Turn on Show system processes to see them.")
+                detail: "macOS's own processes are hidden. Choose Show system processes in the sort menu to see them.")
                 .padding(.vertical, 50)
         } else {
             EmptyStateView(symbol: "checkmark.circle", title: "Nothing running to show.")
@@ -279,9 +309,9 @@ struct Sidebar: View {
         .boostGlass(cornerRadius: Radius.medium)
         .padding(.horizontal, 10)
         .padding(.bottom, 12)
-        .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.mem.pressure)
+        .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Memory pressure")
+        .accessibilityLabel("Memory in use")
         .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
     }
 }
@@ -366,9 +396,9 @@ struct MemoryHeader: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: engine.mem.pressure)
+            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
             .accessibilityElement()
-            .accessibilityLabel("Memory pressure")
+            .accessibilityLabel("Memory in use")
             .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
 
             VStack(alignment: .leading, spacing: 8) {
@@ -381,7 +411,9 @@ struct MemoryHeader: View {
                     Text("of \(fmtBytes(engine.mem.total))")
                         .font(.system(size: 14)).foregroundStyle(.secondary)
                 }
-                .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.mem.used)
+                // Rolls when Free Memory finishes, which is worth watching. Rolling on
+                // every reading kept the processor busy for a digit nobody follows.
+                .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.lastReport)
 
                 HStack(spacing: 14) {
                     Label(engine.mem.statusText, systemImage: "circle.fill")
@@ -392,14 +424,14 @@ struct MemoryHeader: View {
                          ? "no swap"
                          : "\(fmtBytes(engine.mem.swapUsed)) swap")
                         .font(.caption)
-                        .foregroundStyle(engine.mem.swapUsed == 0 ? .secondary : statusColor)
+                        .foregroundStyle(.secondary)
                 }
                 .monospacedDigit()
 
                 if engine.history.count >= 2, let trend = engine.history.trend() {
                     Text(trend)
                         .font(.caption)
-                        .foregroundStyle(engine.history.swapStarted ? statusColor : .secondary)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -469,8 +501,9 @@ struct MemoryHeader: View {
 }
 
 /// A ring for the headline figure. Round caps and a gradient stroke keep it
-/// from looking like a stock progress indicator, and a soft glow in the
-/// pressure colour says how it is going before the number is read.
+/// from looking like a stock progress indicator, and a soft light in the
+/// pressure colour says how it is going before the number is read. The light is
+/// a gradient: a blurred shadow had to be drawn again for every frame.
 struct RadialGauge: View {
     let progress: Double   // 0...1
     let tint: Color
@@ -483,7 +516,13 @@ struct RadialGauge: View {
                 .trim(from: 0, to: max(0.001, min(progress, 1)))
                 .stroke(tint.gradient, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: tint.opacity(0.45), radius: lineWidth * 0.8)
+        }
+        .background {
+            GeometryReader { geo in
+                Circle().fill(RadialGradient(colors: [tint.opacity(0.22), .clear], center: .center,
+                                             startRadius: geo.size.width * 0.28, endRadius: geo.size.width * 0.66))
+                    .scaleEffect(1.32)
+            }
         }
         .padding(lineWidth / 2)
     }
@@ -542,13 +581,6 @@ struct FilterBar: View {
                 }
 
                 SortControl(engine: engine)
-
-                Toggle("Show system processes", isOn: $engine.showSystem)
-                    .toggleStyle(.switch).controlSize(.mini)
-                    .font(.caption)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .boostGlassCapsule()
-                    .help("macOS internals. Protected ones can be seen but never closed or paused.")
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 8)
@@ -572,13 +604,16 @@ struct SortControl: View {
                         else { Text(option.title) }
                     }
                 }
+                Divider()
+                Toggle("Show system processes", isOn: $engine.showSystem)
+                    .help("macOS internals. Protected ones can be seen but never closed or paused.")
             } label: {
                 Label(engine.sortOption.title, systemImage: engine.sortOption.symbol)
                     .font(.caption)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help("Sort the list by")
+            .help("Sort the list, or show macOS's own processes")
 
             Button {
                 engine.sortAscending.toggle()
@@ -628,8 +663,8 @@ struct SectionHeader: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary).frame(width: 18)
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(category.title).font(.system(size: 12, weight: .semibold))
-                        Text(category.blurb).font(.system(size: 10)).foregroundStyle(.tertiary)
+                        Text(category.title).font(.system(size: 13, weight: .semibold))
+                        Text(category.blurb).font(.system(size: 11)).foregroundStyle(.secondary)
                     }
 
                     Spacer()
@@ -652,19 +687,32 @@ struct SectionHeader: View {
 /// Scoped to a single row so hovering repaints that row alone.
 final class RowHover: ObservableObject { @Published var on = false }
 
-struct ItemRow: View {
-    @ObservedObject var engine: Engine
+/// Takes plain values and is compared by them, so a refresh redraws only the
+/// rows whose figures changed.
+struct ItemRow: View, Equatable {
+    let engine: Engine
     let item: Item
+    let largest: UInt64
+    let selected: Bool
+    let kept: Bool
+    let sleeps: Bool
+    let growth: UInt64?
     @StateObject private var hover = RowHover()
-    @ObservedObject private var autoPause = AutoPause.shared
 
     private var locked: Bool { item.isProtected }
-    private var kept: Bool { engine.isKept(item) }
+
+    nonisolated static func == (a: ItemRow, b: ItemRow) -> Bool {
+        a.item.id == b.item.id && a.item.pids.count == b.item.pids.count
+            && fmtBytes(a.item.rssBytes) == fmtBytes(b.item.rssBytes)
+            && Int(a.item.cpu) == Int(b.item.cpu) && a.item.isPaused == b.item.isPaused
+            && a.largest == b.largest && a.selected == b.selected && a.kept == b.kept
+            && a.sleeps == b.sleeps && a.growth == b.growth
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             Toggle("", isOn: Binding(
-                get: { engine.isSelected(item) },
+                get: { selected },
                 set: { _ in engine.toggle(item) }
             ))
             .labelsHidden().toggleStyle(.checkbox)
@@ -679,9 +727,9 @@ struct ItemRow: View {
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
                     if item.isPaused { Tag("Paused", .orange) }
-                    if autoPause.isListed(item) {
+                    if sleeps {
                         Tag("Sleeps", .teal)
-                            .help("Boost pauses this after \(autoPause.idleMinutes) minutes in the "
+                            .help("Boost pauses this after \(AutoPause.shared.idleMinutes) minutes in the "
                                 + "background, and wakes it when you switch to it.")
                     }
                     if locked { Tag("Protected", .secondary) }
@@ -689,15 +737,17 @@ struct ItemRow: View {
                     // Big is not a problem — a browser is supposed to be big.
                     // A floor that keeps rising is, and it is invisible in a
                     // single reading.
-                    if let grown = engine.growthOf(item) {
+                    if let grown = growth {
                         Tag("+\(fmtBytes(grown))", .purple)
                             .help("Its lowest memory use has risen by \(fmtBytes(grown)) "
                                 + "since Boost started watching — it is not giving back "
                                 + "what it takes.")
                     }
                 }
-                Text(item.processCount == 1 ? "1 process" : "\(item.processCount) processes")
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                if item.processCount > 1 {
+                    Text("\(item.processCount) processes")
+                        .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
             }
 
             Spacer(minLength: 8)
@@ -706,23 +756,24 @@ struct ItemRow: View {
 
             // Below 10% an integer reads as "0%" for almost everything, so
             // fmtCPU says "<1%" instead.
-            Text("CPU \(fmtCPU(item.cpu))")
-                .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(item.cpu > 40 ? AnyShapeStyle(.orange) : AnyShapeStyle(.tertiary))
-                .frame(width: 58, alignment: .trailing)
+            Text(item.cpu < 1 ? "" : "\(fmtCPU(item.cpu)) CPU")
+                .font(.system(size: 11)).monospacedDigit()
+                .foregroundStyle(item.cpu > 80 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                .frame(width: 72, alignment: .trailing)
 
             memoryMeter
 
             Text(item.rssKnown ? fmtBytes(item.rssBytes) : "-")
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(item.rssKnown ? .secondary : .tertiary)
+                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
+                .foregroundStyle(item.rssKnown ? .primary : .tertiary)
                 .help(item.rssKnown ? "" : "Owned by root, so macOS will not report its memory to us")
                 .frame(width: 74, alignment: .trailing)
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 7)
         .opacity(item.isPaused ? 0.62 : 1)
-        .boostRow(hovered: hover.on)
-        .padding(.horizontal, 22).padding(.vertical, 4)
+        .background(Color.primary.opacity(hover.on ? 0.07 : 0),
+                    in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+        .padding(.horizontal, 22).padding(.vertical, 1)
         .contentShape(Rectangle())
         .onHover { hover.on = $0 }
         .contextMenu {
@@ -734,8 +785,8 @@ struct ItemRow: View {
             }.disabled(locked)
             Button("Close") { engine.quit(item) }.disabled(locked)
             Divider()
-            Button(autoPause.isListed(item) ? "Stop auto-pausing" : "Auto-pause when idle") {
-                autoPause.toggle(item)
+            Button(sleeps ? "Stop auto-pausing" : "Auto-pause when idle") {
+                AutoPause.shared.toggle(item)
             }.disabled(locked)
             if let path = item.bundlePath {
                 Divider()
@@ -748,7 +799,7 @@ struct ItemRow: View {
 
     @ViewBuilder private var iconView: some View {
         if let icon = IconCache.icon(for: item) {
-            Image(nsImage: icon).resizable().frame(width: 22, height: 22)
+            Image(nsImage: icon).resizable().frame(width: 28, height: 28)
         } else {
             // No real app icon to show — a category symbol on its own reads
             // as an empty slot next to rows that have real icons. A soft
@@ -756,8 +807,8 @@ struct ItemRow: View {
             Image(systemName: item.category.symbol)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
-                .frame(width: 22, height: 22)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+                .frame(width: 28, height: 28)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
         }
     }
 
@@ -797,13 +848,12 @@ struct ItemRow: View {
 
     /// Memory against the largest in the list, so the bars compare rows.
     private var memoryMeter: some View {
-        let largest = engine.visibleItems.map(\.rssBytes).max() ?? 0
         let share = largest == 0 ? 0 : Double(item.rssBytes) / Double(largest)
         return Capsule().fill(Color.primary.opacity(0.07))
-            .frame(width: 56, height: 4)
+            .frame(width: 96, height: 5)
             .overlay(alignment: .leading) {
                 Capsule().fill(Color.brand.gradient)
-                    .frame(width: item.rssBytes == 0 ? 0 : max(4, 56 * share), height: 4)
+                    .frame(width: item.rssBytes == 0 ? 0 : max(5, 96 * share), height: 5)
             }
             .accessibilityHidden(true)
     }
@@ -865,10 +915,7 @@ struct FooterBar: View {
                 Button("Refresh Now") { engine.refresh() }
                     .keyboardShortcut("r", modifiers: .command)
                 Divider()
-                SettingsLink {
-                    Text("Settings…")
-                }
-                .keyboardShortcut(",", modifiers: .command)
+                Button("Settings…") { AppWindows.showSettings() }
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
