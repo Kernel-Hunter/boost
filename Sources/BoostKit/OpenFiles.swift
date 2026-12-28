@@ -17,8 +17,11 @@ struct OpenFiles: Sendable {
     static let unknown = OpenFiles(paths: [], known: false)
 
     /// True when `path`, or anything in it, is open.
-    func isUsed(_ path: String) -> Bool {
-        guard known else { return true }
+    func isUsed(_ path: String) -> Bool { use(of: path) != nil }
+
+    /// The open file that makes it so.
+    func use(of path: String) -> String? {
+        guard known else { return "unknown" }
         // The system reports real paths, so look for the real one.
         var path = path
         if let real = realpath(path, nil) {
@@ -34,7 +37,8 @@ struct OpenFiles: Sendable {
             }
             return low < paths.count ? paths[low] : nil
         }
-        return first(from: path) == path || first(from: path + "/")?.hasPrefix(path + "/") == true
+        if first(from: path) == path { return path }
+        return first(from: path + "/").flatMap { $0.hasPrefix(path + "/") ? $0 : nil }
     }
 
     private static func add(_ paths: [String], to found: inout Set<String>) {

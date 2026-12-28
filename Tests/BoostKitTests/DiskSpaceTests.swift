@@ -78,7 +78,7 @@ struct CleaningTests {
             defer { try? handle.close() }
             let open = OpenFiles.now()
             #expect(open.isUsed(home.appending(path: "Library/Caches/Homebrew/downloads").path))
-            #expect(!open.isUsed(home.appending(path: "Library/Caches/Homebrew/other").path))
+            #expect(open.use(of: home.appending(path: "Library/Caches/Homebrew/other").path) == nil)
             let row = try #require(DiskScan.scan(home: home).first { $0.id == "homebrew" })
             let result = DiskScan.clean([row], home: home, openFiles: open)
             #expect(result.removed == 1)
