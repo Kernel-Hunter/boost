@@ -42,7 +42,6 @@ public struct MenuBarContent: View {
                 Text("\(Int(engine.mem.pressure * 100))%")
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
             }
             .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
             .accessibilityElement()

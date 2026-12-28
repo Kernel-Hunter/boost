@@ -295,7 +295,6 @@ struct Sidebar: View {
                 Text("\(Int(engine.mem.pressure * 100))%")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .contentTransition(.numericText())
             }
             Capsule().fill(Color.primary.opacity(0.1)).frame(height: 5)
                 .overlay(alignment: .leading) {
@@ -390,10 +389,11 @@ struct MemoryHeader: View {
                 RadialGauge(progress: engine.mem.pressure, tint: statusColor)
                     .frame(width: 78, height: 78)
                 VStack(spacing: 0) {
+                    // Never rolls: each roll leaves hundreds of glyph pictures in memory
+                    // that macOS does not let go, and this changes all day.
                     Text("\(Int(engine.mem.pressure * 100))")
                         .font(.system(size: 22, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .contentTransition(.numericText())
                     Text("%")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
