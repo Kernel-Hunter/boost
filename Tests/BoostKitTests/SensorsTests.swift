@@ -15,6 +15,10 @@ struct SensorsTests {
         #expect(Sensors.kind(of: "Tg05", chip: "Apple M5") == \.gpuHeat)
         #expect(Sensors.kind(of: "Tf04", chip: "Apple M3 Pro") == \.cpuHeat)
         #expect(Sensors.kind(of: "Tf04", chip: "Apple M5") == nil)
+        #expect(Sensors.kind(of: "TC0P", chip: "Intel(R) Core(TM) i7") == \.cpuHeat)
+        #expect(Sensors.kind(of: "TC3C", chip: "Intel(R) Core(TM) i7") == \.cpuHeat)
+        #expect(Sensors.kind(of: "TG0D", chip: "Intel(R) Core(TM) i7") == \.gpuHeat)
+        #expect(Sensors.kind(of: "TCMb", chip: "Intel(R) Core(TM) i7") == nil)
         #expect(Sensors.kind(of: "TB0T", chip: "Apple M5") == nil)   // the battery
     }
 
@@ -30,6 +34,7 @@ struct SensorsTests {
     @Test("Graphics use comes from the driver, as a share")
     func graphics() {
         #expect(Sensors.share(in: ["Device Utilization %": 57]) == 0.57)
+        #expect(Sensors.share(in: ["GPU Activity(%)": 12]) == 0.12)
         #expect(Sensors.share(in: [:]) == nil)
     }
 

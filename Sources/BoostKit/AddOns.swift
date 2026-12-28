@@ -67,6 +67,7 @@ public struct Reading: Sendable {
 extension Engine {
     /// Share of all cores in use, by everything on the Mac.
     public var processorUse: Double? { processor }
+    public var batteryHeat: Double? { chip.batteryHeat }
 
     public var reading: Reading {
         Reading(used: mem.used, total: mem.total, swap: mem.swapUsed,

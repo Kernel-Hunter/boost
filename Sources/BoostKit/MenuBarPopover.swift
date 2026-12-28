@@ -153,8 +153,8 @@ public struct MenuBarContent: View {
 
     private var footer: some View {
         HStack(spacing: 6) {
-            Button("Open Boost") { close(); AppWindows.showMain() }
-                .boostButton()
+            Button("Open \(Edition.name)") { close(); AppWindows.showMain() }
+                .boostButton().fixedSize()
                 .keyboardShortcut("o", modifiers: .command)
             if let disk = engine.diskSpace {
                 Text("\(fmtDisk(disk.free)) free")

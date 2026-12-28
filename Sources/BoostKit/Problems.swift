@@ -71,6 +71,9 @@ final class Problems: ObservableObject {
     /// The reports macOS writes when an app crashes.
     nonisolated private static func crashes(of app: String, since: Date) -> [Problem] {
         let folder = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/DiagnosticReports")
+        // Earlier versions of Boost removed it when cleaning logs, and macOS does
+        // not make it again.
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         return files.filter { $0.pathExtension == "ips" && $0.lastPathComponent.hasPrefix(app + "-") }
             .compactMap { file -> Problem? in

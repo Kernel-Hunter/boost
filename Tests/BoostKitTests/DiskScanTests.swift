@@ -370,6 +370,19 @@ struct DiskRowTests {
         }
     }
 
+    @Test("Crash reports stay: without their folder macOS stops writing them")
+    func crashReports() throws {
+        try withHome { home in
+            try put(home, "Library/Logs/DiagnosticReports/App-2026.ips")
+            try put(home, "Library/Logs/SomeApp/a.log")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "logs" })
+            #expect(row.bytes == 64 * 1024)
+            _ = DiskScan.clean([row], home: home)
+            #expect(exists(home, "Library/Logs/DiagnosticReports/App-2026.ips"))
+            #expect(!exists(home, "Library/Logs/SomeApp/a.log"))
+        }
+    }
+
     @Test("A file linked from two folders is freed once")
     func freedOnce() throws {
         try withHome { home in

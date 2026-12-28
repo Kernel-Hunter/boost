@@ -312,6 +312,10 @@ public enum DiskScan {
         let h = (overrideHome ?? home).standardizedFileURL
         let cachesParts = h.appending(path: "Library/Caches").pathComponents
         let parts = url.standardizedFileURL.pathComponents
+        // macOS does not make this folder again. Once it is gone, no crash of
+        // any app is written down any more.
+        let reports = h.appending(path: "Library/Logs/DiagnosticReports").pathComponents
+        if parts.starts(with: reports) { return true }
         guard parts.count > cachesParts.count,
               Array(parts.prefix(cachesParts.count)) == cachesParts else { return false }
         return skippedCacheDirectories.contains(parts[cachesParts.count])

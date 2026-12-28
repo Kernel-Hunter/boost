@@ -24,8 +24,11 @@ public struct Fan: Equatable, Sendable, Identifiable {
     public var speed: Double
     public var lowest: Double
     public var highest: Double
+    /// An app has set the speed, so macOS does not.
+    public var held = false
 
-    public init(id: Int, speed: Double, lowest: Double, highest: Double) {
+    public init(id: Int, speed: Double, lowest: Double, highest: Double, held: Bool = false) {
+        self.held = held
         self.id = id
         self.speed = speed
         self.lowest = lowest
@@ -44,7 +47,7 @@ public actor Sensors {
     private var connection: io_connect_t = 0
     private var found: (cpu: [Key], gpu: [Key])?
     private var batteryKey: Key?
-    private var fanKeys: [(speed: Key, lowest: Key, highest: Key)] = []
+    private var fanKeys: [(speed: Key, lowest: Key, highest: Key, held: Key?)] = []
 
     public func read() -> ChipReading {
         if found == nil { found = open() ? search() : ([], []) }
@@ -53,7 +56,7 @@ public actor Sensors {
                            gpuShare: Self.graphicsShare(),
                            fans: fanKeys.enumerated().compactMap { i, keys in
                                guard let speed = value(keys.speed), let low = value(keys.lowest), let high = value(keys.highest), high > low else { return nil }
-                               return Fan(id: i, speed: max(0, speed), lowest: low, highest: high)
+                               return Fan(id: i, speed: max(0, speed), lowest: low, highest: high, held: keys.held.flatMap(value) == 1)
                            })
         reading.batteryHeat = batteryKey.flatMap(value).flatMap { Self.hottest([$0]) }
         return reading
@@ -81,7 +84,8 @@ public actor Sensors {
     }
 
     static func share(in stats: [String: Any]) -> Double? {
-        (stats["Device Utilization %"] as? NSNumber).map { min(1, max(0, $0.doubleValue / 100)) }
+        // Some AMD drivers only have the second name.
+        ((stats["Device Utilization %"] ?? stats["GPU Activity(%)"]) as? NSNumber).map { min(1, max(0, $0.doubleValue / 100)) }
     }
 
     // MARK: - The controller
@@ -92,9 +96,12 @@ public actor Sensors {
         if name.hasPrefix("Tg") { return \.gpuHeat }
         if name.hasPrefix("Tp") || name.hasPrefix("Te") { return \.cpuHeat }
         if name.hasPrefix("Tf"), chip.hasPrefix("Apple M3") { return \.cpuHeat }
-        // Intel Macs: one sensor on the processor, one on the graphics chip.
-        if ["TC0P", "TC0D", "TC0E", "TC0F"].contains(name) { return \.cpuHeat }
-        if ["TG0P", "TG0D"].contains(name) { return \.gpuHeat }
+        // Intel: TC and a number for the processor and its cores, TG and a
+        // number for a graphics chip.
+        if !chip.hasPrefix("Apple"), name.count == 4, name.dropFirst(2).first?.isNumber == true {
+            if name.hasPrefix("TC") { return \.cpuHeat }
+            if name.hasPrefix("TG") { return \.gpuHeat }
+        }
         return nil
     }
 
@@ -136,7 +143,7 @@ public actor Sensors {
         batteryKey = key("TB0T")
         if let count = key("FNum").flatMap(value) {
             for i in 0..<min(8, Int(count)) {
-                if let speed = key("F\(i)Ac"), let low = key("F\(i)Mn"), let high = key("F\(i)Mx") { fanKeys.append((speed, low, high)) }
+                if let speed = key("F\(i)Ac"), let low = key("F\(i)Mn"), let high = key("F\(i)Mx") { fanKeys.append((speed, low, high, key("F\(i)md") ?? key("F\(i)Md"))) }
             }
         }
         return (cpu, gpu)
