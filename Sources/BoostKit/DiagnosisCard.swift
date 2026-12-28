@@ -100,7 +100,7 @@ struct DiagnosisCard: View {
         HStack(alignment: .top, spacing: 12) {
             vital("Biggest app", biggest.map { fmtBytes($0.rssBytes) } ?? "None", help: biggest?.name)
             vital("Processor", "\(processor)%", help: "Share of all cores in use by apps")
-            vital("Disk", engine.diskSpace.map { "\($0.free / 1_073_741_824) GB free" } ?? "Unknown")
+            vital("Disk", engine.diskSpace.map { "\(fmtDisk($0.free)) free" } ?? "Unknown")
             vital("Heat", heat)
         }
     }

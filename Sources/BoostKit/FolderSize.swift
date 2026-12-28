@@ -39,6 +39,32 @@ enum FolderSize {
     /// work and must leave cores for whatever the person is doing.
     private static let workers = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
 
+    struct Measure {
+        var bytes: UInt64 = 0
+        /// The newest change to anything inside, folders included.
+        var newestModified: Date?
+        /// The last time any file inside was read.
+        var newestAccessed: Date?
+        var cancelled = false
+    }
+
+    /// The size and age of a folder. Links count as in `bytes`.
+    static func measure(_ url: URL, isCancelled: @Sendable () -> Bool = { false }) -> Measure {
+        var info = stat()
+        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return Measure() }
+        return withoutActuallyEscaping(isCancelled) { isCancelled in
+            let walk = Walk(root: url.path, device: info.st_dev, links: LinkSet(), skip: { _ in false },
+                            isCancelled: isCancelled)
+            DispatchQueue.concurrentPerform(iterations: workers) { _ in walk.work() }
+            func date(_ seconds: Int) -> Date? {
+                seconds > 0 ? Date(timeIntervalSince1970: TimeInterval(seconds)) : nil
+            }
+            return Measure(bytes: walk.total,
+                           newestModified: date(max(walk.modified, info.st_mtimespec.tv_sec)),
+                           newestAccessed: date(walk.accessed), cancelled: walk.stopped)
+        }
+    }
+
     /// `skip` is asked about each folder before it is opened.
     static func bytes(of url: URL, links: LinkSet = LinkSet(),
                       skip: @escaping @Sendable (String) -> Bool = { _ in false }) -> UInt64 {
@@ -60,12 +86,18 @@ enum FolderSize {
         private let device: dev_t
         private let links: LinkSet
         private let skip: @Sendable (String) -> Bool
+        private let isCancelled: @Sendable () -> Bool
         private let condition = NSCondition()
         private var pending: [String]
         private var active = 0
         private(set) var total: UInt64 = 0
+        private(set) var modified = 0
+        private(set) var accessed = 0
+        private(set) var stopped = false
 
-        init(root: String, device: dev_t, links: LinkSet, skip: @escaping @Sendable (String) -> Bool) {
+        init(root: String, device: dev_t, links: LinkSet, skip: @escaping @Sendable (String) -> Bool,
+             isCancelled: @escaping @Sendable () -> Bool = { false }) {
+            self.isCancelled = isCancelled
             self.pending = [root]
             self.device = device
             self.links = links
@@ -88,35 +120,49 @@ enum FolderSize {
                 active += 1
                 condition.unlock()
 
-                let (bytes, folders) = read(folder, buffer, size)
+                let found = isCancelled() ? nil : read(folder, buffer, size)
 
                 condition.lock()
-                total += bytes
-                pending.append(contentsOf: folders)
+                if let found {
+                    total += found.bytes
+                    modified = max(modified, found.modified)
+                    accessed = max(accessed, found.accessed)
+                    pending.append(contentsOf: found.folders)
+                } else {
+                    stopped = true
+                    pending.removeAll()
+                }
                 active -= 1
                 condition.broadcast()
                 condition.unlock()
             }
         }
 
+        private struct Found {
+            var bytes: UInt64 = 0
+            var modified = 0
+            var accessed = 0
+            var folders: [String] = []
+        }
+
         /// One folder's own files, and the folders inside it.
-        private func read(_ folder: String, _ buffer: UnsafeMutableRawPointer, _ size: Int) -> (UInt64, [String]) {
+        private func read(_ folder: String, _ buffer: UnsafeMutableRawPointer, _ size: Int) -> Found {
             let fd = open(folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-            guard fd >= 0 else { return (0, []) }
+            guard fd >= 0 else { return Found() }
             defer { close(fd) }
             var here = stat()
-            guard fstat(fd, &here) == 0, here.st_dev == device else { return (0, []) }
+            guard fstat(fd, &here) == 0, here.st_dev == device else { return Found() }
 
             var wanted = attrlist()
             wanted.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
             wanted.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS)
-                | attrgroup_t(bitPattern: ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID)
+                | attrgroup_t(bitPattern: ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_MODTIME
+                                             | ATTR_CMN_ACCTIME | ATTR_CMN_FILEID)
             wanted.fileattr = attrgroup_t(bitPattern: ATTR_FILE_LINKCOUNT | ATTR_FILE_ALLOCSIZE)
             wanted.forkattr = attrgroup_t(bitPattern: ATTR_CMNEXT_CLONEID | ATTR_CMNEXT_EXT_FLAGS
                                              | ATTR_CMNEXT_CLONE_REFCNT)
 
-            var sum: UInt64 = 0
-            var folders: [String] = []
+            var found = Found()
             while true {
                 let count = getattrlistbulk(fd, &wanted, buffer, size, UInt64(FSOPT_ATTR_CMN_EXTENDED))
                 if count < 0, errno == EINTR { continue }
@@ -125,16 +171,18 @@ enum FolderSize {
                 for _ in 0..<count {
                     let length = Int(entry.loadUnaligned(as: UInt32.self))
                     let item = Entry(entry)
+                    if item.type != VLNK.rawValue { found.modified = max(found.modified, item.modified) }
+                    if item.type == VREG.rawValue { found.accessed = max(found.accessed, item.accessed) }
                     if item.type == VDIR.rawValue {
                         let path = folder + "/" + item.name
-                        if !skip(path) { folders.append(path) }
+                        if !skip(path) { found.folders.append(path) }
                     } else if item.type == VREG.rawValue, frees(item) {
-                        sum += item.allocated
+                        found.bytes += item.allocated
                     }
                     entry += length
                 }
             }
-            return (sum, folders)
+            return found
         }
 
         private func frees(_ item: Entry) -> Bool {
@@ -150,6 +198,8 @@ enum FolderSize {
     private struct Entry {
         var name = ""
         var type: UInt32 = 0
+        var modified = 0
+        var accessed = 0
         var file: UInt64 = 0
         var linkCount: UInt32 = 1
         var allocated: UInt64 = 0
@@ -172,6 +222,8 @@ enum FolderSize {
                 name = String(cString: (base + Int(ref.attr_dataoffset)).assumingMemoryBound(to: CChar.self))
             }
             if has(returned.commonattr, ATTR_CMN_OBJTYPE) { type = take(UInt32.self) }
+            if has(returned.commonattr, ATTR_CMN_MODTIME) { modified = take(timespec.self).tv_sec }
+            if has(returned.commonattr, ATTR_CMN_ACCTIME) { accessed = take(timespec.self).tv_sec }
             if has(returned.commonattr, ATTR_CMN_FILEID) { file = take(UInt64.self) }
             if has(returned.fileattr, ATTR_FILE_LINKCOUNT) { linkCount = take(UInt32.self) }
             if has(returned.fileattr, ATTR_FILE_ALLOCSIZE) { allocated = UInt64(max(0, take(Int64.self))) }

@@ -17,6 +17,15 @@ public final class DiskEngine: ObservableObject {
     @Published public private(set) var lastScan: Date?
     @Published public var report: String?
     @Published public var confirming = false
+    /// The overview's own question, about the safe caches only.
+    @Published var confirmingSafe = false
+    @Published var schedule = CleanSchedule(rawValue: UserDefaults.standard.string(forKey: "cleanSchedule") ?? "") ?? .off {
+        didSet { UserDefaults.standard.set(schedule.rawValue, forKey: "cleanSchedule") }
+    }
+    @Published private var scheduleApproved = UserDefaults.standard.bool(forKey: "cleanScheduleApproved") {
+        didSet { UserDefaults.standard.set(scheduleApproved, forKey: "cleanScheduleApproved") }
+    }
+    private var scheduleTimer: Timer?
     /// Docker Desktop's disk image, when there is one. Shown as information
     /// only; nothing in the engine can delete it.
     @Published public private(set) var dockerImage: DiskScan.DockerImage?
@@ -34,6 +43,58 @@ public final class DiskEngine: ObservableObject {
     public var allSafeSelected: Bool {
         let safe = DiskScan.selectableIDs(targets)
         return !safe.isEmpty && safe.isSubset(of: selection)
+    }
+
+    /// What can go without a second thought.
+    var safeBytes: UInt64 { targets.filter { $0.caution == nil }.reduce(0) { $0 + $1.bytes } }
+
+    func confirmSafe() {
+        selection = DiskScan.safeIDs(targets)
+        confirmingSafe = !selection.isEmpty
+    }
+
+    // MARK: - Schedule
+
+    private var lastScheduled: Date? {
+        get { UserDefaults.standard.object(forKey: "lastScheduledClean") as? Date }
+        set { UserDefaults.standard.set(newValue, forKey: "lastScheduledClean") }
+    }
+
+    /// The first scheduled clean is shown before it runs. See DiskOverviewView.
+    var scheduledCleanWaiting: Bool {
+        !scheduleApproved && schedule.isDue(last: lastScheduled, now: Date()) && safeBytes > 0 && !cleaning
+    }
+
+    func approveSchedule() {
+        scheduleApproved = true
+        runScheduledClean()
+    }
+
+    public func startSchedule() {
+        guard scheduleTimer == nil else { return }
+        scheduleTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
+            MainActor.assumeIsolated { DiskEngine.shared.runScheduledClean() }
+        }
+        scheduleTimer?.tolerance = 600
+    }
+
+    /// Safe caches only, to the Trash, never what is in use, and never while
+    /// you are choosing something on the Caches screen.
+    private func runScheduledClean() {
+        guard scheduleApproved, schedule.isDue(last: lastScheduled, now: Date()),
+              !scanning, !cleaning, selection.isEmpty else { return }
+        cleaning = true
+        lastScheduled = Date()
+        let running = Self.openApps()
+        Task {
+            let result = await Task.detached(priority: .utility) {
+                let safe = DiskScan.scan(running: running).filter { $0.caution == nil }
+                return DiskScan.clean(safe, running: running, openFiles: .now(), toTrash: true)
+            }.value
+            CleanHistory.shared.add("Safe caches", bytes: result.trashed, trashed: true, scheduled: true)
+            self.cleaning = false
+            self.scan()
+        }
     }
 
     public func scan() {
@@ -57,22 +118,30 @@ public final class DiskEngine: ObservableObject {
         }
     }
 
-    public func clean() {
+    public func clean(toTrash: Bool = false) {
         let chosen = selectedTargets
         guard !chosen.isEmpty, !cleaning else { return }
         cleaning = true
         Task {
             let running = Self.openApps()
             let result = await Task.detached(priority: .userInitiated) {
-                DiskScan.clean(chosen, running: running)
+                DiskScan.clean(chosen, running: running, openFiles: .now(), toTrash: toTrash)
             }.value
 
-            var lines = ["Freed \(fmtBytes(result.freed)) from \(result.removed) items."]
-            if !result.inUse.isEmpty {
-                lines.append("Left \(result.inUse.count) alone because the app is open.")
+            var lines: [String] = []
+            if result.freed > 0 { lines.append("Freed \(fmtSize(result.freed)).") }
+            if result.trashed > 0 {
+                lines.append("Moved \(fmtSize(result.trashed)) to the Trash. Empty it to get the space back.")
             }
+            if lines.isEmpty { lines.append("Nothing was removed.") }
+            if !result.inUse.isEmpty {
+                lines.append("Left \(result.inUse.count) alone because they are in use.")
+            }
+            let what = chosen.count == 1 ? chosen[0].name : "\(chosen.count) caches"
+            CleanHistory.shared.add(what, bytes: result.freed, trashed: false)
+            CleanHistory.shared.add(what, bytes: result.trashed, trashed: true)
             if !result.failed.isEmpty {
-                lines.append("\(result.failed.count) in use and left alone.")
+                lines.append("\(result.failed.count) could not be removed.")
             }
             if !result.refused.isEmpty {
                 // Should be unreachable: the targets are checked against the

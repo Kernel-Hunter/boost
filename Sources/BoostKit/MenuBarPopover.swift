@@ -160,7 +160,7 @@ public struct MenuBarContent: View {
                 .boostButton()
                 .keyboardShortcut("o", modifiers: .command)
             if let disk = engine.diskSpace {
-                Text("\(disk.free / 1_073_741_824) GB free")
+                Text("\(fmtDisk(disk.free)) free")
                     .help("Free space on your disk")
                     .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
                     .lineLimit(1)

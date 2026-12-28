@@ -25,7 +25,7 @@ struct ProjectView: View {
             Button("Move to Trash") { engine.moveToTrash() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(fmtBytes(engine.selectedBytes)) in total. Nothing is deleted: use Put Back in the "
+            Text("\(fmtSize(engine.selectedBytes)) in total. Nothing is deleted: use Put Back in the "
                  + "Trash to undo it. Each folder is checked again just before it moves. If you "
                  + "edited files inside one by hand, those edits go with it.")
         }
@@ -37,7 +37,7 @@ struct ProjectView: View {
     private var header: some View {
         ReclaimHeader(
             symbol: "hammer.fill",
-            value: engine.scanning && engine.items.isEmpty ? "-" : fmtBytes(engine.totalBytes),
+            value: engine.scanning && engine.items.isEmpty ? "-" : fmtSize(engine.totalBytes),
             unit: "reclaimable", subtitle: subtitle, busy: engine.scanning || engine.trashing
         ) {
             Button {
@@ -75,7 +75,7 @@ struct ProjectView: View {
         if engine.items.isEmpty { return "Nothing here has sat untouched for \(engine.cutoffDays) days." }
         var s = engine.selection.isEmpty
             ? "Nothing ticked. Pick what to move."
-            : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))"
+            : "\(engine.selectedItems.count) selected · \(fmtSize(engine.selectedBytes))"
         if engine.skippedRecent > 0 {
             s += " · \(engine.skippedRecent) skipped, changed in the last 24 hours"
         }
@@ -208,7 +208,7 @@ private struct ProjectRow: View {
             .labelsHidden().toggleStyle(.checkbox)
             .padding(.top, 1)
             .accessibilityLabel("Select \(item.projectName) \(item.kind.label)")
-            .accessibilityValue(fmtBytes(item.bytes))
+            .accessibilityValue(fmtSize(item.bytes))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -229,7 +229,7 @@ private struct ProjectRow: View {
             Spacer(minLength: 12)
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text((item.sizeCapped ? "≥ " : "") + fmtBytes(item.bytes))
+                Text((item.sizeCapped ? "≥ " : "") + fmtSize(item.bytes))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.primary)
                 Text(idle)

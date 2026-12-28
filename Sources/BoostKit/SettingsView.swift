@@ -3,13 +3,14 @@ import AppKit
 
 /// The parts of Settings, in the order people look for them.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, memory, alerts, sleeping, updates
+    case general, memory, disk, alerts, sleeping, updates
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general:  return "General"
         case .memory:   return "Free Memory"
+        case .disk:     return "Disk Cleaning"
         case .alerts:   return "Alerts"
         case .sleeping: return "Sleeping Apps"
         case .updates:  return "Updates"
@@ -20,6 +21,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         switch self {
         case .general:  return "gearshape"
         case .memory:   return "memorychip"
+        case .disk:     return "internaldrive"
         case .alerts:   return "bell"
         case .sleeping: return "moon.zzz"
         case .updates:  return "arrow.triangle.2.circlepath"
@@ -56,6 +58,8 @@ public struct BoostSettingsView: View {
     @ObservedObject private var autoPause = AutoPause.shared
     @StateObject private var login = LoginItemModel()
     @ObservedObject private var updates = Updates.shared
+    @ObservedObject private var cleaner = DiskEngine.shared
+    @ObservedObject private var history = CleanHistory.shared
     @StateObject private var selection: SettingsSelection
 
     public init() { self.init(pane: .general) }
@@ -105,6 +109,7 @@ public struct BoostSettingsView: View {
         switch selection.pane {
         case .general:  general
         case .memory:   memory
+        case .disk:     disk
         case .alerts:   alerts
         case .sleeping: sleeping
         case .updates:  about
@@ -157,6 +162,26 @@ public struct BoostSettingsView: View {
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var disk: some View {
+        Section {
+            Picker(selection: $cleaner.schedule) {
+                ForEach(CleanSchedule.allCases) { Text($0.title).tag($0) }
+            } label: {
+                Explained("Clean safe caches by itself",
+                          "Moves only what is marked Safe to the Trash, and skips anything in use. "
+                          + "The first time, Boost shows you the list and waits.")
+            }
+        }
+        Section {
+            HStack {
+                Explained("History", history.log.entries.isEmpty ? "Nothing removed yet."
+                          : "\(fmtSize(history.log.total)) removed so far. Kept on this Mac only.")
+                Spacer()
+                Button("Clear") { history.clear() }.disabled(history.log.entries.isEmpty)
+            }
         }
     }
 

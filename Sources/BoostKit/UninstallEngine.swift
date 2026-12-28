@@ -41,6 +41,7 @@ public final class UninstallEngine: ObservableObject {
     @Published public private(set) var trashing = false
     @Published public private(set) var result: UninstallResult?
     @Published public var dropTargeted = false
+    private var historyEntry: UUID?
     @Published public private(set) var notice: String?
 
     /// Sizes survive a reload, so putting an app back or rescanning does not
@@ -228,6 +229,7 @@ public final class UninstallEngine: ObservableObject {
 
             result = UninstallResult(appName: app.name, appPath: app.url.path,
                                      moved: outcome.moved, skipped: outcome.skipped)
+            historyEntry = CleanHistory.shared.add(app.name, bytes: outcome.bytes, trashed: true)
             if outcome.moved.contains(where: { $0.original == app.url }) {
                 apps.removeAll { $0.id == app.id }
                 sizeCache[app.id] = nil
@@ -249,6 +251,8 @@ public final class UninstallEngine: ObservableObject {
                 AppScan.restore(items)
             }.value
             result = nil
+            if outcome.failed == 0, let entry = historyEntry { CleanHistory.shared.takeBack(entry) }
+            historyEntry = nil
             await reload()
             if let back = apps.first(where: { $0.id == done.appPath }) { select(back) }
             flash(outcome.failed == 0

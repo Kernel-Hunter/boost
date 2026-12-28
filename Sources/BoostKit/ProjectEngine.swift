@@ -125,10 +125,11 @@ public final class ProjectEngine: ObservableObject {
                 ProjectScan.moveToTrash(chosen, roots: roots, olderThanDays: days)
             }.value
 
+            CleanHistory.shared.add("\(r.moved) old build folder\(r.moved == 1 ? "" : "s")", bytes: r.bytes, trashed: true)
             var lines: [String] = []
             if r.moved > 0 {
                 lines.append("Moved \(r.moved) folder\(r.moved == 1 ? "" : "s") "
-                           + "(\(fmtBytes(r.bytes))) to the Trash. Empty the Trash to get the space back.")
+                           + "(\(fmtSize(r.bytes))) to the Trash. Empty the Trash to get the space back.")
             } else {
                 lines.append("Nothing was moved.")
             }

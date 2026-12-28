@@ -14,9 +14,12 @@ struct DiskView: View {
                 .boostBottomBar { footer }
         }
         .boostBackdrop()
-        .confirmationDialog("Delete \(fmtBytes(engine.selectedBytes))?",
+        .confirmationDialog("Delete \(fmtSize(engine.selectedBytes))?",
                             isPresented: $engine.confirming) {
-            Button("Delete", role: .destructive) { engine.clean() }
+            Button("Delete and Free the Space", role: .destructive) { engine.clean() }
+            if engine.selectedTargets.contains(where: { $0.id != "trash" && !$0.userData }) {
+                Button("Move to Trash") { engine.clean(toTrash: true) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(confirmMessage)
@@ -44,7 +47,7 @@ struct DiskView: View {
     private var header: some View {
         ReclaimHeader(
             symbol: "internaldrive.fill",
-            value: engine.scanning ? "-" : fmtBytes(engine.totalBytes),
+            value: engine.scanning ? "-" : fmtSize(engine.totalBytes),
             unit: "reclaimable", subtitle: subtitle, busy: engine.scanning || engine.cleaning
         ) {
             Button {
@@ -82,7 +85,7 @@ struct DiskView: View {
         if engine.targets.isEmpty { return "Nothing worth reclaiming." }
         return engine.selection.isEmpty
             ? "Nothing ticked. Pick what to remove."
-            : "\(engine.selectedTargets.count) selected · \(fmtBytes(engine.selectedBytes))"
+            : "\(engine.selectedTargets.count) selected · \(fmtSize(engine.selectedBytes))"
     }
 
     // MARK: - List
@@ -121,17 +124,20 @@ struct DiskView: View {
             // `allSafeSelected` is false when there is nothing to select, so a
             // disabled button never reads "Select none". "Select all" leaves
             // user data (Xcode Archives) alone; that row is ticked by hand.
-            Button(engine.allSafeSelected ? "Select none" : "Select all") {
+            Button("Select Safe") { engine.selection = DiskScan.safeIDs(engine.targets) }
+                .boostButton()
+                .disabled(engine.safeBytes == 0)
+                .help("Ticks only what comes back by itself")
+            Button(engine.allSafeSelected ? "Select None" : "Select All") {
                 engine.setAll(!engine.allSafeSelected)
             }
             .boostButton()
-            .controlSize(.regular)
             .disabled(engine.targets.isEmpty)
 
             Spacer()
 
             InfoPill {
-                Text("Caches are deleted. Archives go to the Trash.")
+                Text("You choose: delete now, or move to the Trash.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
@@ -156,15 +162,15 @@ private struct DiskRow: View {
             .labelsHidden().toggleStyle(.checkbox)
             .padding(.top, 1)
             .accessibilityLabel("Select \(target.name)")
-            .accessibilityValue(fmtBytes(target.bytes))
+            .accessibilityValue(fmtSize(target.bytes))
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(target.name).font(.system(size: 13, weight: .medium))
-                    if target.userData {
-                        Tag("your data, not a cache", .orange)
-                    } else if !target.regenerates {
-                        Tag("not regenerable", .orange)
+                    if let caution = target.caution {
+                        Tag("Check first", .orange).help(caution)
+                    } else {
+                        Tag("Safe", .green).help("Comes back by itself when it is needed")
                     }
                 }
                 Text(target.detail)
@@ -175,9 +181,8 @@ private struct DiskRow: View {
 
             Spacer(minLength: 12)
 
-            Text(fmtBytes(target.bytes))
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(.secondary)
+            Text(fmtSize(target.bytes))
+                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
                 .frame(width: 78, alignment: .trailing)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
@@ -226,9 +231,8 @@ private struct DockerInfoRow: View {
                 .buttonStyle(.bordered)
                 .controlSize(.small)
 
-            Text(fmtBytes(image.bytes))
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(.secondary)
+            Text(fmtSize(image.bytes))
+                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
                 .frame(width: 110, alignment: .trailing)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)

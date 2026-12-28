@@ -286,7 +286,7 @@ public enum ModelScan {
         _ folder: URL, name: String, kind: ModelKind, root: ModelRoot, now: Date,
         maxEntries: Int, isCancelled: @Sendable () -> Bool, into result: inout ModelScanResult
     ) {
-        let m = measure(folder, entryCap: maxEntries, isCancelled: isCancelled)
+        let m = FolderSize.measure(folder, isCancelled: isCancelled)
         if m.cancelled { result.cancelled = true; return }
         // Nothing on disk, so nothing to free.
         guard m.bytes > 0 else { return }
@@ -298,7 +298,7 @@ public enum ModelScan {
         }
         result.items.append(ModelItem(
             source: root.source, kind: kind, name: name, url: folder, root: root.url,
-            bytes: m.bytes, totalBytes: m.bytes, sizeCapped: m.capped,
+            bytes: m.bytes, totalBytes: m.bytes, sizeCapped: false,
             manifestBytes: 0, blobs: [],
             lastAccessed: m.newestAccessed, lastModified: m.newestModified))
     }
@@ -512,45 +512,6 @@ public enum ModelScan {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    struct FolderMeasure {
-        var bytes: UInt64 = 0
-        var newestModified: Date?
-        var newestAccessed: Date?
-        var capped = false
-        var cancelled = false
-    }
-
-    /// Allocated size of everything under `folder`, hidden files included,
-    /// never following a symlink. A Hugging Face snapshot is mostly links into
-    /// its own `blobs` folder, so skipping links is also what stops the same
-    /// weights being counted twice.
-    static func measure(_ folder: URL, entryCap: Int, isCancelled: @Sendable () -> Bool) -> FolderMeasure {
-        var m = FolderMeasure()
-        let keys: [URLResourceKey] = [
-            .isSymbolicLinkKey, .isRegularFileKey, .isDirectoryKey,
-            .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
-            .contentModificationDateKey, .contentAccessDateKey,
-        ]
-        let keySet = Set(keys)
-        m.newestModified = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?
-            .contentModificationDate
-        guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: keys, options: []) else { return m }
-        var n = 0
-        for case let url as URL in e {
-            n += 1
-            if n % 256 == 0, isCancelled() { m.cancelled = true; return m }
-            if n > entryCap { m.capped = true; break }
-            guard let v = try? url.resourceValues(forKeys: keySet) else { continue }
-            if v.isSymbolicLink == true { e.skipDescendants(); continue }
-            if let d = v.contentModificationDate { m.newestModified = max(m.newestModified ?? d, d) }
-            if v.isRegularFile == true {
-                m.bytes += UInt64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
-                if let a = v.contentAccessDate { m.newestAccessed = max(m.newestAccessed ?? a, a) }
-            }
-        }
-        return m
-    }
-
     // MARK: - Ordering, sizes and wording
 
     /// Biggest first, by what moving the item frees.
@@ -596,7 +557,7 @@ public enum ModelScan {
     /// The line under an Ollama model's path when it shares files with others.
     public static func sharedText(for item: ModelItem) -> String? {
         guard item.source == .ollama, item.sharedBytes > 0 else { return nil }
-        return "\(fmtBytes(item.totalBytes)) in all, \(fmtBytes(item.sharedBytes)) shared with other models"
+        return "\(fmtSize(item.totalBytes)) in all, \(fmtSize(item.sharedBytes)) shared with other models"
     }
 
     // MARK: - Moving to the Trash
@@ -683,7 +644,7 @@ public enum ModelScan {
             }
             // A folder's own date barely moves while files inside it change, so
             // the newest date anywhere inside decides.
-            let m = measure(resolved, entryCap: defaultMaxEntries, isCancelled: { false })
+            let m = FolderSize.measure(resolved)
             guard let newest = m.newestModified else { return .refused("no date") }
             if now.timeIntervalSince(newest) < recentWindow { return .tooRecent }
             if let listed = item.lastModified, abs(listed.timeIntervalSince(newest)) > 1 { return .tooRecent }

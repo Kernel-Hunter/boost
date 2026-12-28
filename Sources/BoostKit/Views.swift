@@ -57,19 +57,14 @@ enum IconCache {
 // MARK: - Root
 
 public enum Tab: String, CaseIterable, Identifiable {
-    case memory, strays, disk, projects, largeFiles, uninstall
-    case aiModels
+    case memory, strays, disk
     public var id: String { rawValue }
 
     var title: String {
         switch self {
         case .memory:    return "Memory"
         case .strays:    return "Stray Processes"
-        case .disk:      return "Disk"
-        case .projects:  return "Projects"
-        case .largeFiles: return "Large Files"
-        case .uninstall: return "Uninstall"
-        case .aiModels: return "AI Models"
+        case .disk:      return "Disk Space"
         }
     }
 
@@ -78,10 +73,6 @@ public enum Tab: String, CaseIterable, Identifiable {
         case .memory:    return "memorychip"
         case .strays:    return "moon.zzz"
         case .disk:      return "internaldrive"
-        case .projects:  return "hammer"
-        case .largeFiles: return "doc.text.magnifyingglass"
-        case .uninstall: return "trash.square"
-        case .aiModels: return "cpu"
         }
     }
 
@@ -89,11 +80,7 @@ public enum Tab: String, CaseIterable, Identifiable {
         switch self {
         case .memory:    return "Running apps and memory"
         case .strays:    return "Developer processes left running after their terminal or app closed"
-        case .disk:      return "Reclaimable disk space"
-        case .projects:  return "Old build and dependency folders in your projects"
-        case .largeFiles: return "The biggest files in your own folders"
-        case .uninstall: return "Remove an app and what it left behind"
-        case .aiModels: return "Models downloaded by Ollama, Hugging Face and LM Studio"
+        case .disk:      return "What fills your disk, and what can go"
         }
     }
 }
@@ -113,7 +100,7 @@ final class TabSelection: ObservableObject {
     }
     init() {
         let saved = UserDefaults.standard.string(forKey: "selectedTab") ?? ""
-        tab = Tab(rawValue: saved) ?? .memory
+        tab = Tab(rawValue: saved) ?? (saved.isEmpty ? .memory : .disk)   // tabs that moved into Disk Space
     }
 }
 
@@ -133,11 +120,7 @@ public struct ContentView: View {
             Group {
                 switch tabs.tab {
                 case .memory: memoryTab
-                case .disk:   DiskView(engine: disk)
-                case .projects: ProjectView(engine: ProjectEngine.shared)
-                case .largeFiles: LargeFileView(engine: LargeFileEngine.shared)
-                case .uninstall: UninstallView()
-                case .aiModels: ModelView(engine: ModelEngine.shared)
+                case .disk:   DiskSpaceView()
                 case .strays: StrayView(engine: StrayEngine.shared)
                 }
             }

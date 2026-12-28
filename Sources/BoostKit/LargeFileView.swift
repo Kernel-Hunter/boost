@@ -42,7 +42,7 @@ struct LargeFileView: View {
             Button("Move to Trash") { engine.moveToTrash() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(fmtBytes(engine.selectedBytes)) in total. They go to the Trash, so you can "
+            Text("\(fmtSize(engine.selectedBytes)) in total. They go to the Trash, so you can "
                  + "put them back from there. Each file is checked again just before it moves.")
         }
         // No .onAppear scan. Reading Downloads, Desktop and Documents can raise
@@ -54,7 +54,7 @@ struct LargeFileView: View {
     private var header: some View {
         ReclaimHeader(
             symbol: "doc.text.magnifyingglass",
-            value: engine.scanning && engine.items.isEmpty ? "-" : fmtBytes(engine.totalBytes),
+            value: engine.scanning && engine.items.isEmpty ? "-" : fmtSize(engine.totalBytes),
             unit: "in large files", subtitle: subtitle, busy: engine.scanning || engine.trashing
         ) {
             Button {
@@ -77,7 +77,7 @@ struct LargeFileView: View {
         }
         return engine.selection.isEmpty
             ? "Nothing ticked. Pick what to move."
-            : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))"
+            : "\(engine.selectedItems.count) selected · \(fmtSize(engine.selectedBytes))"
     }
 
     // MARK: - Size and order
@@ -232,7 +232,7 @@ struct LargeFileView: View {
             InfoPill {
                 Text(engine.selection.isEmpty
                      ? "Goes to the Trash, so you can put it back."
-                     : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))")
+                     : "\(engine.selectedItems.count) selected · \(fmtSize(engine.selectedBytes))")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -272,7 +272,7 @@ private struct LargeFileRow: View {
             ))
             .labelsHidden().toggleStyle(.checkbox)
             .accessibilityLabel("Select \(item.name)")
-            .accessibilityValue(fmtBytes(item.bytes))
+            .accessibilityValue(fmtSize(item.bytes))
 
             Image(nsImage: FileIconCache.icon(forPath: item.url.path))
                 .resizable()
@@ -293,7 +293,7 @@ private struct LargeFileRow: View {
             Spacer(minLength: 12)
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text(fmtBytes(item.bytes))
+                Text(fmtSize(item.bytes))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.primary)
                 Text(LargeFileScan.ageText(for: item))

@@ -33,6 +33,21 @@ public struct CleanupTarget: Identifiable, Sendable {
     var besides: Set<String> = []
 
     public var isEmpty: Bool { bytes == 0 }
+
+    /// What to think about before removing this, or nil when there is nothing:
+    /// the tool that made it fetches or builds it again without being asked.
+    /// Only rows without one are cleaned on a schedule or ticked as safe.
+    public var caution: String? {
+        switch id {
+        case "trash":          return "Gone for good once emptied"
+        case "xcode-archives": return "Your own builds, nothing rebuilds them"
+        case "app-caches":     return "A few apps may ask you to sign in again"
+        case "logs":           return "Useful if you are chasing a problem"
+        case "test-browsers":  return "Tests fail until you install them again"
+        case "device-support": return "Xcode copies it again from the device"
+        default:               return userData || !regenerates ? "Check what is in it first" : nil
+        }
+    }
 }
 
 public enum DiskScan {
@@ -186,6 +201,11 @@ public enum DiskScan {
     /// What "Select all" ticks: every row that is a cache, and never user data.
     public static func selectableIDs(_ targets: [CleanupTarget]) -> Set<String> {
         Set(targets.filter { !$0.userData }.map(\.id))
+    }
+
+    /// Rows that need no thought. See `CleanupTarget.caution`.
+    static func safeIDs(_ targets: [CleanupTarget]) -> Set<String> {
+        Set(targets.filter { $0.caution == nil }.map(\.id))
     }
 
     // MARK: - Safety
@@ -368,7 +388,8 @@ public enum DiskScan {
         .filter { !$0.isEmpty }
         // User data always sorts after the caches, whatever order the catalog
         // is edited into.
-        return measured.filter { !$0.userData } + measured.filter { $0.userData }
+        let sorted = measured.sorted { $0.bytes > $1.bytes }
+        return sorted.filter { !$0.userData } + sorted.filter { $0.userData }
     }
 
     // MARK: - Docker (information only)
@@ -424,7 +445,9 @@ public enum DiskScan {
         public var removed: Int = 0
         public var refused: [String] = []
         public var failed: [String] = []
-        /// Caches of apps that are open, left alone.
+        /// Moved to the Trash: not free until it is emptied.
+        public var trashed: UInt64 = 0
+        /// Left alone because the app is open, or a file in it is.
         public var inUse: [String] = []
     }
 
@@ -435,9 +458,13 @@ public enum DiskScan {
     ///
     /// `running` holds the bundle ids and names of open apps. Pulling a cache
     /// from under a running app can crash it or lose what it was writing.
-    public static func clean(_ targets: [CleanupTarget], dryRun: Bool = false,
+    static func clean(_ targets: [CleanupTarget], dryRun: Bool = false,
                              home overrideHome: URL? = nil,
-                             running: Set<String> = []) -> CleanResult {
+                             running: Set<String> = [],
+                             openFiles: OpenFiles = .none, toTrash: Bool = false,
+                             trash: (URL) throws -> Void = {
+                                 try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+                             }) -> CleanResult {
         let fm = FileManager.default
         var result = CleanResult()
         let links = FolderSize.LinkSet()
@@ -461,6 +488,10 @@ public enum DiskScan {
                         result.inUse.append(child.lastPathComponent)
                         continue
                     }
+                    if target.id != "trash", openFiles.isUsed(child.path) {
+                        result.inUse.append(child.lastPathComponent)
+                        continue
+                    }
                     guard isSafeToDelete(child, home: overrideHome) else {
                         result.refused.append(child.path)
                         continue
@@ -472,14 +503,15 @@ public enum DiskScan {
                         continue
                     }
                     do {
-                        // Caches are rebuilt by their owner, so they are removed
-                        // outright. User data goes to the Trash so it can be put back.
-                        if target.userData {
-                            try fm.trashItem(at: child, resultingItemURL: nil)
+                        // Your own work always goes to the Trash. Caches do when
+                        // asked. The Trash itself can only be emptied.
+                        if target.userData || (toTrash && target.id != "trash") {
+                            try trash(child)
+                            result.trashed += bytes
                         } else {
                             try fm.removeItem(at: child)
+                            result.freed += bytes
                         }
-                        result.freed += bytes
                         result.removed += 1
                     } catch {
                         // In use, or owned by another user. Not worth failing

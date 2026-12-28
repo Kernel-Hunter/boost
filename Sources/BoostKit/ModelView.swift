@@ -29,9 +29,9 @@ struct ModelView: View {
             Button("Move to Trash") { engine.moveToTrash() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(fmtBytes(engine.selectedBytes)) comes back once the Trash is emptied. "
+            Text("\(fmtSize(engine.selectedBytes)) comes back once the Trash is emptied. "
                  + "Models are downloaded, not built, so using one again means downloading "
-                 + "about \(fmtBytes(engine.selectedBytes)) again. They go to the Trash, so you "
+                 + "about \(fmtSize(engine.selectedBytes)) again. They go to the Trash, so you "
                  + "can put them back from there. Each one is checked again just before it moves."
                  + (engine.selectionHasOllama ? " Close Ollama first if a model is downloading." : ""))
         }
@@ -43,7 +43,7 @@ struct ModelView: View {
     private var header: some View {
         ReclaimHeader(
             symbol: "cpu",
-            value: engine.scanning && engine.items.isEmpty ? "-" : fmtBytes(engine.totalBytes),
+            value: engine.scanning && engine.items.isEmpty ? "-" : fmtSize(engine.totalBytes),
             unit: "in local AI models", subtitle: subtitle, busy: engine.scanning || engine.trashing
         ) {
             Button {
@@ -63,7 +63,7 @@ struct ModelView: View {
         if engine.items.isEmpty { return "No models found." }
         return engine.selection.isEmpty
             ? "Nothing ticked. Pick what to move."
-            : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))"
+            : "\(engine.selectedItems.count) selected · \(fmtSize(engine.selectedBytes))"
     }
 
     // MARK: - Notices
@@ -177,7 +177,7 @@ struct ModelView: View {
             InfoPill {
                 Text(engine.selection.isEmpty
                      ? "Goes to the Trash, so you can put it back."
-                     : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes)) to download again")
+                     : "\(engine.selectedItems.count) selected · \(fmtSize(engine.selectedBytes)) to download again")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -222,7 +222,7 @@ private struct ModelRow: View {
             ))
             .labelsHidden().toggleStyle(.checkbox)
             .accessibilityLabel("Select \(item.name)")
-            .accessibilityValue(fmtBytes(item.bytes))
+            .accessibilityValue(fmtSize(item.bytes))
 
             Image(systemName: item.kind == .model ? "cpu" : "tray.full")
                 .font(.system(size: 17))
@@ -252,7 +252,7 @@ private struct ModelRow: View {
             Spacer(minLength: 12)
 
             VStack(alignment: .trailing, spacing: 3) {
-                Text((item.sizeCapped ? "At least " : "") + fmtBytes(item.bytes))
+                Text((item.sizeCapped ? "At least " : "") + fmtSize(item.bytes))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.primary)
                 Text(ModelScan.ageText(for: item))

@@ -81,7 +81,7 @@ enum Diagnosis {
             out.append(Finding(
                 id: "disk", symbol: "internaldrive",
                 title: serious ? "Your disk is almost full" : "Your disk is filling up",
-                detail: "\(fmtBytes(now.diskFree)) left. macOS needs free space to swap memory and to update.",
+                detail: "\(fmtDisk(now.diskFree)) left. macOS needs free space to swap memory and to update.",
                 fix: .disk, serious: serious))
         }
 

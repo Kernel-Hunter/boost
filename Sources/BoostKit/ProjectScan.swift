@@ -304,29 +304,6 @@ public enum ProjectScan {
 
     // MARK: - Measuring
 
-    /// Allocated size of everything under `folder`, counting hidden files
-    /// (`node_modules/.bin` is real space) and never following symlinks, so a
-    /// link into a large tree elsewhere is not counted as this folder's.
-    static func size(of folder: URL, entryCap: Int, isCancelled: @Sendable () -> Bool)
-        -> (bytes: UInt64, capped: Bool, cancelled: Bool)
-    {
-        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isSymbolicLinkKey]
-        guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: keys, options: []) else {
-            return (0, false, false)
-        }
-        var total: UInt64 = 0
-        var n = 0
-        for case let child as URL in e {
-            n += 1
-            if n % 256 == 0, isCancelled() { return (total, false, true) }
-            if n > entryCap { return (total, true, false) }
-            guard let v = try? child.resourceValues(forKeys: Set(keys)) else { continue }
-            if v.isSymbolicLink == true { continue }
-            total += UInt64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
-        }
-        return (total, false, false)
-    }
-
     // MARK: - Scanning
 
     private struct Found {
@@ -341,14 +318,12 @@ public enum ProjectScan {
     /// actor. Cancellation is cooperative through `isCancelled`.
     ///
     /// `maxEntries` bounds the directory walk so a root pointed at something
-    /// enormous cannot hang the app; `sizeEntryCap` bounds each folder's sizing.
-    /// Either limit sets `capped`.
+    /// enormous cannot hang the app, and sets `capped`.
     public static func scan(
         roots: [URL],
         olderThanDays: Int,
         now: Date = Date(),
         maxEntries: Int = 200_000,
-        sizeEntryCap: Int = 1_500_000,
         isCancelled: @Sendable () -> Bool = { false }
     ) -> ProjectScanResult {
         var result = ProjectScanResult()
@@ -408,11 +383,10 @@ public enum ProjectScan {
             guard days >= olderThanDays else { continue }
             if recentlyModified(f.folder, now: now) { result.skippedRecent += 1; continue }
 
-            let s = size(of: f.folder, entryCap: sizeEntryCap, isCancelled: isCancelled)
+            let s = FolderSize.measure(f.folder, isCancelled: isCancelled)
             if s.cancelled { result.cancelled = true; return result }
-            if s.capped { result.capped = true }
             guard s.bytes > 0 else { continue }
-            items.append(ProjectItem(url: f.folder, kind: f.kind, bytes: s.bytes, sizeCapped: s.capped,
+            items.append(ProjectItem(url: f.folder, kind: f.kind, bytes: s.bytes, sizeCapped: false,
                                      lastActive: active, idleDays: days))
         }
         result.items = items.sorted { $0.bytes > $1.bytes }

@@ -181,6 +181,26 @@ struct MemStats {
     }
 }
 
+/// A size on disk, counted in thousands as Finder and System Settings do, so
+/// the figures match. Memory is counted in 1024s, see `fmtBytes`.
+public func fmtSize(_ bytes: UInt64) -> String {
+    let b = Double(bytes)
+    switch b {
+    case 1_000_000_000_000...: return String(format: "%.2f TB", b / 1_000_000_000_000)
+    case 1_000_000_000...:     return String(format: "%.2f GB", b / 1_000_000_000)
+    case 1_000_000...:         return String(format: "%.0f MB", b / 1_000_000)
+    case 1_000...:             return String(format: "%.0f KB", b / 1_000)
+    default:                   return "\(bytes) B"
+    }
+}
+
+/// The same without decimals, for free space, which moves all day.
+public func fmtDisk(_ bytes: UInt64) -> String {
+    let gb = Double(bytes) / 1_000_000_000
+    if gb < 1 { return fmtSize(bytes) }
+    return gb >= 1000 ? String(format: "%.1f TB", gb / 1000) : "\(Int(gb.rounded())) GB"
+}
+
 func fmtBytes(_ b: UInt64) -> String {
     let gb = Double(b) / 1_073_741_824
     if gb >= 1 { return String(format: "%.2f GB", gb) }

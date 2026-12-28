@@ -5,7 +5,7 @@ import AppKit
 
 /// Main-actor confined for the same reason as `IconCache` in Views.swift.
 @MainActor
-private enum AppIconCache {
+enum AppIconCache {
     private static var store: [String: NSImage] = [:]
     static func icon(forPath path: String) -> NSImage {
         if let hit = store[path] { return hit }
@@ -58,7 +58,7 @@ struct UninstallView: View {
             Button("Move to Trash") { engine.trash() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(fmtBytes(engine.chosenBytes)) in total. Nothing is deleted. "
+            Text("\(fmtSize(engine.chosenBytes)) in total. Nothing is deleted. "
                  + "You can put it all back from the Trash, or press Undo straight after.")
         }
         .onAppear { if engine.apps.isEmpty && !engine.loading { engine.load() } }
@@ -206,7 +206,7 @@ private struct AppRow: View {
 
             Spacer(minLength: 6)
 
-            Text(app.bytes.map(fmtBytes) ?? "…")
+            Text(app.bytes.map(fmtSize) ?? "…")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(.secondary)
         }
@@ -440,7 +440,7 @@ private struct SelectedApp: View {
                 .disabled(engine.scanningLeftovers)
 
                 InfoPill {
-                    Text("\(engine.chosenCount) ticked · \(fmtBytes(engine.chosenBytes))")
+                    Text("\(engine.chosenCount) ticked · \(fmtSize(engine.chosenBytes))")
                         .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
@@ -473,7 +473,7 @@ private struct TickRow: View {
             ))
             .labelsHidden().toggleStyle(.checkbox)
             .accessibilityLabel("Select \(title)")
-            .accessibilityValue(bytes.map(fmtBytes) ?? "")
+            .accessibilityValue(bytes.map(fmtSize) ?? "")
 
             if let icon {
                 Image(nsImage: icon).resizable().frame(width: 22, height: 22)
@@ -494,7 +494,7 @@ private struct TickRow: View {
 
             Spacer(minLength: 12)
 
-            Text(bytes.map(fmtBytes) ?? "…")
+            Text(bytes.map(fmtSize) ?? "…")
                 .font(.system(size: 12, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(width: 78, alignment: .trailing)
@@ -525,7 +525,7 @@ private struct ResultCard: View {
                 Text(headline).font(.boostTitle)
 
                 if !result.moved.isEmpty {
-                    Text("\(fmtBytes(result.bytes)) comes back when you empty the Trash. Nothing was deleted.")
+                    Text("\(fmtSize(result.bytes)) comes back when you empty the Trash. Nothing was deleted.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
 

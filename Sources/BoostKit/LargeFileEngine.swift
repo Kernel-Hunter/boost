@@ -116,10 +116,11 @@ public final class LargeFileEngine: ObservableObject {
                 LargeFileScan.moveToTrash(chosen, roots: LargeFileScan.roots())
             }.value
 
+            CleanHistory.shared.add("\(r.moved) large file\(r.moved == 1 ? "" : "s")", bytes: r.bytes, trashed: true)
             var lines: [String] = []
             if r.moved > 0 {
                 lines.append("Moved \(r.moved) file\(r.moved == 1 ? "" : "s") "
-                           + "(\(fmtBytes(r.bytes))) to the Trash. Empty the Trash to get the space back.")
+                           + "(\(fmtSize(r.bytes))) to the Trash. Empty the Trash to get the space back.")
             } else {
                 lines.append("Nothing was moved.")
             }

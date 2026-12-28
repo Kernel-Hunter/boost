@@ -46,6 +46,7 @@ final class BoostDelegate: NSObject, NSApplicationDelegate {
         // menu bar item is there whether or not the window is.
         StatusItemController.shared.start()
         Updates.shared.start()
+        DiskEngine.shared.startSchedule()
         StarPromptController.shared.start()
         if CommandLine.arguments.contains("--popover") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { StatusItemController.shared.click() }

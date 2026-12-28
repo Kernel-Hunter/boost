@@ -467,19 +467,6 @@ struct ProjectRootTests {
         #expect(!ProjectScan.scan(roots: [root], olderThanDays: 30).capped)
     }
 
-    @Test("Sizing marks a folder as a lower bound when it hits its cap")
-    func sizeCap() throws {
-        let root = try makeRoot(); defer { try? fm.removeItem(at: root) }
-        let target = try makeProject(in: root, folder: "node_modules", sibling: "package.json")
-        for i in 0..<30 {
-            try Data(repeating: 1, count: 4096).write(to: target.appending(path: "f\(i).bin"))
-        }
-        try age(target, days: 90)
-
-        let r = ProjectScan.scan(roots: [root], olderThanDays: 30, sizeEntryCap: 10)
-        #expect(r.capped)
-        #expect(r.items.first?.sizeCapped == true)
-    }
 
     @Test("Cancelling returns promptly with nothing listed")
     func cancellation() throws {

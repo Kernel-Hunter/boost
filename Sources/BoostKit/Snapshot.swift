@@ -23,7 +23,7 @@ public enum Snapshot {
         NSApp.setActivationPolicy(.accessory)
         // The render borrows a few settings. They are put back before exit so
         // running it on your own Mac does not change your preferences.
-        let borrowed = ["firstRunDismissed", "projectCutoffDays", "historyRange", "selectedTab"]
+        let borrowed = ["firstRunDismissed", "projectCutoffDays", "historyRange", "selectedTab", "diskSection"]
         let original = borrowed.map { ($0, UserDefaults.standard.object(forKey: $0)) }
         func restoreSettings() {
             for (key, value) in original {
@@ -60,34 +60,31 @@ public enum Snapshot {
 
             // `--memory-only` skips the tabs that scan the disk, which take minutes.
             let tabs: [Tab] = CommandLine.arguments.contains("--memory-only") ? [.memory] : Tab.allCases
-            for tab in tabs {
+            for tab in tabs where tab != .disk {
                 UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
-                // The app scans this tab only when you press Scan, so the
-                // render does it for you. The list shows real files from this
-                // Mac, so check it before it goes anywhere public.
-                // The disk, projects and model scans can outlast any fixed
-                // settle time on a Mac with big caches, which left the Disk tab
-                // on "Measuring…". Wait for them to finish instead.
-                var waitFor: (@MainActor () -> Bool)?
-                switch tab {
-                case .largeFiles:
-                    LargeFileEngine.shared.scan()
-                    waitFor = { !LargeFileEngine.shared.scanning }
-                case .disk:
-                    DiskEngine.shared.scan()
-                    waitFor = { !DiskEngine.shared.scanning }
-                case .projects:
-                    ProjectEngine.shared.scan()
-                    waitFor = { !ProjectEngine.shared.scanning }
-                case .aiModels:
-                    ModelEngine.shared.scan()
-                    waitFor = { !ModelEngine.shared.scanning }
-                default: break
-                }
-                if let waitFor { waitUntil(timeout: 120, waitFor) }
+                TabSelection.shared.tab = tab
                 write(ContentView(), size: CGSize(width: 1040, height: 760),
-                      name: "\(tab.rawValue)-\(label)", scheme: scheme,
-                      settle: tab == .memory ? 3.0 : 12.0, to: directory)
+                      name: "\(tab.rawValue)-\(label)", scheme: scheme, settle: 3, to: directory)
+            }
+            guard tabs.contains(.disk) else { continue }
+            // The scans outlast any fixed settle time, so wait for them. The
+            // lists show real files from this Mac: check before publishing.
+            TabSelection.shared.tab = .disk
+            DiskEngine.shared.scan()
+            ProjectEngine.shared.scan()
+            // `--no-files` leaves out your own folders, which macOS asks about.
+            if !CommandLine.arguments.contains("--no-files") { LargeFileEngine.shared.scan() }
+            ModelEngine.shared.scan()
+            UninstallEngine.shared.load()
+            waitUntil(timeout: 120) {
+                !DiskEngine.shared.scanning && !ProjectEngine.shared.scanning && !LargeFileEngine.shared.scanning
+                    && !ModelEngine.shared.scanning && !UninstallEngine.shared.loading
+                    && UninstallEngine.shared.apps.allSatisfy { $0.bytes != nil }
+            }
+            for section in DiskSection.allCases {
+                DiskSectionSelection.shared.section = section
+                write(ContentView(), size: CGSize(width: 1040, height: 760),
+                      name: "disk-\(section.rawValue)-\(label)", scheme: scheme, settle: 1.5, to: directory)
             }
         }
         restoreSettings()

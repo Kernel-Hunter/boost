@@ -90,10 +90,11 @@ public final class ModelEngine: ObservableObject {
                 ModelScan.moveToTrash(chosen, roots: ModelScan.roots())
             }.value
 
+            CleanHistory.shared.add("\(r.moved) AI model\(r.moved == 1 ? "" : "s")", bytes: r.bytes, trashed: true)
             var lines: [String] = []
             if r.moved > 0 {
                 lines.append("Moved \(r.moved) model\(r.moved == 1 ? "" : "s") "
-                           + "(\(fmtBytes(r.bytes))) to the Trash. Empty the Trash to get the space back.")
+                           + "(\(fmtSize(r.bytes))) to the Trash. Empty the Trash to get the space back.")
             } else {
                 lines.append("Nothing was moved.")
             }
