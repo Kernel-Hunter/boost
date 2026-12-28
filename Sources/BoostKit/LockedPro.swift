@@ -4,12 +4,13 @@ import SwiftUI
 // examples live here: none of the Pro code is in Boost.
 
 enum ProFeature: String, CaseIterable {
-    case lookBack = "look-back", health, startup, ports, duplicates, docker
+    case live, lookBack = "look-back", health, startup, ports, duplicates, docker
 
     var place: AddOn.Place { self == .duplicates || self == .docker ? .disk : .sidebar }
 
     var title: String {
         switch self {
+        case .live:       return "Live"
         case .lookBack:   return "Look Back"
         case .health:     return "Health"
         case .startup:    return "Startup"
@@ -21,6 +22,7 @@ enum ProFeature: String, CaseIterable {
 
     var symbol: String {
         switch self {
+        case .live:       return "waveform.path.ecg"
         case .lookBack:   return "clock.arrow.circlepath"
         case .health:     return "heart.text.square"
         case .startup:    return "power"
@@ -32,6 +34,7 @@ enum ProFeature: String, CaseIterable {
 
     var line: String {
         switch self {
+        case .live:       return "Heat, fans, battery and network, as they happen."
         case .lookBack:   return "What your Mac was doing at any time in the last two weeks."
         case .health:     return "Battery, drive, heat and crashes on one page."
         case .startup:    return "Everything that starts by itself, and which app put it there."
@@ -43,6 +46,7 @@ enum ProFeature: String, CaseIterable {
 
     var points: [String] {
         switch self {
+        case .live:       return ["Processor and graphics heat over time", "Fan speed, and power in and out of the battery", "Download and upload speed"]
         case .lookBack:   return ["Turn a dial to any minute", "See which apps held the memory", "Find what made it slow last night"]
         case .health:     return ["Battery wear and charge cycles", "Drive condition", "Apps that crashed lately"]
         case .startup:    return ["Login items and background helpers", "The app each one belongs to", "Turn off what you do not need"]
@@ -117,7 +121,7 @@ struct LockedScreen: View {
             Group {
                 switch feature {
                 case .lookBack: dial
-                case .health:   gauges
+                case .health, .live: gauges
                 default:        rows
                 }
             }

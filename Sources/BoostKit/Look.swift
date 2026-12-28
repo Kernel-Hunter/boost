@@ -131,12 +131,12 @@ extension Color {
     public static var brandStrong: Color { Look.current.color }
 
     // The rest of the palette. Each one always means the same thing.
-    static let mint1 = Accent.mint.solid
-    static let sky1 = Accent.sky.solid
-    static let violet1 = Accent.violet.solid
-    static let amber1 = Accent.amber.solid
-    static let coral1 = Accent.coral.solid
-    static let rose1 = Accent.rose.solid
+    public static let mint1 = Accent.mint.solid
+    public static let sky1 = Accent.sky.solid
+    public static let violet1 = Accent.violet.solid
+    public static let amber1 = Accent.amber.solid
+    public static let coral1 = Accent.coral.solid
+    public static let rose1 = Accent.rose.solid
 
     /// The theme's card colour.
     static var card: Color {

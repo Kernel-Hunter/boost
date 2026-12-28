@@ -8,6 +8,7 @@ public struct ChipReading: Equatable, Sendable {
     public var gpuHeat: Double?
     public var gpuShare: Double?
     public var fans: [Fan] = []
+    public var batteryHeat: Double?
 
     public init(cpuHeat: Double? = nil, gpuHeat: Double? = nil, gpuShare: Double? = nil, fans: [Fan] = []) {
         self.cpuHeat = cpuHeat
@@ -42,17 +43,20 @@ public actor Sensors {
     private struct Key { let code: UInt32; let size: UInt32; let type: UInt32 }
     private var connection: io_connect_t = 0
     private var found: (cpu: [Key], gpu: [Key])?
+    private var batteryKey: Key?
     private var fanKeys: [(speed: Key, lowest: Key, highest: Key)] = []
 
     public func read() -> ChipReading {
         if found == nil { found = open() ? search() : ([], []) }
-        return ChipReading(cpuHeat: Self.hottest(found!.cpu.compactMap(value)),
+        var reading = ChipReading(cpuHeat: Self.hottest(found!.cpu.compactMap(value)),
                            gpuHeat: Self.hottest(found!.gpu.compactMap(value)),
                            gpuShare: Self.graphicsShare(),
                            fans: fanKeys.enumerated().compactMap { i, keys in
                                guard let speed = value(keys.speed), let low = value(keys.lowest), let high = value(keys.highest), high > low else { return nil }
                                return Fan(id: i, speed: max(0, speed), lowest: low, highest: high)
                            })
+        reading.batteryHeat = batteryKey.flatMap(value).flatMap { Self.hottest([$0]) }
+        return reading
     }
 
     /// A chip has dozens of sensors. The hottest is the one that decides when it
@@ -129,6 +133,7 @@ public actor Sensors {
             guard ["flt ", "sp78"].contains(Self.name(key.type)) else { continue }
             if kind == \.cpuHeat { cpu.append(key) } else { gpu.append(key) }
         }
+        batteryKey = key("TB0T")
         if let count = key("FNum").flatMap(value) {
             for i in 0..<min(8, Int(count)) {
                 if let speed = key("F\(i)Ac"), let low = key("F\(i)Mn"), let high = key("F\(i)Mx") { fanKeys.append((speed, low, high)) }
