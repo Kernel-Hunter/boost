@@ -445,6 +445,8 @@ public enum DiskScan {
         public var removed: Int = 0
         public var refused: [String] = []
         public var failed: [String] = []
+        /// The part of `freed` that was already in the Trash.
+        public var emptied: UInt64 = 0
         /// Moved to the Trash: not free until it is emptied.
         public var trashed: UInt64 = 0
         /// Left alone because the app is open, or a file in it is.
@@ -469,7 +471,10 @@ public enum DiskScan {
         var result = CleanResult()
         let links = FolderSize.LinkSet()
 
-        for target in targets {
+        // The Trash is emptied before anything is put in it, and not at all
+        // when the point was to be able to get things back.
+        let ordered = (toTrash ? [] : targets.filter { $0.id == "trash" }) + targets.filter { $0.id != "trash" }
+        for target in ordered {
             for root in target.paths {
                 guard fm.fileExists(atPath: root.path) else { continue }
                 guard isSafeToDelete(root, home: overrideHome) else {
@@ -505,12 +510,13 @@ public enum DiskScan {
                     do {
                         // Your own work always goes to the Trash. Caches do when
                         // asked. The Trash itself can only be emptied.
-                        if target.userData || (toTrash && target.id != "trash") {
+                        if target.userData || toTrash {
                             try trash(child)
                             result.trashed += bytes
                         } else {
                             try fm.removeItem(at: child)
                             result.freed += bytes
+                            if target.id == "trash" { result.emptied += bytes }
                         }
                         result.removed += 1
                     } catch {

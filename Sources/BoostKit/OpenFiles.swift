@@ -10,11 +10,15 @@ import Darwin
 struct OpenFiles: Sendable {
     private let paths: [String]          // sorted
 
+    private var known = true
+
     static let none = OpenFiles(paths: [])
-    private init(paths: [String]) { self.paths = paths }
+    /// Could not find out, so nothing may be taken for unused.
+    static let unknown = OpenFiles(paths: [], known: false)
 
     /// True when `path`, or anything in it, is open.
     func isUsed(_ path: String) -> Bool {
+        guard known else { return true }
         // The system reports real paths, so look for the real one.
         var path = path
         if let real = realpath(path, nil) {
@@ -33,14 +37,47 @@ struct OpenFiles: Sendable {
         return first(from: path) == path || first(from: path + "/")?.hasPrefix(path + "/") == true
     }
 
+    private static func add(_ paths: [String], to found: inout Set<String>) {
+        for path in paths where !path.isEmpty { found.insert(path) }
+    }
+
+    private static func path(_ info: inout vnode_info_path) -> String {
+        withUnsafeBytes(of: &info.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    }
+
+    /// What a process runs from without holding it open: its program, its
+    /// libraries and other mapped files, and the folder it works in.
+    private static func mapped(_ pid: pid_t) -> [String] {
+        var out: [String] = []
+        var folders = proc_vnodepathinfo()
+        let folderSize = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &folders, folderSize) == folderSize else { return [] }
+        out.append(path(&folders.pvi_cdir))
+
+        // Answers with the next region that is backed by a file, so this is
+        // one call per mapped file rather than one per region.
+        let nextFileRegion: Int32 = 22      // PROC_PIDREGIONPATHINFO2
+        var address: UInt64 = 0
+        var region = proc_regionwithpathinfo()
+        let size = Int32(MemoryLayout<proc_regionwithpathinfo>.size)
+        while proc_pidinfo(pid, nextFileRegion, address, &region, size) == size {
+            out.append(path(&region.prp_vip))
+            let next = region.prp_prinfo.pri_address + region.prp_prinfo.pri_size
+            guard next > address else { break }
+            address = next
+        }
+        return out
+    }
+
     /// Reads the open files of every process this user may inspect.
     static func now() -> OpenFiles {
         var pids = [pid_t](repeating: 0, count: 8192)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        guard count > 0 else { return .none }
+        guard count > 0 else { return .unknown }
         var found = Set<String>()
         let one = Int32(MemoryLayout<proc_fdinfo>.stride)
         for pid in pids.prefix(Int(count)) {
+            add(mapped(pid), to: &found)
             let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
             guard size > 0 else { continue }
             // Room for a few opened since the size was asked for.
@@ -51,10 +88,7 @@ struct OpenFiles: Sendable {
                 var info = vnode_fdinfowithpath()
                 let length = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
                 guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, length) == length else { continue }
-                let path = withUnsafeBytes(of: &info.pvip.vip_path) { raw in
-                    String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
-                }
-                if !path.isEmpty { found.insert(path) }
+                add([Self.path(&info.pvip)], to: &found)
             }
         }
         return OpenFiles(paths: found.sorted())

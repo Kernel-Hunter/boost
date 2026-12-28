@@ -104,6 +104,60 @@ struct CleaningTests {
         }
     }
 
+    @Test("Moving to the Trash never empties the Trash")
+    func trashSurvives() throws {
+        try withHome { home in
+            let old = try put(home, ".Trash/old")
+            _ = try put(home, "Library/Caches/Homebrew/a")
+            let rows = DiskScan.scan(home: home).filter { ["trash", "homebrew"].contains($0.id) }
+            #expect(rows.count == 2)
+            let result = DiskScan.clean(rows, home: home, toTrash: true) {
+                try FileManager.default.moveItem(at: $0, to: home.appending(path: ".Trash/moved"))
+            }
+            #expect(FileManager.default.fileExists(atPath: old.path))
+            #expect(FileManager.default.fileExists(atPath: home.appending(path: ".Trash/moved").path))
+            #expect(result.freed == 0)
+        }
+    }
+
+    @Test("Emptying the Trash is counted apart: those files were counted when they went in")
+    func emptied() throws {
+        try withHome { home in
+            _ = try put(home, ".Trash/old")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "trash" })
+            let result = DiskScan.clean([row], home: home)
+            #expect(result.freed == 65536)
+            #expect(result.emptied == 65536)
+        }
+    }
+
+    @Test("A file that is only mapped, or a folder someone works in, counts as in use")
+    func mapped() throws {
+        try withHome { home in
+            let file = try put(home, "lib/used.dylib")
+            let fd = open(file.path, O_RDONLY)
+            let map = try #require(mmap(nil, 65536, PROT_READ, MAP_PRIVATE, fd, 0))
+            close(fd)
+            defer { munmap(map, 65536) }
+            let work = home.appending(path: "work")
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            sleeper.arguments = ["20"]
+            sleeper.currentDirectoryURL = work
+            try sleeper.run()
+            defer { sleeper.terminate() }
+            let start = Date()
+            let open = OpenFiles.now()
+            #expect(open.isUsed(home.appending(path: "lib").path))
+            #expect(open.isUsed(work.path))
+            #expect(Date().timeIntervalSince(start) < 5)
+        }
+    }
+
+    @Test("When open files cannot be read, everything counts as in use")
+    func unknown() { #expect(OpenFiles.unknown.isUsed("/any/thing")) }
+
     @Test("A scheduled clean is due after its interval, and never when off")
     func due() {
         let now = Date()

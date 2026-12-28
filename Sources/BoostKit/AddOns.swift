@@ -1,20 +1,24 @@
 import SwiftUI
 import Combine
 
-/// A screen another build adds to Boost's sidebar.
+/// A screen another build adds, to the sidebar or as a section of Disk Space.
 ///
 /// Boost itself registers none. This is the seam that lets a separate app be
 /// built on BoostKit without a copy of its code.
 public struct AddOn: Identifiable {
+    public enum Place: Sendable { case sidebar, disk }
+
     public let id: String
+    public let place: Place
     public let title: String
     public let symbol: String
     public let help: String
     public let content: @MainActor () -> AnyView
 
-    public init<V: View>(id: String, title: String, symbol: String, help: String,
+    public init<V: View>(id: String, place: Place = .sidebar, title: String, symbol: String, help: String,
                          @ViewBuilder content: @escaping @MainActor () -> V) {
         self.id = id
+        self.place = place
         self.title = title
         self.symbol = symbol
         self.help = help
@@ -26,6 +30,7 @@ public struct AddOn: Identifiable {
 public enum AddOns {
     /// Set before the first window opens.
     public static var all: [AddOn] = []
+    static func at(_ place: AddOn.Place) -> [AddOn] { all.filter { $0.place == place } }
 }
 
 /// Which app this is. A build with another name keeps its files apart, so two
@@ -65,10 +70,14 @@ extension Engine {
 }
 
 /// Shows up in the overview's history like Boost's own cleaning.
-@MainActor
-public func recordRemoval(_ what: String, bytes: UInt64) {
+@MainActor @discardableResult
+public func recordRemoval(_ what: String, bytes: UInt64) -> UUID {
     CleanHistory.shared.add(what, bytes: bytes, trashed: true)
 }
+
+/// For an undo.
+@MainActor
+public func takeBackRemoval(_ id: UUID) { CleanHistory.shared.takeBack(id) }
 
 /// Boost's window, menus and commands.
 public struct BoostScene: Scene {

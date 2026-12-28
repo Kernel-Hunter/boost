@@ -17,7 +17,7 @@ struct DiskView: View {
         .confirmationDialog("Delete \(fmtSize(engine.selectedBytes))?",
                             isPresented: $engine.confirming) {
             Button("Delete and Free the Space", role: .destructive) { engine.clean() }
-            if engine.selectedTargets.contains(where: { $0.id != "trash" && !$0.userData }) {
+            if !engine.selection.contains("trash"), engine.selectedTargets.contains(where: { !$0.userData }) {
                 Button("Move to Trash") { engine.clean(toTrash: true) }
             }
             Button("Cancel", role: .cancel) {}

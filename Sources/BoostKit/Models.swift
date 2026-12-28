@@ -113,14 +113,14 @@ enum Guard {
         "com.apple.coreservices.uiagent", "com.apple.universalcontrol",
         "com.apple.AccessibilityUIServer", "com.apple.UserNotificationCenter",
         "com.apple.security.Keychain-Circle-Notification", "com.apple.LocalAuthentication.UIAgent",
-        "boost.local.app",
+        "boost.local.app", "boost.local.pro",
     ]
 
     private static let execNames: Set<String> = [
         "WindowServer", "launchd", "kernel_task", "loginwindow", "coreaudiod",
         "logind", "UserEventAgent", "cfprefsd", "distnoted", "opendirectoryd",
         "securityd", "syslogd", "notifyd", "diskarbitrationd", "configd",
-        "powerd", "hidd", "Dock", "Finder", "SystemUIServer", "Boost",
+        "powerd", "hidd", "Dock", "Finder", "SystemUIServer", "Boost", "Boost Pro",
     ]
 
     static func isProtected(id: String, name: String) -> Bool {

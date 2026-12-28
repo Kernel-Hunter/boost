@@ -262,7 +262,7 @@ public enum AppScan {
                                running: RunningApps) -> Refusal? {
         let id = app.bundleID ?? ""
         if id.lowercased().hasPrefix("com.apple.") { return .apple }
-        if id == boostBundleID { return .boost }
+        if id == boostBundleID || id == Bundle.main.bundleIdentifier { return .boost }
         if !isTrashableApp(app.url, appRoots: appRoots) { return .outsideApplications }
         let resolved = app.url.standardizedFileURL.resolvingSymlinksInPath().path
         if running.paths.contains(resolved) || (!id.isEmpty && running.ids.contains(id)) {

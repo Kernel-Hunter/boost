@@ -48,10 +48,9 @@ public final class DiskEngine: ObservableObject {
     /// What can go without a second thought.
     var safeBytes: UInt64 { targets.filter { $0.caution == nil }.reduce(0) { $0 + $1.bytes } }
 
-    func confirmSafe() {
-        selection = DiskScan.safeIDs(targets)
-        confirmingSafe = !selection.isEmpty
-    }
+    var safeTargets: [CleanupTarget] { targets.filter { $0.caution == nil } }
+
+    func cleanSafe(toTrash: Bool) { clean(safeTargets, toTrash: toTrash) }
 
     // MARK: - Schedule
 
@@ -82,7 +81,7 @@ public final class DiskEngine: ObservableObject {
     /// you are choosing something on the Caches screen.
     private func runScheduledClean() {
         guard scheduleApproved, schedule.isDue(last: lastScheduled, now: Date()),
-              !scanning, !cleaning, selection.isEmpty else { return }
+              !scanning, !cleaning, !confirming, !confirmingSafe else { return }
         cleaning = true
         lastScheduled = Date()
         let running = Self.openApps()
@@ -119,7 +118,10 @@ public final class DiskEngine: ObservableObject {
     }
 
     public func clean(toTrash: Bool = false) {
-        let chosen = selectedTargets
+        clean(selectedTargets, toTrash: toTrash)
+    }
+
+    private func clean(_ chosen: [CleanupTarget], toTrash: Bool) {
         guard !chosen.isEmpty, !cleaning else { return }
         cleaning = true
         Task {
@@ -137,8 +139,10 @@ public final class DiskEngine: ObservableObject {
             if !result.inUse.isEmpty {
                 lines.append("Left \(result.inUse.count) alone because they are in use.")
             }
-            let what = chosen.count == 1 ? chosen[0].name : "\(chosen.count) caches"
-            CleanHistory.shared.add(what, bytes: result.freed, trashed: false)
+            // What was in the Trash was listed when it went in.
+            let listed = chosen.filter { $0.id != "trash" }
+            let what = listed.count == 1 ? listed[0].name : "\(listed.count) caches"
+            CleanHistory.shared.add(what, bytes: result.freed - result.emptied, trashed: false)
             CleanHistory.shared.add(what, bytes: result.trashed, trashed: true)
             if !result.failed.isEmpty {
                 lines.append("\(result.failed.count) could not be removed.")

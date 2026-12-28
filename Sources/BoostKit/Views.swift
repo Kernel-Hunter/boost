@@ -123,7 +123,7 @@ public struct ContentView: View {
             Sidebar(tabs: tabs, engine: engine)
             Divider().opacity(0.5)
             Group {
-                if let addOn = AddOns.all.first(where: { $0.id == tabs.addOn }) {
+                if let addOn = AddOns.at(.sidebar).first(where: { $0.id == tabs.addOn }) {
                     addOn.content()
                 } else {
                     switch tabs.tab {
@@ -265,10 +265,10 @@ struct Sidebar: View {
                         SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
                                     selected: tabs.addOn == nil && tabs.tab == t) { tabs.tab = t }
                     }
-                    if !AddOns.all.isEmpty {
+                    if !AddOns.at(.sidebar).isEmpty {
                         Text("Pro").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                             .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
-                        ForEach(AddOns.all) { a in
+                        ForEach(AddOns.at(.sidebar)) { a in
                             SidebarItem(title: a.title, symbol: a.symbol, help: a.help,
                                         selected: tabs.addOn == a.id) { tabs.addOn = a.id }
                         }

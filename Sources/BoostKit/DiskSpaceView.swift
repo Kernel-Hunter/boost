@@ -56,8 +56,13 @@ public enum DiskSection: String, CaseIterable, Identifiable {
 final class DiskSectionSelection: ObservableObject {
     static let shared = DiskSectionSelection()
     @Published var section: DiskSection {
-        didSet { UserDefaults.standard.set(section.rawValue, forKey: "diskSection") }
+        didSet {
+            UserDefaults.standard.set(section.rawValue, forKey: "diskSection")
+            addOn = nil
+        }
     }
+    /// The add-on section on screen instead, when there is one.
+    @Published var addOn: String?
     init() {
         section = DiskSection(rawValue: UserDefaults.standard.string(forKey: "diskSection") ?? "") ?? .overview
     }
@@ -70,13 +75,17 @@ struct DiskSpaceView: View {
         VStack(spacing: 0) {
             sections
             Group {
-                switch selection.section {
-                case .overview:   DiskOverviewView()
-                case .caches:     DiskView(engine: DiskEngine.shared)
-                case .projects:   ProjectView(engine: ProjectEngine.shared)
-                case .largeFiles: LargeFileView(engine: LargeFileEngine.shared)
-                case .aiModels:   ModelView(engine: ModelEngine.shared)
-                case .apps:       UninstallView()
+                if let addOn = AddOns.at(.disk).first(where: { $0.id == selection.addOn }) {
+                    addOn.content()
+                } else {
+                    switch selection.section {
+                    case .overview:   DiskOverviewView()
+                    case .caches:     DiskView(engine: DiskEngine.shared)
+                    case .projects:   ProjectView(engine: ProjectEngine.shared)
+                    case .largeFiles: LargeFileView(engine: LargeFileEngine.shared)
+                    case .aiModels:   ModelView(engine: ModelEngine.shared)
+                    case .apps:       UninstallView()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -86,9 +95,16 @@ struct DiskSpaceView: View {
     private var sections: some View {
         HStack(spacing: 2) {
             ForEach(DiskSection.allCases) { section in
-                SectionButton(section: section, selected: selection.section == section) {
+                SectionButton(title: section.title, symbol: section.symbol,
+                              color: section == .overview ? .secondary : section.color,
+                              selected: selection.addOn == nil && selection.section == section) {
                     selection.section = section
                 }
+            }
+            ForEach(AddOns.at(.disk)) { addOn in
+                SectionButton(title: addOn.title, symbol: addOn.symbol, color: .brand,
+                              selected: selection.addOn == addOn.id) { selection.addOn = addOn.id }
+                    .help(addOn.help)
             }
         }
         .padding(4)
@@ -99,7 +115,9 @@ struct DiskSpaceView: View {
 }
 
 private struct SectionButton: View {
-    let section: DiskSection
+    let title: String
+    let symbol: String
+    let color: Color
     let selected: Bool
     let action: () -> Void
     @StateObject private var hover = RowHover()
@@ -107,12 +125,13 @@ private struct SectionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: section.symbol).font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(selected && section != .overview ? section.color : Color.secondary)
-                Text(section.title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(selected ? color : Color.secondary)
+                Text(title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected || hover.on ? Color.primary : Color.secondary)
             }
-            .padding(.horizontal, 13).padding(.vertical, 6)
+            .fixedSize()
+            .padding(.horizontal, AddOns.at(.disk).isEmpty ? 13 : 9).padding(.vertical, 6)
             .background(Color.primary.opacity(selected ? 0.12 : hover.on ? 0.05 : 0), in: Capsule())
             .contentShape(Capsule())
         }
@@ -150,13 +169,13 @@ struct DiskOverviewView: View {
             }
             .padding(18)
         }
-        .confirmationDialog("Clean \(fmtSize(caches.selectedBytes)) of safe caches?",
+        .confirmationDialog("Clean \(fmtSize(caches.safeBytes)) of safe caches?",
                             isPresented: $caches.confirmingSafe) {
-            Button("Delete and Free the Space") { caches.clean() }
-            Button("Move to Trash") { caches.clean(toTrash: true) }
+            Button("Delete and Free the Space") { caches.cleanSafe(toTrash: false) }
+            Button("Move to Trash") { caches.cleanSafe(toTrash: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(caches.selectedTargets.map(\.name).joined(separator: ", ")
+            Text(caches.safeTargets.map(\.name).joined(separator: ", ")
                 + ". The tools that made these fetch or build them again when needed. "
                 + "Anything in use right now is left alone.")
         }
@@ -191,13 +210,18 @@ struct DiskOverviewView: View {
     private func items(_ section: DiskSection) -> [SpaceItem] {
         switch section {
         case .overview:   return []
-        case .caches:
-            let docker = caches.dockerImage.map { [SpaceItem(id: "docker", name: "Docker", bytes: $0.bytes)] } ?? []
-            return caches.targets.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) } + docker
+        case .caches:     return caches.targets.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
         case .projects:   return projects.items.map { SpaceItem(id: $0.id, name: $0.projectName, bytes: $0.bytes) }
-        case .largeFiles: return files.items.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
+        case .largeFiles: return files.items.filter { file in
+                // Counted under Projects already.
+                !projects.items.contains { file.id.hasPrefix($0.id + "/") }
+            }.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
         case .aiModels:   return models.items.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
-        case .apps:       return apps.apps.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes ?? 0) }
+        case .apps:       
+            // Docker's disk image holds databases and files, so it is Docker's
+            // own data and not a cache.
+            let docker = caches.dockerImage.map { [SpaceItem(id: "docker", name: "Docker data", bytes: $0.bytes)] } ?? []
+            return apps.apps.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes ?? 0) } + docker
         }
     }
 
@@ -205,7 +229,9 @@ struct DiskOverviewView: View {
         DiskSection.allCases
             .map { section in
                 let all = items(section)
-                return (section, all, all.reduce(0) { $0 + $1.bytes })
+                // Models share files, which only the whole set can count.
+                let bytes = section == .aiModels ? ModelScan.freedBytes(models.items) : all.reduce(0) { $0 + $1.bytes }
+                return (section, all, bytes)
             }
             .filter { $0.bytes > 0 }
             .sorted { $0.bytes > $1.bytes }
@@ -240,7 +266,7 @@ struct DiskOverviewView: View {
                 .disabled(scanning)
                 .help("Also looks at large files and AI models. macOS may ask to allow your folders.")
 
-                Button { caches.confirmSafe() } label: {
+                Button { caches.confirmingSafe = true } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "sparkles")
                         Text(caches.cleaning ? "Cleaning…" : "Clean Safe Items").fontWeight(.semibold)
@@ -531,7 +557,7 @@ private struct SpaceBlock: View {
             .fill(section.color.opacity(0.18 + 0.36 * strength))
             .overlay {
                 // Too small to write in: an app can still show its icon.
-                if section == .apps, item.id != "rest", !fits(size), min(size.width, size.height) > 18 {
+                if section == .apps, item.id.hasPrefix("/"), !fits(size), min(size.width, size.height) > 18 {
                     Image(nsImage: AppIconCache.icon(forPath: item.id)).resizable()
                         .frame(width: 22, height: 22)
                 }

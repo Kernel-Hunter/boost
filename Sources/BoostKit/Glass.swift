@@ -297,13 +297,20 @@ public struct Tag: View {
 
 /// A calm, illustration-like composition instead of a lone gray glyph: a disc
 /// with two soft rings, the symbol on it and a small sparkle.
-struct EmptyStateView<Actions: View>: View {
+public struct EmptyStateView<Actions: View>: View {
     let symbol: String
     let title: String
     var detail: String?
     @ViewBuilder var actions: Actions
 
-    var body: some View {
+    public init(symbol: String, title: String, detail: String? = nil, @ViewBuilder actions: () -> Actions) {
+        self.symbol = symbol
+        self.title = title
+        self.detail = detail
+        self.actions = actions()
+    }
+
+    public var body: some View {
         VStack(spacing: 10) {
             ZStack {
                 Circle().fill(Color.brand.opacity(0.05)).frame(width: 112, height: 112)
@@ -335,7 +342,7 @@ struct EmptyStateView<Actions: View>: View {
 }
 
 extension EmptyStateView where Actions == EmptyView {
-    init(symbol: String, title: String, detail: String? = nil) {
+    public init(symbol: String, title: String, detail: String? = nil) {
         self.init(symbol: symbol, title: title, detail: detail) { EmptyView() }
     }
 }
