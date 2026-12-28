@@ -305,7 +305,7 @@ public final class Engine: ObservableObject {
             if ticks == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.refresh() } }
             ticks = now
         }
-        if seen || menuBarHeat, Date().timeIntervalSince(lastChip) > 1.9 {
+        if seen || menuBarHeat, Date().timeIntervalSince(lastChip) > 0.9 {
             lastChip = Date()
             Task {
                 let new = await Sensors.shared.read()

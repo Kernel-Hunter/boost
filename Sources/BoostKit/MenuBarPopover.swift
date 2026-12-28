@@ -21,9 +21,9 @@ public struct MenuBarContent: View {
         VStack(spacing: 14) {
             if !pages.isEmpty { PanelStrip(pages: pages) }
             if let page = pages.first(where: { $0.id == panel.page }), page.id != "memory" {
-                page.content()
+                PanelScroll { page.content() }
             } else {
-                memory
+                PanelScroll { VStack(spacing: 14) { memory } }
             }
             footer
         }
@@ -295,5 +295,38 @@ enum StartupVolume {
         ]), let free = values.volumeAvailableCapacityForImportantUsage,
             let total = values.volumeTotalCapacity, total > 0 else { return nil }
         return (UInt64(max(0, free)), UInt64(total))
+    }
+}
+
+/// As tall as its content, up to what the screen has room for. Beyond that it
+/// scrolls, so the tabs above and the buttons below always stay in reach.
+struct PanelScroll<Content: View>: View {
+    var limit: CGFloat = room(on: NSScreen.screens.map(\.visibleFrame.height).min() ?? 800)
+    @ViewBuilder var content: () -> Content
+
+    /// The tabs, the footer, the spacing and the arrow take about 170 points.
+    nonisolated static func room(on screen: CGFloat) -> CGFloat { max(240, screen - 170) }
+
+    var body: some View {
+        Capped(limit: limit + 8) {
+            ScrollView {
+                // The cards' shadows reach past their edges.
+                content().padding(.horizontal, 16).padding(.vertical, 4)
+            }
+            .scrollIndicators(.automatic)
+        }
+        .padding(.horizontal, -16).padding(.vertical, -4)
+    }
+
+    private struct Capped: Layout {
+        let limit: CGFloat
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let view = subviews.first else { return .zero }
+            let ideal = view.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+            return CGSize(width: ideal.width, height: min(ideal.height, limit))
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
     }
 }
