@@ -49,7 +49,7 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
 
         let engine = Engine.shared
         // objectWillChange fires before the change, so read on the next turn.
-        engine.objectWillChange
+        engine.objectWillChange.merge(with: engine.didRead)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.update() }
             .store(in: &watchers)

@@ -1,14 +1,17 @@
 import AppKit
 import ApplicationServices
 import SwiftUI
+import Combine
 import Darwin
 
 @MainActor
 public final class Engine: ObservableObject {
 
-    @Published var items: [Item] = []
-    @Published var mem = MemStats()
-    @Published var selection: Set<String> = []
+    // Changed by every reading, so these speak up only while someone can see it.
+    // Drawing the whole window for nobody cost more than the reading itself.
+    var items: [Item] = [] { willSet { tell() } }
+    var mem = MemStats() { willSet { tell() } }
+    var selection: Set<String> = [] { willSet { tell() } }
     @Published var keepList: Set<String> = []       // user-protected, shared with boost.sh
     private var keepNames: [String: String] = [:]   // id -> display name, for the shell script
     /// Backed by UserDefaults by hand, not @AppStorage — see autoQuitOnClose below
@@ -47,13 +50,13 @@ public final class Engine: ObservableObject {
     @Published var needsAccessibility = false
     /// Rolling window of readings, so the header can say which way things
     /// are going rather than only where they are.
-    @Published private(set) var history = MemoryHistory()
+    private(set) var history = MemoryHistory() { willSet { tell() } }
     private var growth = AppGrowth()
     /// What is slowing the Mac down right now. See `Diagnosis`.
     @Published private(set) var findings: [Diagnosis.Finding] = []
     /// Free space on the startup disk, read once a minute: asking is slow enough
     /// to be felt when a view does it on every redraw.
-    @Published private(set) var diskSpace: (free: UInt64, total: UInt64)?
+    private(set) var diskSpace: (free: UInt64, total: UInt64)? { willSet { tell() } }
     private var lastDiskCheck = Date.distantPast
     private var streaks = BusyStreaks()
     /// The pressure Free Memory causes takes a moment to clear after it ends.
@@ -109,6 +112,27 @@ public final class Engine: ObservableObject {
     @AppStorage("aggressiveReclaim") var aggressiveReclaim = true
 
     private var timer: Timer?
+
+    /// After every reading, seen or not. For the menu bar, which is always there.
+    let didRead = PassthroughSubject<Void, Never>()
+    private var watching = false
+    /// Whether anything on screen shows these figures.
+    private(set) var seen = true
+
+    private func tell() { if seen { objectWillChange.send() } }
+
+    static func canBeSeen(watching: Bool, windows: [(titled: Bool, uncovered: Bool)]) -> Bool {
+        watching || windows.contains { $0.titled && $0.uncovered }
+    }
+
+    private func look() -> Bool {
+        // No windows to ask about before the app is up, or in a test.
+        guard let app = NSApp, app.isRunning else { return true }
+        // The menu bar item is a window too, without a title bar.
+        return Self.canBeSeen(watching: watching, windows: app.windows.map {
+            ($0.styleMask.contains(.titled), $0.isVisible && $0.occlusionState.contains(.visible))
+        })
+    }
     /// Things the user has explicitly unticked. Without this, newly launched apps
     /// could never be auto-ticked without also re-ticking what you just cleared.
     private var userDeselected: Set<String> = []
@@ -132,6 +156,13 @@ public final class Engine: ObservableObject {
         // hears nothing about it.
         startTimer(every: Self.pace(watching: false, active: NSApp?.isActive == true))
         // SwiftUI views only see the change, so the timer follows the app.
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let engine = Engine.shared
+                // Back in view: catch up at once.
+                if !engine.seen, engine.look() { engine.refresh() }
+            }
+        }
         for (name, interval) in [(NSApplication.didBecomeActiveNotification, 2.0),
                                  (NSApplication.didResignActiveNotification, 10.0)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
@@ -142,6 +173,7 @@ public final class Engine: ObservableObject {
 
     /// Fresh figures while the popover is open, whichever app is in front.
     func watchClosely(_ on: Bool) {
+        watching = on
         if on {
             refresh()
             Task { await StrayEngine.shared.scan() }
@@ -240,6 +272,8 @@ public final class Engine: ObservableObject {
     }
 
     public func refresh() {
+        seen = look()
+        defer { didRead.send() }
         var reading = SystemScan.memory()
         // Free Memory works by making the kernel report pressure for a few
         // seconds. That is ours, not the Mac's, so the last verdict stands.
