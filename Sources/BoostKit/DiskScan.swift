@@ -28,6 +28,9 @@ public struct CleanupTarget: Identifiable, Sendable {
     /// not counted in the reclaimable total, and listed after everything else.
     public var userData: Bool = false
     public var bytes: UInt64 = 0
+    /// Paths inside this one that have a row of their own, so nothing is
+    /// counted twice or removed by a row that did not name it.
+    var besides: Set<String> = []
 
     public var isEmpty: Bool { bytes == 0 }
 }
@@ -42,7 +45,7 @@ public enum DiskScan {
     /// scan time rather than listed as zero.
     public static func targets(home overrideHome: URL? = nil) -> [CleanupTarget] {
         let h = overrideHome ?? home
-        return [
+        var all = [
             CleanupTarget(
                 id: "trash", name: "Trash",
                 detail: "Files you already deleted. This is the only entry here that is not "
@@ -92,10 +95,11 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
-                id: "js", name: "npm and Yarn caches",
-                detail: "Package tarballs kept for reinstalls. Both re-download on demand. "
+                id: "js", name: "npm, Yarn, pnpm and Bun caches",
+                detail: "Packages kept for reinstalls. All of them download again on demand. "
                       + "Does not touch any project's node_modules.",
                 paths: [h.appending(path: ".npm/_cacache"),
+                        h.appending(path: ".bun/install/cache"),
                         h.appending(path: "Library/Caches/Yarn"),
                         h.appending(path: "Library/Caches/pnpm")],
                 regenerates: true),
@@ -118,6 +122,29 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
+                id: "go", name: "Go build cache",
+                detail: "Compiled packages from earlier builds. The next build of each project "
+                      + "compiles them again.",
+                paths: [h.appending(path: "Library/Caches/go-build")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "cocoapods", name: "CocoaPods cache",
+                detail: "Downloaded pods. `pod install` fetches what it needs. Does not touch any "
+                      + "project's Pods folder.",
+                paths: [h.appending(path: "Library/Caches/CocoaPods")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "test-browsers", name: "Playwright and Puppeteer browsers",
+                detail: "Whole copies of Chromium, Firefox and WebKit used for automated tests. "
+                      + "Tests fail until you install them again, for example with "
+                      + "`npx playwright install`.",
+                paths: [h.appending(path: "Library/Caches/ms-playwright"),
+                        h.appending(path: ".cache/puppeteer")],
+                regenerates: true),
+
+            CleanupTarget(
                 id: "gradle", name: "Gradle caches",
                 detail: "Downloaded dependencies and build caches. Gradle re-fetches them.",
                 paths: [h.appending(path: ".gradle/caches")],
@@ -127,7 +154,8 @@ public enum DiskScan {
                 id: "app-caches", name: "Application caches",
                 detail: "What apps keep under ~/Library/Caches so they need not redo work: "
                       + "thumbnails, decoded images, fetched data. Apps rebuild it. Some will "
-                      + "feel slow once, and a few may want signing in to again.",
+                      + "feel slow once, and a few may want signing in to again. Apps that are "
+                      + "open now are left alone.",
                 paths: [h.appending(path: "Library/Caches")],
                 regenerates: true),
 
@@ -148,6 +176,11 @@ public enum DiskScan {
                 regenerates: false,
                 userData: true),
         ]
+        if let i = all.firstIndex(where: { $0.id == "app-caches" }) {
+            let root = h.appending(path: "Library/Caches").path + "/"
+            all[i].besides = Set(all.flatMap(\.paths).map(\.path).filter { $0.hasPrefix(root) })
+        }
+        return all
     }
 
     /// What "Select all" ticks: every row that is a cache, and never user data.
@@ -206,6 +239,8 @@ public enum DiskScan {
             [".swiftpm", "cache"],
             [".npm", "_cacache"],
             [".cache", "uv"],
+            [".cache", "puppeteer"],
+            [".bun", "install", "cache"],
             [".cargo", "registry"],
             [".gradle", "caches"],
         ]
@@ -255,44 +290,44 @@ public enum DiskScan {
         return skippedCacheDirectories.contains(parts[cachesParts.count])
     }
 
+    /// True for a cache folder that also holds work. JetBrains IDEs and Android
+    /// Studio keep Local History, the only copy of unsaved edits, inside theirs.
+    static func holdsLocalHistory(_ path: String) -> Bool {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: path + "/LocalHistory") { return true }
+        return ((try? fm.contentsOfDirectory(atPath: path)) ?? [])
+            .contains { fm.fileExists(atPath: "\(path)/\($0)/LocalHistory") }
+    }
+
     // MARK: - Measuring
 
-    /// Total size on disk of everything under `url`.
-    ///
-    /// Uses allocated size rather than logical size, so the number matches what
-    /// the disk actually gets back. Skips symlinks instead of following them,
-    /// so a link into a large tree elsewhere is not counted as this tree's.
+    /// Total size on disk of everything under `url`. See `FolderSize`.
     public static func size(of url: URL) -> UInt64 {
-        let fm = FileManager.default
-        guard !isSkipped(url) else { return 0 }
-        var isDir: ObjCBool = false
-        guard fm.fileExists(atPath: url.path, isDirectory: &isDir) else { return 0 }
+        size(of: url, links: FolderSize.LinkSet())
+    }
 
-        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .isSymbolicLinkKey]
-
-        if !isDir.boolValue {
-            let v = try? url.resourceValues(forKeys: Set(keys))
-            return UInt64(v?.totalFileAllocatedSize ?? v?.fileAllocatedSize ?? 0)
+    static func size(of url: URL, links: FolderSize.LinkSet, home overrideHome: URL? = nil,
+                     besides others: Set<String> = []) -> UInt64 {
+        let caches = (overrideHome ?? home).standardizedFileURL.appending(path: "Library/Caches").path + "/"
+        // Runs for every folder, so it only looks at direct children of Caches.
+        return FolderSize.bytes(of: url, links: links) { path in
+            if others.contains(path) { return true }
+            guard path.hasPrefix(caches) else { return false }
+            let rest = path.dropFirst(caches.count)
+            return !rest.contains("/")
+                && (skippedCacheDirectories.contains(String(rest)) || holdsLocalHistory(path))
         }
-
-        var total: UInt64 = 0
-        guard let e = fm.enumerator(at: url, includingPropertiesForKeys: keys,
-                                    options: [.skipsHiddenFiles]) else { return 0 }
-        for case let child as URL in e {
-            if isSkipped(child) { e.skipDescendants(); continue }
-            guard let v = try? child.resourceValues(forKeys: Set(keys)) else { continue }
-            if v.isSymbolicLink == true { continue }
-            total += UInt64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0)
-        }
-        return total
     }
 
     /// Measures every target. Slow enough (seconds, on a large cache) that it
     /// must not be called on the main thread.
     public static func scan(home overrideHome: URL? = nil) -> [CleanupTarget] {
+        let links = FolderSize.LinkSet()
         let measured = targets(home: overrideHome).map { target in
             var t = target
-            t.bytes = target.paths.reduce(0) { $0 + size(of: $1) }
+            t.bytes = target.paths.reduce(0) {
+                $0 + size(of: $1, links: links, home: overrideHome, besides: target.besides)
+            }
             return t
         }
         .filter { !$0.isEmpty }
@@ -354,14 +389,20 @@ public enum DiskScan {
         public var removed: Int = 0
         public var refused: [String] = []
         public var failed: [String] = []
+        /// Caches of apps that are open, left alone.
+        public var inUse: [String] = []
     }
 
     /// Empties the contents of each target, leaving the directory itself in
     /// place — tools expect their cache directory to exist.
     ///
     /// `dryRun` reports what would go without touching anything.
+    ///
+    /// `running` holds the bundle ids and names of open apps. Pulling a cache
+    /// from under a running app can crash it or lose what it was writing.
     public static func clean(_ targets: [CleanupTarget], dryRun: Bool = false,
-                             home overrideHome: URL? = nil) -> CleanResult {
+                             home overrideHome: URL? = nil,
+                             running: Set<String> = []) -> CleanResult {
         let fm = FileManager.default
         var result = CleanResult()
 
@@ -376,7 +417,14 @@ public enum DiskScan {
                                                             includingPropertiesForKeys: nil,
                                                             options: [])) ?? []
                 for child in children {
-                    if isSkipped(child, home: overrideHome) { continue }
+                    if isSkipped(child, home: overrideHome) || target.besides.contains(root.path + "/" + child.lastPathComponent) { continue }
+                    if target.id == "app-caches" {
+                        if holdsLocalHistory(child.path) { continue }
+                        if running.contains(child.lastPathComponent) {
+                            result.inUse.append(child.lastPathComponent)
+                            continue
+                        }
+                    }
                     guard isSafeToDelete(child, home: overrideHome) else {
                         result.refused.append(child.path)
                         continue

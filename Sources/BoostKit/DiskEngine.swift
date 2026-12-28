@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 
 /// State for the disk tab. Kept apart from `Engine` because the two have
 /// nothing to do with each other: one signals processes, this one measures and
@@ -41,7 +42,7 @@ public final class DiskEngine: ObservableObject {
         Task {
             // Walking every cache directory is seconds of file IO, not
             // microseconds of arithmetic. It does not belong on the main actor.
-            let (found, docker) = await Task.detached(priority: .userInitiated) {
+            let (found, docker) = await Task.detached(priority: .utility) {
                 (DiskScan.scan(), DiskScan.dockerImage())
             }.value
 
@@ -60,11 +61,16 @@ public final class DiskEngine: ObservableObject {
         guard !chosen.isEmpty, !cleaning else { return }
         cleaning = true
         Task {
+            let running = Set(NSWorkspace.shared.runningApplications
+                .flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } })
             let result = await Task.detached(priority: .userInitiated) {
-                DiskScan.clean(chosen)
+                DiskScan.clean(chosen, running: running)
             }.value
 
             var lines = ["Freed \(fmtBytes(result.freed)) from \(result.removed) items."]
+            if !result.inUse.isEmpty {
+                lines.append("Left \(result.inUse.count) alone because the app is open.")
+            }
             if !result.failed.isEmpty {
                 lines.append("\(result.failed.count) in use and left alone.")
             }

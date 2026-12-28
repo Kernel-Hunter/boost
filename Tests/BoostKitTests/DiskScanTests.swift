@@ -251,3 +251,76 @@ struct DiskScanSkipTests {
         #expect(!skipped("/Users/tester/Library/Caches/CloudKitten"))
     }
 }
+
+/// What a row says it holds and what cleaning it removes must be the same
+/// thing, and neither may include work.
+@Suite("Disk rows")
+struct DiskRowTests {
+
+    private func withHome(_ body: (URL) throws -> Void) throws {
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appending(path: "boost-home-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try body(home)
+    }
+
+    private func put(_ home: URL, _ path: String, kb: Int = 64) throws {
+        let url = home.appending(path: path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data((0..<kb * 1024).map { _ in UInt8.random(in: 0...255) }).write(to: url)
+    }
+
+    private func exists(_ home: URL, _ path: String) -> Bool {
+        FileManager.default.fileExists(atPath: home.appending(path: path).path)
+    }
+
+    @Test("A cache with its own row is not counted again under Application caches")
+    func countedOnce() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/Homebrew/a")
+            try put(home, "Library/Caches/com.example.app/b")
+            let found = DiskScan.scan(home: home)
+            #expect(found.first { $0.id == "homebrew" }?.bytes == 64 * 1024)
+            #expect(found.first { $0.id == "app-caches" }?.bytes == 64 * 1024)
+        }
+    }
+
+    @Test("Cleaning Application caches leaves the caches that have their own row")
+    func cleansOnlyItsOwn() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/Homebrew/a")
+            try put(home, "Library/Caches/com.example.app/b")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "app-caches" })
+            let result = DiskScan.clean([row], home: home)
+            #expect(result.freed == 64 * 1024)
+            #expect(exists(home, "Library/Caches/Homebrew/a"))
+            #expect(!exists(home, "Library/Caches/com.example.app"))
+        }
+    }
+
+    @Test("Local History, the only copy of unsaved edits, is neither counted nor removed")
+    func localHistory() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/JetBrains/IntelliJIdea2026.2/LocalHistory/changes")
+            try put(home, "Library/Caches/com.example.app/b")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "app-caches" })
+            #expect(row.bytes == 64 * 1024)
+            _ = DiskScan.clean([row], home: home)
+            #expect(exists(home, "Library/Caches/JetBrains/IntelliJIdea2026.2/LocalHistory/changes"))
+        }
+    }
+
+    @Test("The cache of an open app is left alone and said to be")
+    func openApp() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/com.example.open/a")
+            try put(home, "Library/Caches/com.example.closed/b")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "app-caches" })
+            let result = DiskScan.clean([row], home: home, running: ["com.example.open"])
+            #expect(result.inUse == ["com.example.open"])
+            #expect(exists(home, "Library/Caches/com.example.open/a"))
+            #expect(!exists(home, "Library/Caches/com.example.closed"))
+        }
+    }
+}

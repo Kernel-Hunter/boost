@@ -1,0 +1,167 @@
+import Foundation
+import Darwin
+
+/// How much disk space a folder really holds, which is what removing it gives
+/// back.
+///
+/// Reads whole directories with `getattrlistbulk`, several side by side, so a
+/// cache of a million files takes seconds and next to no memory. The
+/// `FileManager` enumerator this replaced made an object per file and kept them
+/// all until the scan ended: over a gigabyte, in an app about saving memory.
+///
+/// Hidden files count. A file with several hard links counts once. Copies that
+/// share their blocks (Finder's Duplicate, build caches made with `clonefile`)
+/// add up to one copy. Links are never followed and other disks never entered.
+enum FolderSize {
+
+    /// Hard-linked files already counted. Share one between calls to count a
+    /// file once across all of them.
+    final class LinkSet: @unchecked Sendable {
+        private struct Key: Hashable { let device: Int32, file: UInt64 }
+        private var seen: Set<Key> = []
+        private let lock = NSLock()
+
+        /// True the first time a file is met.
+        func insert(device: Int32, file: UInt64) -> Bool {
+            lock.withLock { seen.insert(Key(device: device, file: file)).inserted }
+        }
+    }
+
+    /// Most of the time goes on waiting for the disk, but a scan is background
+    /// work and must leave cores for whatever the person is doing.
+    private static let workers = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
+
+    /// `skip` is asked about each folder before it is opened.
+    static func bytes(of url: URL, links: LinkSet = LinkSet(),
+                      skip: @escaping @Sendable (String) -> Bool = { _ in false }) -> UInt64 {
+        let path = url.path
+        var info = stat()
+        guard lstat(path, &info) == 0, !skip(path) else { return 0 }
+        guard info.st_mode & S_IFMT == S_IFDIR else {
+            return info.st_mode & S_IFMT == S_IFREG ? UInt64(max(0, info.st_blocks)) * 512 : 0
+        }
+        let walk = Walk(root: path, device: info.st_dev, links: links, skip: skip)
+        DispatchQueue.concurrentPerform(iterations: workers) { _ in walk.work() }
+        return walk.total
+    }
+
+    private final class Walk: @unchecked Sendable {
+        private let device: dev_t
+        private let links: LinkSet
+        private let skip: @Sendable (String) -> Bool
+        private let condition = NSCondition()
+        private var pending: [String]
+        private var active = 0
+        private(set) var total: UInt64 = 0
+
+        init(root: String, device: dev_t, links: LinkSet, skip: @escaping @Sendable (String) -> Bool) {
+            self.pending = [root]
+            self.device = device
+            self.links = links
+            self.skip = skip
+        }
+
+        /// Takes folders until there are none left and nobody can add more.
+        func work() {
+            let size = 128 * 1024
+            let buffer = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8)
+            defer { buffer.deallocate() }
+            while true {
+                condition.lock()
+                while pending.isEmpty && active > 0 { condition.wait() }
+                guard let folder = pending.popLast() else {
+                    condition.broadcast()
+                    condition.unlock()
+                    return
+                }
+                active += 1
+                condition.unlock()
+
+                let (bytes, folders) = read(folder, buffer, size)
+
+                condition.lock()
+                total += bytes
+                pending.append(contentsOf: folders)
+                active -= 1
+                condition.broadcast()
+                condition.unlock()
+            }
+        }
+
+        /// One folder's own files, and the folders inside it.
+        private func read(_ folder: String, _ buffer: UnsafeMutableRawPointer, _ size: Int) -> (UInt64, [String]) {
+            let fd = open(folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard fd >= 0 else { return (0, []) }
+            defer { close(fd) }
+            var here = stat()
+            guard fstat(fd, &here) == 0, here.st_dev == device else { return (0, []) }
+
+            var wanted = attrlist()
+            wanted.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+            wanted.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS)
+                | attrgroup_t(bitPattern: ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID)
+            wanted.fileattr = attrgroup_t(bitPattern: ATTR_FILE_LINKCOUNT | ATTR_FILE_ALLOCSIZE)
+            wanted.forkattr = attrgroup_t(bitPattern: ATTR_CMNEXT_EXT_FLAGS | ATTR_CMNEXT_CLONE_REFCNT)
+
+            var sum: UInt64 = 0
+            var folders: [String] = []
+            while true {
+                let count = getattrlistbulk(fd, &wanted, buffer, size, UInt64(FSOPT_ATTR_CMN_EXTENDED))
+                guard count > 0 else { break }
+                var entry = UnsafeRawPointer(buffer)
+                for _ in 0..<count {
+                    let length = Int(entry.loadUnaligned(as: UInt32.self))
+                    let item = Entry(entry)
+                    if item.type == VDIR.rawValue {
+                        let path = folder + "/" + item.name
+                        if !skip(path) { folders.append(path) }
+                    } else if item.type == VREG.rawValue,
+                              item.linkCount <= 1 || links.insert(device: device, file: item.file) {
+                        sum += item.share
+                    }
+                    entry += length
+                }
+            }
+            return (sum, folders)
+        }
+    }
+
+    /// One record as the kernel packs it: only the attributes it says it
+    /// returned are there, in the order of their bits.
+    private struct Entry {
+        var name = ""
+        var type: UInt32 = 0
+        var file: UInt64 = 0
+        var linkCount: UInt32 = 1
+        var allocated: UInt64 = 0
+        var flags: UInt64 = 0
+        var clones: UInt32 = 0
+
+        /// What removing this file gives back when every copy goes.
+        var share: UInt64 {
+            flags & UInt64(EF_SHARES_ALL_BLOCKS) != 0 && clones > 1 ? allocated / UInt64(clones) : allocated
+        }
+
+        init(_ start: UnsafeRawPointer) {
+            var p = start + 4
+            let returned = p.loadUnaligned(as: attribute_set_t.self)
+            p += MemoryLayout<attribute_set_t>.size
+            func has(_ set: attrgroup_t, _ bit: Int32) -> Bool { set & attrgroup_t(bitPattern: bit) != 0 }
+            func take<T>(_: T.Type) -> T {
+                defer { p += MemoryLayout<T>.size }
+                return p.loadUnaligned(as: T.self)
+            }
+            if has(returned.commonattr, ATTR_CMN_NAME) {
+                let base = p
+                let ref = take(attrreference_t.self)
+                name = String(cString: (base + Int(ref.attr_dataoffset)).assumingMemoryBound(to: CChar.self))
+            }
+            if has(returned.commonattr, ATTR_CMN_OBJTYPE) { type = take(UInt32.self) }
+            if has(returned.commonattr, ATTR_CMN_FILEID) { file = take(UInt64.self) }
+            if has(returned.fileattr, ATTR_FILE_LINKCOUNT) { linkCount = take(UInt32.self) }
+            if has(returned.fileattr, ATTR_FILE_ALLOCSIZE) { allocated = UInt64(max(0, take(Int64.self))) }
+            if has(returned.forkattr, ATTR_CMNEXT_EXT_FLAGS) { flags = take(UInt64.self) }
+            if has(returned.forkattr, ATTR_CMNEXT_CLONE_REFCNT) { clones = take(UInt32.self) }
+        }
+    }
+}
