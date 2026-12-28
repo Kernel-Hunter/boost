@@ -12,8 +12,7 @@ import Darwin
 enum Lease {
 
     static var url: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Boost/paused.lease")
+        Edition.supportFolder.appendingPathComponent("paused.lease")
     }
 
     private static var watchdogArmed = false

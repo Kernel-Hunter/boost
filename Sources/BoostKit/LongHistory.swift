@@ -197,8 +197,7 @@ public struct LongHistory: Sendable {
 /// Where the history lives between launches.
 public enum HistoryStore {
     public static var defaultURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/Boost/history.bin")
+        Edition.supportFolder.appendingPathComponent("history.bin")
     }
 
     public static func load(from url: URL = defaultURL) -> LongHistory {

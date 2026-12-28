@@ -66,6 +66,13 @@ public enum Snapshot {
                 write(ContentView(), size: CGSize(width: 1040, height: 760),
                       name: "\(tab.rawValue)-\(label)", scheme: scheme, settle: 3, to: directory)
             }
+            for addOn in AddOns.all {
+                TabSelection.shared.addOn = addOn.id
+                write(ContentView(), size: CGSize(width: 1040, height: 760),
+                      name: "\(addOn.id)-\(label)", scheme: scheme, settle: 4, to: directory)
+            }
+            TabSelection.shared.addOn = nil
+            if CommandLine.arguments.contains("--add-ons-only") { continue }
             guard tabs.contains(.disk) else { continue }
             // The scans outlast any fixed settle time, so wait for them. The
             // lists show real files from this Mac: check before publishing.

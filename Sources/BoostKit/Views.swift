@@ -11,7 +11,7 @@ extension Color {
     /// in System Settings. Used for anything that should read as "this is
     /// Boost speaking": primary actions, the gauge, the sparkline, the
     /// sidebar's selected state.
-    static let brand = Color(red: 0.10, green: 0.78, blue: 0.64)
+    public static let brand = Color(red: 0.10, green: 0.78, blue: 0.64)
 }
 
 // MARK: - Icons
@@ -96,8 +96,13 @@ public enum Tab: String, CaseIterable, Identifiable {
 final class TabSelection: ObservableObject {
     static let shared = TabSelection()
     @Published var tab: Tab {
-        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab") }
+        didSet {
+            UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
+            addOn = nil
+        }
     }
+    /// The add-on on screen instead of a tab, when there is one.
+    @Published var addOn: String?
     init() {
         let saved = UserDefaults.standard.string(forKey: "selectedTab") ?? ""
         tab = Tab(rawValue: saved) ?? (saved.isEmpty ? .memory : .disk)   // tabs that moved into Disk Space
@@ -115,13 +120,17 @@ public struct ContentView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            Sidebar(tab: $tabs.tab, engine: engine)
+            Sidebar(tabs: tabs, engine: engine)
             Divider().opacity(0.5)
             Group {
-                switch tabs.tab {
-                case .memory: memoryTab
-                case .disk:   DiskSpaceView()
-                case .strays: StrayView(engine: StrayEngine.shared)
+                if let addOn = AddOns.all.first(where: { $0.id == tabs.addOn }) {
+                    addOn.content()
+                } else {
+                    switch tabs.tab {
+                    case .memory: memoryTab
+                    case .disk:   DiskSpaceView()
+                    case .strays: StrayView(engine: StrayEngine.shared)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -234,7 +243,7 @@ public struct ContentView: View {
 /// pressure readout at its foot, so the number that matters most is never
 /// lost just because you switched to the Disk tab.
 struct Sidebar: View {
-    @Binding var tab: Tab
+    @ObservedObject var tabs: TabSelection
     @ObservedObject var engine: Engine
 
     var body: some View {
@@ -243,7 +252,7 @@ struct Sidebar: View {
                 Image(systemName: "bolt.fill")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(Color.brand)
-                Text("Boost")
+                Text(Edition.name)
                     .font(.system(size: 15, weight: .bold, design: .rounded))
             }
             .padding(.horizontal, 16)
@@ -253,7 +262,16 @@ struct Sidebar: View {
             BoostGlassContainer(spacing: 6) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Tab.allCases) { t in
-                        SidebarItem(tab: t, selected: tab == t) { tab = t }
+                        SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
+                                    selected: tabs.addOn == nil && tabs.tab == t) { tabs.tab = t }
+                    }
+                    if !AddOns.all.isEmpty {
+                        Text("Pro").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                            .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 2)
+                        ForEach(AddOns.all) { a in
+                            SidebarItem(title: a.title, symbol: a.symbol, help: a.help,
+                                        selected: tabs.addOn == a.id) { tabs.addOn = a.id }
+                        }
                     }
                 }
             }
@@ -265,7 +283,7 @@ struct Sidebar: View {
         .frame(width: 176)
         .frame(maxHeight: .infinity)
         .background(.bar)
-        .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: tab)
+        .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: tabs.addOn ?? tabs.tab.rawValue)
     }
 
     /// The pressure readout that stays put whichever tab is open.
@@ -300,7 +318,9 @@ struct Sidebar: View {
 }
 
 private struct SidebarItem: View {
-    let tab: Tab
+    let title: String
+    let symbol: String
+    let help: String
     let selected: Bool
     let action: () -> Void
     @StateObject private var hover = RowHover()
@@ -320,17 +340,17 @@ private struct SidebarItem: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
         .onHover { hover.on = $0 }
-        .help(tab.help)
-        .accessibilityLabel(tab.title)
+        .help(help)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 
     private var label: some View {
         HStack(spacing: 9) {
-            Image(systemName: tab.symbol)
+            Image(systemName: symbol)
                 .font(.system(size: 13, weight: .medium))
                 .frame(width: 18)
-            Text(tab.title).font(.system(size: 12.5, weight: .medium))
+            Text(title).font(.system(size: 12.5, weight: .medium))
             Spacer(minLength: 0)
         }
         .foregroundStyle(selected ? selectedText : hover.on ? Color.primary : Color.secondary)

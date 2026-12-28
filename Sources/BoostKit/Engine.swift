@@ -113,9 +113,7 @@ public final class Engine: ObservableObject {
     /// could never be auto-ticked without also re-ticking what you just cleared.
     private var userDeselected: Set<String> = []
 
-    static let supportDir = FileManager.default
-        .homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/Boost", isDirectory: true)
+    static let supportDir = Edition.supportFolder
     private static let keepURL = supportDir.appendingPathComponent("keep.txt")
 
     public static let shared = Engine()

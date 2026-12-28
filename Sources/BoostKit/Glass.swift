@@ -13,25 +13,25 @@ import SwiftUI
 // MARK: - Scale
 
 /// One corner radius scale, so a card, a pill and a row never disagree.
-enum Radius {
-    static let small: CGFloat = 10      // rows, chips, icon buttons
-    static let medium: CGFloat = 14     // content cards
-    static let large: CGFloat = 20      // header cards, floating panels
+public enum Radius {
+    public static let small: CGFloat = 10      // rows, chips, icon buttons
+    public static let medium: CGFloat = 14     // content cards
+    public static let large: CGFloat = 20      // header cards, floating panels
 }
 
 extension Color {
     /// A deeper step of the brand teal for fills that carry white text. The
     /// regular brand teal is for accents and glyphs; white on it is below 3:1.
-    static let brandStrong = Color(red: 0.03, green: 0.54, blue: 0.45)
+    public static let brandStrong = Color(red: 0.03, green: 0.54, blue: 0.45)
 }
 
 extension Font {
     /// Big numbers: the one display style.
-    static let boostDisplay = Font.system(size: 30, weight: .semibold, design: .rounded)
+    public static let boostDisplay = Font.system(size: 30, weight: .semibold, design: .rounded)
     /// Titles: card names, empty states, the selected app.
-    static let boostTitle = Font.system(size: 17, weight: .semibold, design: .rounded)
+    public static let boostTitle = Font.system(size: 17, weight: .semibold, design: .rounded)
     /// Mid-size figures: popover totals, the app name.
-    static let boostValue = Font.system(size: 22, weight: .semibold, design: .rounded)
+    public static let boostValue = Font.system(size: 22, weight: .semibold, design: .rounded)
 }
 
 extension MemStats.Level {
@@ -91,26 +91,26 @@ private struct BoostGlassModifier: ViewModifier {
 
 extension View {
     /// Liquid Glass on macOS 26, a material with a hairline border before it.
-    func boostGlass(cornerRadius: CGFloat = Radius.medium, tint: Color? = nil,
+    public func boostGlass(cornerRadius: CGFloat = Radius.medium, tint: Color? = nil,
                     interactive: Bool = false) -> some View {
         modifier(BoostGlassModifier(cornerRadius: cornerRadius, tint: tint, interactive: interactive))
     }
 
     /// The same, as a capsule: filter fields, sort controls, status pills.
-    func boostGlassCapsule(tint: Color? = nil, interactive: Bool = false) -> some View {
+    public func boostGlassCapsule(tint: Color? = nil, interactive: Bool = false) -> some View {
         modifier(BoostGlassModifier(cornerRadius: 1000, tint: tint, interactive: interactive))
     }
 
     /// The big card at the top of a screen: glass, with the shadow the
     /// material fallback needs to lift off the window.
-    func boostHeaderCard() -> some View {
+    public func boostHeaderCard() -> some View {
         modifier(BoostGlassModifier(cornerRadius: Radius.large, tint: nil, interactive: false, elevated: true))
             .padding(.horizontal, 18).padding(.top, 16).padding(.bottom, 10)
     }
 
     /// A quiet content surface for charts and grouped content. Deliberately not
     /// glass: it holds information rather than controls.
-    func boostSurface(cornerRadius: CGFloat = Radius.medium) -> some View {
+    public func boostSurface(cornerRadius: CGFloat = Radius.medium) -> some View {
         background(.regularMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -142,7 +142,7 @@ struct BoostGlassContainer<Content: View>: View {
 
 extension View {
     /// Glass button, or a bordered one on earlier systems.
-    @ViewBuilder func boostButton() -> some View {
+    @ViewBuilder public func boostButton() -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26, *), !RenderMode.offscreen {
             buttonStyle(.glass)
@@ -156,7 +156,7 @@ extension View {
 
     /// The one primary action on a screen. Brand teal glass, or a solid
     /// prominent button. Pass `.red` for the destructive one.
-    @ViewBuilder func boostProminentButton(tint: Color = .brandStrong) -> some View {
+    @ViewBuilder public func boostProminentButton(tint: Color = .brandStrong) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26, *), !RenderMode.offscreen {
             buttonStyle(.glassProminent).tint(tint)
@@ -237,7 +237,7 @@ private struct PulseModifier: ViewModifier {
 extension View {
     /// The window's source of light. Glass needs something to refract, and a
     /// flat gray field gives it nothing.
-    func boostBackdrop(center: UnitPoint = UnitPoint(x: 0.12, y: 0.1), strength: Double = 0.09,
+    public func boostBackdrop(center: UnitPoint = UnitPoint(x: 0.12, y: 0.1), strength: Double = 0.09,
                        opaque: Bool = true) -> some View {
         background {
             ZStack {
@@ -272,19 +272,19 @@ private struct RowSurface: ViewModifier {
 
 extension View {
     /// The card every list row sits on, with its hover and selected states.
-    func boostRow(hovered: Bool, selected: Bool = false) -> some View {
+    public func boostRow(hovered: Bool, selected: Bool = false) -> some View {
         modifier(RowSurface(hovered: hovered, selected: selected))
     }
 }
 
 /// The small rounded label next to a name: Paused, Protected, a project kind.
-struct Tag: View {
+public struct Tag: View {
     let text: String
     let color: Color
 
-    init(_ text: String, _ color: Color) { self.text = text; self.color = color }
+    public init(_ text: String, _ color: Color) { self.text = text; self.color = color }
 
-    var body: some View {
+    public var body: some View {
         Text(text)
             .font(.system(size: 9, weight: .semibold))
             .padding(.horizontal, 6).padding(.vertical, 2)

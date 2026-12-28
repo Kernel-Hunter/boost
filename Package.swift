@@ -8,6 +8,9 @@ import PackageDescription
 let package = Package(
     name: "Boost",
     platforms: [.macOS(.v14)],
+    products: [
+        .library(name: "BoostKit", targets: ["BoostKit"]),
+    ],
     dependencies: [
         // In-app updates. Pinned to an exact version rather than a range: this
         // code replaces the app on people's machines, so a new Sparkle should
