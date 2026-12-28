@@ -56,6 +56,8 @@ public final class Engine: ObservableObject {
     @Published private(set) var diskSpace: (free: UInt64, total: UInt64)?
     private var lastDiskCheck = Date.distantPast
     private var streaks = BusyStreaks()
+    /// The pressure Free Memory causes takes a moment to clear after it ends.
+    private var settledAt = Date.distantPast
     /// A week of one-a-minute readings that survives quitting. Not @Published:
     /// it changes once a minute and the views already redraw every refresh.
     private(set) var longHistory = HistoryStore.load()
@@ -140,18 +142,33 @@ public final class Engine: ObservableObject {
 
     /// Fresh figures while the popover is open, whichever app is in front.
     func watchClosely(_ on: Bool) {
-        if on { refresh() }
+        if on {
+            refresh()
+            Task { await StrayEngine.shared.scan() }
+        }
         startTimer(every: on || NSApp.isActive ? 2.0 : 10.0)
     }
 
     /// Acts on a finding's suggestion.
     func apply(_ fix: Diagnosis.Fix) {
         switch fix {
-        case .quit(let id, _):  if let item = items.first(where: { $0.id == id }) { quit(item) }
-        case .pause(let id, _): if let item = items.first(where: { $0.id == id }) { pause(item); refresh() }
+        // Looked up again: the app may have been closed, or marked never close, since.
+        case .quit(let id, _):
+            if let item = Self.suggestible(items, keepList: keepList).first(where: { $0.id == id }) { quit(item) }
+        case .pause(let id, _):
+            if let item = Self.suggestible(items, keepList: keepList).first(where: { $0.id == id }) {
+                pause(item); refresh()
+            }
         case .freeMemory:       freeMemory()
         case .strays:           AppWindows.showMain(tab: .strays)
         case .disk:             AppWindows.showMain(tab: .disk)
+        }
+    }
+
+    /// Apps the diagnosis may name and offer to act on.
+    static func suggestible(_ items: [Item], keepList: Set<String>) -> [Item] {
+        items.filter {
+            !$0.isProtected && $0.category != .system && !$0.isPaused && !keepList.contains($0.baseID)
         }
     }
 
@@ -160,7 +177,7 @@ public final class Engine: ObservableObject {
             diskSpace = StartupVolume.space()
             lastDiskCheck = Date()
         }
-        let mine = items.filter { !$0.isProtected && $0.category != .system && !$0.isPaused }
+        let mine = Self.suggestible(items, keepList: keepList)
         streaks.record(Dictionary(mine.map { ($0.id, $0.cpu) }, uniquingKeysWith: max))
         let strays = StrayEngine.shared
         let new = Diagnosis.findings(.init(
@@ -224,7 +241,7 @@ public final class Engine: ObservableObject {
         var reading = SystemScan.memory()
         // Free Memory works by making the kernel report pressure for a few
         // seconds. That is ours, not the Mac's, so the last verdict stands.
-        if busy != nil { reading.kernelLevel = mem.kernelLevel }
+        if busy != nil || Date() < settledAt { reading.kernelLevel = mem.kernelLevel }
         mem = reading
         history.record(MemorySample(at: Date(), used: mem.used, cached: mem.cached,
                                     swap: mem.swapUsed, pressure: mem.pressure))
@@ -537,6 +554,7 @@ public final class Engine: ObservableObject {
 
             await MainActor.run {
                 self.busy = nil
+                self.settledAt = Date().addingTimeInterval(5)
                 self.refresh()
                 self.report(Self.describe(outcome, purgeNote: purgeNote))
             }

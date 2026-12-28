@@ -702,7 +702,9 @@ struct ItemRow: View, Equatable {
     private var locked: Bool { item.isProtected }
 
     nonisolated static func == (a: ItemRow, b: ItemRow) -> Bool {
-        a.item.id == b.item.id && a.item.pids.count == b.item.pids.count
+        // The buttons act on these processes, so a replaced one must redraw.
+        a.item.id == b.item.id && a.item.pids == b.item.pids
+            && a.item.runningAppPID == b.item.runningAppPID && a.item.name == b.item.name
             && fmtBytes(a.item.rssBytes) == fmtBytes(b.item.rssBytes)
             && Int(a.item.cpu) == Int(b.item.cpu) && a.item.isPaused == b.item.isPaused
             && a.largest == b.largest && a.selected == b.selected && a.kept == b.kept

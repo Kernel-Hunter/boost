@@ -9,21 +9,29 @@ import Darwin
 /// `FileManager` enumerator this replaced made an object per file and kept them
 /// all until the scan ended: over a gigabyte, in an app about saving memory.
 ///
-/// Hidden files count. A file with several hard links counts once. Copies that
-/// share their blocks (Finder's Duplicate, build caches made with `clonefile`)
-/// add up to one copy. Links are never followed and other disks never entered.
+/// Hidden files count. A file with several hard links, or copies that share
+/// their blocks (Finder's Duplicate, package managers that clone into a
+/// project), counts once, and only when every holder is inside what is being
+/// measured: while one is left elsewhere, removing the rest frees nothing.
+/// Links are never followed and other disks never entered.
 enum FolderSize {
 
-    /// Hard-linked files already counted. Share one between calls to count a
-    /// file once across all of them.
+    /// Shared space met so far. Use one across several calls to measure them as
+    /// a whole.
     final class LinkSet: @unchecked Sendable {
-        private struct Key: Hashable { let device: Int32, file: UInt64 }
-        private var seen: Set<Key> = []
+        enum Kind { case hardLink, clone }
+        private struct Key: Hashable { let kind: Kind, device: Int32, id: UInt64 }
+        private var met: [Key: UInt32] = [:]
         private let lock = NSLock()
 
-        /// True the first time a file is met.
-        func insert(device: Int32, file: UInt64) -> Bool {
-            lock.withLock { seen.insert(Key(device: device, file: file)).inserted }
+        /// True when this is the last of `holders`, so the space is really freed.
+        func completes(_ kind: Kind, device: Int32, id: UInt64, holders: UInt32) -> Bool {
+            lock.withLock {
+                let key = Key(kind: kind, device: device, id: id)
+                let count = (met[key] ?? 0) + 1
+                met[key] = count
+                return count == holders
+            }
         }
     }
 
@@ -38,7 +46,10 @@ enum FolderSize {
         var info = stat()
         guard lstat(path, &info) == 0, !skip(path) else { return 0 }
         guard info.st_mode & S_IFMT == S_IFDIR else {
-            return info.st_mode & S_IFMT == S_IFREG ? UInt64(max(0, info.st_blocks)) * 512 : 0
+            guard info.st_mode & S_IFMT == S_IFREG else { return 0 }
+            guard info.st_nlink <= 1 || links.completes(.hardLink, device: info.st_dev, id: info.st_ino,
+                                                        holders: UInt32(info.st_nlink)) else { return 0 }
+            return UInt64(max(0, info.st_blocks)) * 512
         }
         let walk = Walk(root: path, device: info.st_dev, links: links, skip: skip)
         DispatchQueue.concurrentPerform(iterations: workers) { _ in walk.work() }
@@ -101,12 +112,14 @@ enum FolderSize {
             wanted.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS)
                 | attrgroup_t(bitPattern: ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_FILEID)
             wanted.fileattr = attrgroup_t(bitPattern: ATTR_FILE_LINKCOUNT | ATTR_FILE_ALLOCSIZE)
-            wanted.forkattr = attrgroup_t(bitPattern: ATTR_CMNEXT_EXT_FLAGS | ATTR_CMNEXT_CLONE_REFCNT)
+            wanted.forkattr = attrgroup_t(bitPattern: ATTR_CMNEXT_CLONEID | ATTR_CMNEXT_EXT_FLAGS
+                                             | ATTR_CMNEXT_CLONE_REFCNT)
 
             var sum: UInt64 = 0
             var folders: [String] = []
             while true {
                 let count = getattrlistbulk(fd, &wanted, buffer, size, UInt64(FSOPT_ATTR_CMN_EXTENDED))
+                if count < 0, errno == EINTR { continue }
                 guard count > 0 else { break }
                 var entry = UnsafeRawPointer(buffer)
                 for _ in 0..<count {
@@ -115,14 +128,20 @@ enum FolderSize {
                     if item.type == VDIR.rawValue {
                         let path = folder + "/" + item.name
                         if !skip(path) { folders.append(path) }
-                    } else if item.type == VREG.rawValue,
-                              item.linkCount <= 1 || links.insert(device: device, file: item.file) {
-                        sum += item.share
+                    } else if item.type == VREG.rawValue, frees(item) {
+                        sum += item.allocated
                     }
                     entry += length
                 }
             }
             return (sum, folders)
+        }
+
+        private func frees(_ item: Entry) -> Bool {
+            if item.linkCount > 1,
+               !links.completes(.hardLink, device: device, id: item.file, holders: item.linkCount) { return false }
+            guard item.flags & UInt64(EF_SHARES_ALL_BLOCKS) != 0, item.clones > 1 else { return true }
+            return links.completes(.clone, device: device, id: item.cloneID, holders: item.clones)
         }
     }
 
@@ -134,13 +153,9 @@ enum FolderSize {
         var file: UInt64 = 0
         var linkCount: UInt32 = 1
         var allocated: UInt64 = 0
+        var cloneID: UInt64 = 0
         var flags: UInt64 = 0
         var clones: UInt32 = 0
-
-        /// What removing this file gives back when every copy goes.
-        var share: UInt64 {
-            flags & UInt64(EF_SHARES_ALL_BLOCKS) != 0 && clones > 1 ? allocated / UInt64(clones) : allocated
-        }
 
         init(_ start: UnsafeRawPointer) {
             var p = start + 4
@@ -160,6 +175,7 @@ enum FolderSize {
             if has(returned.commonattr, ATTR_CMN_FILEID) { file = take(UInt64.self) }
             if has(returned.fileattr, ATTR_FILE_LINKCOUNT) { linkCount = take(UInt32.self) }
             if has(returned.fileattr, ATTR_FILE_ALLOCSIZE) { allocated = UInt64(max(0, take(Int64.self))) }
+            if has(returned.forkattr, ATTR_CMNEXT_CLONEID) { cloneID = take(UInt64.self) }
             if has(returned.forkattr, ATTR_CMNEXT_EXT_FLAGS) { flags = take(UInt64.self) }
             if has(returned.forkattr, ATTR_CMNEXT_CLONE_REFCNT) { clones = take(UInt32.self) }
         }

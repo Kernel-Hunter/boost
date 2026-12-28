@@ -83,4 +83,17 @@ struct FolderSizeTests {
             #expect(FolderSize.bytes(of: dir.appending(path: "nope")) == 0)
         }
     }
+
+    @Test("Space still held by a copy or link elsewhere is not promised")
+    func sharedOutside() throws {
+        try withFolder { dir in
+            try write(dir.appending(path: "cache/a"), kb: 256)
+            try write(dir.appending(path: "cache/b"), kb: 64)
+            try FileManager.default.createDirectory(at: dir.appending(path: "project"), withIntermediateDirectories: true)
+            #expect(clonefile(dir.appending(path: "cache/a").path, dir.appending(path: "project/a").path, 0) == 0)
+            #expect(FolderSize.bytes(of: dir.appending(path: "cache")) == 64 * 1024)
+            try FileManager.default.linkItem(at: dir.appending(path: "cache/b"), to: dir.appending(path: "project/b"))
+            #expect(FolderSize.bytes(of: dir.appending(path: "cache")) == 0)
+        }
+    }
 }

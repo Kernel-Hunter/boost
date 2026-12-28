@@ -237,7 +237,7 @@ private struct DockerInfoRow: View {
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
         }
-        .padding(.horizontal, 22).padding(.vertical, 4)
+        .padding(.horizontal, 30).padding(.vertical, 4)
     }
 
     private func copy() {

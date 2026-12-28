@@ -139,7 +139,7 @@ public enum DiskScan {
                 id: "test-browsers", name: "Playwright and Puppeteer browsers",
                 detail: "Whole copies of Chromium, Firefox and WebKit used for automated tests. "
                       + "Tests fail until you install them again, for example with "
-                      + "`npx playwright install`.",
+                      + "npx playwright install.",
                 paths: [h.appending(path: "Library/Caches/ms-playwright"),
                         h.appending(path: ".cache/puppeteer")],
                 regenerates: true),
@@ -294,39 +294,74 @@ public enum DiskScan {
     /// Studio keep Local History, the only copy of unsaved edits, inside theirs.
     static func holdsLocalHistory(_ path: String) -> Bool {
         let fm = FileManager.default
+        var isFolder: ObjCBool = false
+        guard fm.fileExists(atPath: path, isDirectory: &isFolder), isFolder.boolValue else { return false }
         if fm.fileExists(atPath: path + "/LocalHistory") { return true }
-        return ((try? fm.contentsOfDirectory(atPath: path)) ?? [])
-            .contains { fm.fileExists(atPath: "\(path)/\($0)/LocalHistory") }
+        // A folder that cannot be read might hold it, so it stays.
+        guard let inside = try? fm.contentsOfDirectory(atPath: path) else { return true }
+        return inside.contains { fm.fileExists(atPath: "\(path)/\($0)/LocalHistory") }
+    }
+
+    /// Whether a folder in Caches belongs to an app that is open. `running` holds
+    /// bundle ids and names. Folders go by the id, the name, the id of a helper
+    /// (`com.example.app.ShipIt`) or only the vendor (`Google`, `BraveSoftware`).
+    /// A vendor's folder counts as open if any of its apps is.
+    static func belongsToOpenApp(_ folder: String, running: Set<String>) -> Bool {
+        let folder = folder.lowercased()
+        return running.contains { app in
+            let app = app.lowercased()
+            if folder == app || folder.hasPrefix(app + ".") { return true }
+            let parts = app.split(separator: ".")
+            guard !folder.contains("."), parts.count >= 3 else { return false }
+            let vendor = String(parts[1])
+            return folder == vendor || (vendor.count >= 4 && folder.hasPrefix(vendor))
+        }
+    }
+
+    private enum Verdict { case remove, leave, inUse }
+
+    /// The one answer to "may this item inside a target go?", asked both when
+    /// measuring and when removing, so a row never promises what it will not do.
+    private static func verdict(_ name: String, in root: String, of target: CleanupTarget,
+                                home: URL?, running: Set<String>) -> Verdict {
+        let path = root + "/" + name
+        if target.besides.contains(path) || isSkipped(URL(fileURLWithPath: path), home: home) { return .leave }
+        switch target.id {
+        case "app-caches":
+            if holdsLocalHistory(path) { return .leave }
+            return belongsToOpenApp(name, running: running) ? .inUse : .remove
+        case "test-browsers":
+            // Playwright's MCP server keeps browser profiles here, logins included.
+            return name.hasPrefix("mcp-") ? .leave : .remove
+        default:
+            return .remove
+        }
     }
 
     // MARK: - Measuring
 
     /// Total size on disk of everything under `url`. See `FolderSize`.
     public static func size(of url: URL) -> UInt64 {
-        size(of: url, links: FolderSize.LinkSet())
-    }
-
-    static func size(of url: URL, links: FolderSize.LinkSet, home overrideHome: URL? = nil,
-                     besides others: Set<String> = []) -> UInt64 {
-        let caches = (overrideHome ?? home).standardizedFileURL.appending(path: "Library/Caches").path + "/"
-        // Runs for every folder, so it only looks at direct children of Caches.
-        return FolderSize.bytes(of: url, links: links) { path in
-            if others.contains(path) { return true }
-            guard path.hasPrefix(caches) else { return false }
-            let rest = path.dropFirst(caches.count)
-            return !rest.contains("/")
-                && (skippedCacheDirectories.contains(String(rest)) || holdsLocalHistory(path))
-        }
+        FolderSize.bytes(of: url)
     }
 
     /// Measures every target. Slow enough (seconds, on a large cache) that it
     /// must not be called on the main thread.
-    public static func scan(home overrideHome: URL? = nil) -> [CleanupTarget] {
+    ///
+    /// `running` is as for `clean`: what it would leave is not counted.
+    public static func scan(home overrideHome: URL? = nil, running: Set<String> = []) -> [CleanupTarget] {
         let links = FolderSize.LinkSet()
         let measured = targets(home: overrideHome).map { target in
             var t = target
-            t.bytes = target.paths.reduce(0) {
-                $0 + size(of: $1, links: links, home: overrideHome, besides: target.besides)
+            t.bytes = target.paths.reduce(0) { sum, url in
+                let root = url.path
+                return sum + FolderSize.bytes(of: url, links: links) { path in
+                    // Asked about every folder; only the target's own items matter.
+                    guard path.hasPrefix(root + "/") else { return false }
+                    let name = String(path.dropFirst(root.count + 1))
+                    return !name.contains("/")
+                        && verdict(name, in: root, of: target, home: overrideHome, running: running) != .remove
+                }
             }
             return t
         }
@@ -405,6 +440,7 @@ public enum DiskScan {
                              running: Set<String> = []) -> CleanResult {
         let fm = FileManager.default
         var result = CleanResult()
+        let links = FolderSize.LinkSet()
 
         for target in targets {
             for root in target.paths {
@@ -417,19 +453,19 @@ public enum DiskScan {
                                                             includingPropertiesForKeys: nil,
                                                             options: [])) ?? []
                 for child in children {
-                    if isSkipped(child, home: overrideHome) || target.besides.contains(root.path + "/" + child.lastPathComponent) { continue }
-                    if target.id == "app-caches" {
-                        if holdsLocalHistory(child.path) { continue }
-                        if running.contains(child.lastPathComponent) {
-                            result.inUse.append(child.lastPathComponent)
-                            continue
-                        }
+                    switch verdict(child.lastPathComponent, in: root.path, of: target,
+                                   home: overrideHome, running: running) {
+                    case .remove: break
+                    case .leave:  continue
+                    case .inUse:
+                        result.inUse.append(child.lastPathComponent)
+                        continue
                     }
                     guard isSafeToDelete(child, home: overrideHome) else {
                         result.refused.append(child.path)
                         continue
                     }
-                    let bytes = size(of: child)
+                    let bytes = FolderSize.bytes(of: child, links: links)
                     if dryRun {
                         result.freed += bytes
                         result.removed += 1

@@ -39,11 +39,12 @@ public final class DiskEngine: ObservableObject {
     public func scan() {
         guard !scanning else { return }
         scanning = true
+        let running = Self.openApps()
         Task {
             // Walking every cache directory is seconds of file IO, not
             // microseconds of arithmetic. It does not belong on the main actor.
             let (found, docker) = await Task.detached(priority: .utility) {
-                (DiskScan.scan(), DiskScan.dockerImage())
+                (DiskScan.scan(running: running), DiskScan.dockerImage())
             }.value
 
             self.targets = found
@@ -61,8 +62,7 @@ public final class DiskEngine: ObservableObject {
         guard !chosen.isEmpty, !cleaning else { return }
         cleaning = true
         Task {
-            let running = Set(NSWorkspace.shared.runningApplications
-                .flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } })
+            let running = Self.openApps()
             let result = await Task.detached(priority: .userInitiated) {
                 DiskScan.clean(chosen, running: running)
             }.value
@@ -95,5 +95,11 @@ public final class DiskEngine: ObservableObject {
     public func setAll(_ on: Bool) {
         if on { selection.formUnion(DiskScan.selectableIDs(targets)) }
         else { selection = [] }
+    }
+
+    /// Bundle ids and names of everything open.
+    private static func openApps() -> Set<String> {
+        Set(NSWorkspace.shared.runningApplications
+            .flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } })
     }
 }

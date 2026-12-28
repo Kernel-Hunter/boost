@@ -80,12 +80,13 @@ Security, and click Open Anyway next to the message about Boost.
 
 | | |
 | --- | --- |
-| **Menu bar popover** | Memory pressure, one bar showing app, wired, compressed, cached and free memory, a short graph, swap, and the five apps using the most. Point at one to pause or quit it. Free Memory is one click away. |
+| **Why is my Mac slow?** | One line that names the cause: an app holding most of the memory, one keeping the processor busy, heat, a full disk, or leftover processes. Each comes with a button to fix it. If nothing is wrong, it says so. |
+| **Menu bar popover** | How tight memory is, one bar showing app, wired, compressed, cached and free memory, the likeliest cause of a slow Mac, and the five apps using the most. Point at one to pause or quit it. Free Memory is one click away. |
 | **Stray processes** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds, its project folder and its command. Nothing is ticked until you tick it, and services run by launchd or `brew services` are never listed. |
 | **A week of history** | One reading a minute for seven days. Chart it over 2 hours, 24 hours or 7 days, with the peak, the average and how often your Mac went into swap. |
 | **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
 | **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
-| **Disk** | Caches the owning tool rebuilds: Homebrew, npm, pip, Cargo, Gradle, Xcode DerivedData and device support, simulators, app caches, logs. Docker's disk image is shown with the command to shrink it, never deleted. |
+| **Disk** | Caches the owning tool rebuilds: Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright, Xcode DerivedData and device support, simulators, app caches, logs. Hidden files count, shared copies count once, and the caches of open apps are left alone. Docker's disk image is shown with the command to shrink it, never deleted. |
 | **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
 | **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
 | **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
@@ -129,8 +130,9 @@ Most Mac cleaners show you a big number and offer to make it smaller. The number
 is usually cached memory, which macOS is using well, and shrinking it makes your
 Mac slower. Boost does the opposite on purpose.
 
-- **It tells you when there is nothing to do.** If swap is at zero, the header
-  says your Mac is coping.
+- **It tells you when there is nothing to do.** It uses the pressure
+  level macOS itself reports, the one behind Activity Monitor's graph, so a full
+  bar or some old swap does not raise an alarm.
 - **It explains a figure before offering to change it.** Cached memory is shown
   as available, because it is.
 - **Nothing is ticked for you.** Removing files should be a decision.
@@ -166,9 +168,10 @@ only what actually stopped being used. It does not close apps, delete files or a
 for a password, and it stops early if swap starts growing.
 
 Expect a few hundred MB to around a gigabyte on a typical run. If your Mac is not
-short on memory, there is little sitting idle to give back. Settings has an
-aggressive mode that asks harder. It is off by default and warns you why: pushed
-far enough, the kernel may kill something on its own.
+short on memory, there is little sitting idle to give back. Since 1.7 Boost asks harder by
+default, because it gets more back. At that level macOS may also end idle background
+helpers, as it does whenever memory runs out. Turn off Reclaim more in Settings for
+the gentler way.
 
 </details>
 

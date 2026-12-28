@@ -323,4 +323,62 @@ struct DiskRowTests {
             #expect(!exists(home, "Library/Caches/com.example.closed"))
         }
     }
+
+    @Test("Open apps are recognised by the folder names they really use", arguments: [
+        ("com.google.Chrome", ["com.google.Chrome"]),
+        ("Google", ["com.google.Chrome", "Google Chrome"]),
+        ("BraveSoftware", ["com.brave.Browser"]),
+        ("jetbrains", ["com.jetbrains.intellij"]),
+        ("com.example.app.ShipIt", ["com.example.app"]),
+        ("com.example.app.helper", ["com.example.App"]),
+        ("Firefox", ["org.mozilla.firefox", "Firefox"]),
+    ])
+    func recognisesOpenApps(folder: String, running: [String]) {
+        #expect(DiskScan.belongsToOpenApp(folder, running: Set(running)))
+    }
+
+    @Test("A closed app's cache is not mistaken for an open one's", arguments: [
+        ("com.google.Chrome", ["com.google.drivefs"]),
+        ("com.example.application", ["com.example.app"]),
+        ("Spotify", ["com.google.Chrome", "Google Chrome"]),
+        ("go", ["com.google.Chrome"]),
+    ])
+    func closedApps(folder: String, running: [String]) {
+        #expect(!DiskScan.belongsToOpenApp(folder, running: Set(running)))
+    }
+
+    @Test("What a row says it holds leaves out what cleaning would skip")
+    func measuresWhatItCleans() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/com.example.open/a")
+            try put(home, "Library/Caches/com.example.closed/b")
+            let found = DiskScan.scan(home: home, running: ["com.example.open"])
+            #expect(found.first { $0.id == "app-caches" }?.bytes == 64 * 1024)
+        }
+    }
+
+    @Test("Browser profiles kept beside the test browsers, with their logins, stay")
+    func browserProfiles() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/ms-playwright/chromium-1200/a")
+            try put(home, "Library/Caches/ms-playwright/mcp-chrome-profile/Cookies")
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "test-browsers" })
+            #expect(row.bytes == 64 * 1024)
+            _ = DiskScan.clean([row], home: home)
+            #expect(exists(home, "Library/Caches/ms-playwright/mcp-chrome-profile/Cookies"))
+            #expect(!exists(home, "Library/Caches/ms-playwright/chromium-1200"))
+        }
+    }
+
+    @Test("A file linked from two folders is freed once")
+    func freedOnce() throws {
+        try withHome { home in
+            try put(home, "Library/Caches/com.example.a/f")
+            try FileManager.default.createDirectory(at: home.appending(path: "Library/Caches/com.example.b"), withIntermediateDirectories: true)
+            try FileManager.default.linkItem(at: home.appending(path: "Library/Caches/com.example.a/f"),
+                                             to: home.appending(path: "Library/Caches/com.example.b/f"))
+            let row = try #require(DiskScan.scan(home: home).first { $0.id == "app-caches" })
+            #expect(DiskScan.clean([row], home: home).freed == 64 * 1024)
+        }
+    }
 }
