@@ -94,6 +94,13 @@ public final class Engine: ObservableObject {
         didSet { UserDefaults.standard.set(menuBarAlways, forKey: "menuBarAlways") }
     }
 
+    @Published var menuBarProcessor = UserDefaults.standard.bool(forKey: "menuBarProcessor") {
+        didSet { UserDefaults.standard.set(menuBarProcessor, forKey: "menuBarProcessor"); keepPace() }
+    }
+    @Published var menuBarHeat = UserDefaults.standard.bool(forKey: "menuBarHeat") {
+        didSet { UserDefaults.standard.set(menuBarHeat, forKey: "menuBarHeat"); keepPace() }
+    }
+
     @AppStorage("resumeOnQuit") var resumeOnQuit = true
     /// Off by default, deliberately. Purging asks for your admin password to
     /// run /usr/sbin/purge as root, and what it does is throw away macOS's
@@ -238,7 +245,9 @@ public final class Engine: ObservableObject {
 
     /// Whichever pace fits now. Asked again at every reading.
     private func keepPace() {
-        let wanted = Self.pace(watching: watching, active: NSApp?.isActive == true, visible: seen)
+        // Figures in the menu bar are always in sight.
+        let wanted = min(Self.pace(watching: watching, active: NSApp?.isActive == true, visible: seen),
+                         menuBarProcessor || menuBarHeat ? 4 : .infinity)
         if timer?.timeInterval != wanted { startTimer(every: wanted) }
     }
 
@@ -296,7 +305,7 @@ public final class Engine: ObservableObject {
             if ticks == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.refresh() } }
             ticks = now
         }
-        if seen, Date().timeIntervalSince(lastChip) > 1.9 {
+        if seen || menuBarHeat, Date().timeIntervalSince(lastChip) > 1.9 {
             lastChip = Date()
             Task {
                 let new = await Sensors.shared.read()

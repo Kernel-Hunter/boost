@@ -19,12 +19,14 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
         var alarming: Bool
         var label: String
 
-        @MainActor init(mem: MemStats, paused: Int, always: Bool) {
+        @MainActor init(mem: MemStats, paused: Int, always: Bool, processor: Double? = nil, heat: Double? = nil) {
             let percent = Int(mem.pressure * 100)
             symbol = paused == 0 ? "memorychip" : "pause.circle.fill"
             // A number that is always there is one you stop seeing, so it shows
             // only when it matters, unless you asked for it.
             text = always || mem.level != .easy || paused > 0 ? "\(percent)%" : ""
+            let more = [processor.map { "\(Int(($0 * 100).rounded()))% CPU" }, heat.map { "\(Int($0.rounded()))°" }].compactMap { $0 }
+            text = ([text].filter { !$0.isEmpty } + more).joined(separator: "  ")
             alarming = mem.level == .tight
             label = "Memory \(percent) percent used" + (paused == 0 ? "" : ", \(paused) paused")
         }
@@ -58,7 +60,8 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private func update() {
         let engine = Engine.shared
-        let new = Face(mem: engine.mem, paused: engine.pausedItems.count, always: engine.menuBarAlways)
+        let new = Face(mem: engine.mem, paused: engine.pausedItems.count, always: engine.menuBarAlways,
+                       processor: engine.menuBarProcessor ? engine.processor : nil, heat: engine.menuBarHeat ? engine.chip.cpuHeat : nil)
         guard new != face, let button = item?.button else { return }
         face = new
         let size = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)

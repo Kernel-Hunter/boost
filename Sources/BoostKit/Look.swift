@@ -296,6 +296,9 @@ private struct ClothImage: View {
                            center: .topLeading, startRadius: 0, endRadius: 620)
         }
         .frame(width: cloth.size.width, height: cloth.size.height).clipped()
+        // It is as large as the window behind every card. Clipping hides the
+        // rest but still catches clicks there, over all the cards before it.
+        .allowsHitTesting(false)
     }
 }
 

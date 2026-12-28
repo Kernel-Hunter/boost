@@ -30,6 +30,8 @@ public struct AddOn: Identifiable {
 
 @MainActor
 public enum AddOns {
+    /// Opens the main window on one of the added screens.
+    public static func open(_ id: String) { TabSelection.shared.addOn = id; AppWindows.showMain() }
     /// Set before the first window opens.
     public static var all: [AddOn] = []
     static func at(_ place: AddOn.Place) -> [AddOn] {

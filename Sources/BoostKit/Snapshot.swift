@@ -46,6 +46,11 @@ public enum Snapshot {
             let cardOnly = CommandLine.arguments.contains("--star-card-only")
             if !cardOnly {
                 write(MenuBarContent(), size: nil, name: "popover-\(label)", scheme: scheme, settle: 0.5, to: directory)
+                for page in MenuPanel.all.dropFirst() {
+                    MenuPanel.shared.page = page.id
+                    write(MenuBarContent(), size: nil, name: "popover-\(page.id)-\(label)", scheme: scheme, settle: 2.5, to: directory)
+                }
+                MenuPanel.shared.page = "memory"
             }
 
             for pane in SettingsPane.allCases {

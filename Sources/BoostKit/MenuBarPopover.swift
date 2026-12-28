@@ -7,6 +7,7 @@ import AppKit
 /// button that helps, then says what the cause is and offers the fix for it.
 public struct MenuBarContent: View {
     @ObservedObject var engine: Engine
+    @ObservedObject private var panel = MenuPanel.shared
     @StateObject private var copied = Flag()
     private let close: () -> Void
 
@@ -16,20 +17,31 @@ public struct MenuBarContent: View {
     }
 
     public var body: some View {
+        let pages = MenuPanel.all
         VStack(spacing: 14) {
+            if !pages.isEmpty { PanelStrip(pages: pages) }
+            if let page = pages.first(where: { $0.id == panel.page }), page.id != "memory" {
+                page.content()
+            } else {
+                memory
+            }
+            footer
+        }
+        .padding(16)
+        .frame(width: pages.isEmpty ? 340 : 390)
+        .boostBackdrop(soft: true)
+    }
+
+    @ViewBuilder private var memory: some View {
             summary
             MemoryBar(mem: engine.mem, height: 8)
             freeButton
+            if let glance = MenuPanel.glance { glance() }
             if let finding = engine.findings.first(where: { $0.fix != nil && $0.fix != .freeMemory }) {
                 cause(finding)
             }
             if !engine.pausedItems.isEmpty { paused }
             if !topItems.isEmpty { hogs }
-            footer
-        }
-        .padding(16)
-        .frame(width: 340)
-        .boostBackdrop(soft: true)
     }
 
     // MARK: - Pieces
@@ -120,7 +132,7 @@ public struct MenuBarContent: View {
             .filter { !$0.isProtected && $0.category != .system && !$0.isPaused
                 && $0.bundlePath?.hasSuffix(".app") == true }
             .sorted { $0.rssBytes > $1.rssBytes }
-            .prefix(5))
+            .prefix(MenuPanel.glance == nil ? 5 : 3))
     }
 
     private var hogs: some View {

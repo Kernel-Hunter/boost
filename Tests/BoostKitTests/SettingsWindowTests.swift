@@ -41,6 +41,8 @@ struct StatusFaceTests {
         #expect(StatusItemController.Face(mem: mem(used: 60, kernel: 1), paused: 0, always: false).text == "")
         #expect(StatusItemController.Face(mem: mem(used: 60, kernel: 2), paused: 0, always: false).text == "60%")
         #expect(StatusItemController.Face(mem: mem(used: 60, kernel: 1), paused: 0, always: true).text == "60%")
+        #expect(StatusItemController.Face(mem: mem(used: 60, kernel: 1), paused: 0, always: true, processor: 0.123, heat: 54.4).text == "60%  12% CPU  54°")
+        #expect(StatusItemController.Face(mem: mem(used: 60, kernel: 1), paused: 0, always: false, heat: 54.4).text == "54°")
     }
 
     @Test("Red only when memory has run out")
