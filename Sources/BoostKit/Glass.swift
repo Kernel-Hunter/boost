@@ -42,14 +42,6 @@ extension MemStats.Level {
         case .tight:    return .red
         }
     }
-
-    var statusText: String {
-        switch self {
-        case .easy:     return "Plenty of headroom"
-        case .moderate: return "Getting busy"
-        case .tight:    return "Under pressure"
-        }
-    }
 }
 
 // MARK: - Glass surface

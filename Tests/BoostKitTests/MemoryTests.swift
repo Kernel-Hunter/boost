@@ -2,38 +2,51 @@ import Testing
 @testable import BoostKit
 
 /// The header's job is to stop people "fixing" a Mac that is fine. Cached
-/// memory is available memory, and swap — not the used figure — is the number
-/// that means something is actually wrong.
+/// memory is available memory, and swap can sit there long after it mattered.
 @Suite("Memory reading")
 struct MemoryTests {
 
-    private func stats(usedGB: Double, totalGB: Double = 16, swapGB: Double = 0) -> MemStats {
+    private func stats(usedGB: Double, totalGB: Double = 16, swapGB: Double = 0,
+                       kernel: Int32? = 1) -> MemStats {
         var m = MemStats()
         m.total = UInt64(totalGB * 1_073_741_824)
         m.used = UInt64(usedGB * 1_073_741_824)
         m.swapUsed = UInt64(swapGB * 1_073_741_824)
+        m.kernelLevel = kernel
         return m
     }
 
-    @Test("An idle Mac reads as fine")
-    func idleIsEasy() {
-        #expect(stats(usedGB: 6).level == .easy)
+    @Test("The kernel decides how tight memory is, as in Activity Monitor")
+    func kernelDecides() {
+        #expect(stats(usedGB: 6, kernel: 1).level == .easy)
+        #expect(stats(usedGB: 6, kernel: 2).level == .moderate)
+        #expect(stats(usedGB: 6, kernel: 4).level == .tight)
     }
 
-    @Test("Any swap at all is worth noticing, however much RAM is free")
-    func anySwapIsNotEasy() {
-        // 4 GB of 16 used is nothing, but the machine is paging.
-        #expect(stats(usedGB: 4, swapGB: 0.5).level != .easy)
+    @Test("Swap left over from earlier does not make a calm Mac look busy")
+    func swapAloneIsNotPressure() {
+        #expect(stats(usedGB: 4, swapGB: 0.1).level == .easy)
+        #expect(stats(usedGB: 10, swapGB: 5).level == .easy)
+        #expect(stats(usedGB: 15, swapGB: 2).level == .easy)
     }
 
-    @Test("Heavy swap is the tight case, and it is swap that decides it")
-    func heavySwapIsTight() {
-        #expect(stats(usedGB: 4, swapGB: 2).level == .tight)
+    @Test("A calm Mac with little room left is not said to have plenty")
+    func calmButFull() {
+        #expect(stats(usedGB: 6).statusText == "Plenty of headroom")
+        #expect(stats(usedGB: 14).statusText == "Running normally")
+        #expect(stats(usedGB: 14, kernel: 2).statusText == "Getting busy")
     }
 
-    @Test("Nearly full RAM is tight even without swap")
-    func fullRAMIsTight() {
-        #expect(stats(usedGB: 15).level == .tight)
+    @Test("Without a kernel reading, only how full memory is counts")
+    func fallback() {
+        #expect(stats(usedGB: 6, swapGB: 3, kernel: nil).level == .easy)
+        #expect(stats(usedGB: 14, kernel: nil).level == .moderate)
+        #expect(stats(usedGB: 15.5, kernel: nil).level == .tight)
+    }
+
+    @Test("The live reading has a kernel level")
+    func liveLevel() {
+        #expect([1, 2, 4].contains(SystemScan.memory().kernelLevel ?? 0))
     }
 
     @Test("Pressure is a fraction and never exceeds one")

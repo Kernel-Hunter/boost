@@ -178,7 +178,11 @@ public final class Engine: ObservableObject {
     }
 
     public func refresh() {
-        mem = SystemScan.memory()
+        var reading = SystemScan.memory()
+        // Free Memory works by making the kernel report pressure for a few
+        // seconds. That is ours, not the Mac's, so the last verdict stands.
+        if busy != nil { reading.kernelLevel = mem.kernelLevel }
+        mem = reading
         history.record(MemorySample(at: Date(), used: mem.used, cached: mem.cached,
                                     swap: mem.swapUsed, pressure: mem.pressure))
         if longHistory.record(at: Date(), pressure: mem.pressure, swapBytes: mem.swapUsed),
@@ -197,7 +201,7 @@ public final class Engine: ObservableObject {
                               pause: { [weak self] in self?.pauseSelected() })
         let biggest = items.filter { !$0.isProtected && $0.category != .system }
             .max { $0.rssBytes < $1.rssBytes }
-        Rules.shared.evaluateSustained(tight: mem.level == .tight,
+        Rules.shared.evaluateSustained(tight: mem.level != .easy,
                                        culprit: biggest.map { ($0.name, $0.rssBytes) })
         AutoPause.shared.tick(items: items, engine: self)
         let live = Set(items.map(\.id))

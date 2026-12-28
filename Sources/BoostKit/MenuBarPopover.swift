@@ -200,7 +200,7 @@ public struct MenuBarContent: View {
     /// Swap sits with the verdict: the memory bar covers what is in RAM, and
     /// swap is the part that is not.
     private var statusText: String {
-        let status = engine.mem.level.statusText
+        let status = engine.mem.statusText
         return engine.mem.swapUsed == 0 ? status : "\(status) · \(fmtBytes(engine.mem.swapUsed)) swap"
     }
     private var statusColor: Color { engine.mem.level.color }

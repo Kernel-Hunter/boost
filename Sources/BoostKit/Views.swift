@@ -384,7 +384,7 @@ struct MemoryHeader: View {
                 .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: engine.mem.used)
 
                 HStack(spacing: 14) {
-                    Label(engine.mem.level.statusText, systemImage: "circle.fill")
+                    Label(engine.mem.statusText, systemImage: "circle.fill")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(statusColor)
                         .labelStyle(DotLabel())

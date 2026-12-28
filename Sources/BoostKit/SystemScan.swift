@@ -373,6 +373,13 @@ enum SystemScan {
     /// without pretending it is UI work.
     static func memoryNonIsolated() -> MemStats { memory() }
 
+    /// See `MemStats.kernelLevel`.
+    static func kernelPressureLevel() -> Int32? {
+        var level: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 ? level : nil
+    }
+
     static func memory() -> MemStats {
         var m = MemStats()
         m.total = ProcessInfo.processInfo.physicalMemory
@@ -403,6 +410,7 @@ enum SystemScan {
         if sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 {
             m.swapUsed = usage.xsu_used
         }
+        m.kernelLevel = kernelPressureLevel()
         return m
     }
 }

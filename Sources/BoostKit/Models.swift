@@ -154,11 +154,30 @@ struct MemStats {
         return min(1.0, Double(used) / Double(total))
     }
 
+    /// The kernel's own verdict: 1 normal, 2 warning, 4 critical. It is what
+    /// Activity Monitor colours its graph by, and it weighs how fast memory can
+    /// be found, not how much is in use. Nil when it could not be read.
+    var kernelLevel: Int32?
+
     enum Level { case easy, moderate, tight }
+    /// Swap does not decide this. macOS moves idle pages out while there is
+    /// room to spare and leaves them there for days, so swap in use says what
+    /// happened once, not that anything is wrong now.
     var level: Level {
-        if swapUsed > 1_073_741_824 || pressure > 0.90 { return .tight }
-        if swapUsed > 0 || pressure > 0.75 { return .moderate }
-        return .easy
+        switch kernelLevel {
+        case 1:  return .easy
+        case 2:  return .moderate
+        case 4:  return .tight
+        default: return pressure > 0.95 ? .tight : pressure > 0.85 ? .moderate : .easy
+        }
+    }
+
+    var statusText: String {
+        switch level {
+        case .easy:     return pressure < 0.75 ? "Plenty of headroom" : "Running normally"
+        case .moderate: return "Getting busy"
+        case .tight:    return "Under pressure"
+        }
     }
 }
 

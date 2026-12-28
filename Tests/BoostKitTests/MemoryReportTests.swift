@@ -26,8 +26,10 @@ struct MemoryReportTests {
 
     @Test("Names swap and the level when memory is tight")
     func swapAndLevel() {
+        var tight = mem(used: 15 * gb, swap: 2 * gb)
+        tight.kernelLevel = 4
         let text = MemoryReport.text(version: "1.3.0", machine: machine,
-                                     mem: mem(used: 15 * gb, swap: 2 * gb), apps: [],
+                                     mem: tight, apps: [],
                                      pausedCount: 0, history: nil, now: now)
         #expect(text.contains("(under pressure)"))
         #expect(text.contains("swap 2.00 GB"))
