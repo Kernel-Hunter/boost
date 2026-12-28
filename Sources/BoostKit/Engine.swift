@@ -128,7 +128,9 @@ public final class Engine: ObservableObject {
         refresh()
         applyAutoQuit(requesting: false)   // restore the setting across launches
         applyHotkey()
-        startTimer(every: 2.0)
+        // Started at login, Boost is in the background from the first moment and
+        // hears nothing about it.
+        startTimer(every: Self.pace(watching: false, active: NSApp?.isActive == true))
         // SwiftUI views only see the change, so the timer follows the app.
         for (name, interval) in [(NSApplication.didBecomeActiveNotification, 2.0),
                                  (NSApplication.didResignActiveNotification, 10.0)] {
@@ -144,7 +146,7 @@ public final class Engine: ObservableObject {
             refresh()
             Task { await StrayEngine.shared.scan() }
         }
-        startTimer(every: on || NSApp.isActive ? 2.0 : 10.0)
+        startTimer(every: Self.pace(watching: on, active: NSApp.isActive))
     }
 
     /// Acts on a finding's suggestion.
@@ -193,6 +195,8 @@ public final class Engine: ObservableObject {
 
     /// Two seconds while you're using it; ten in the background, to stay off the CPU
     /// it is supposed to be saving.
+    static func pace(watching: Bool, active: Bool) -> TimeInterval { watching || active ? 2 : 10 }
+
     private func startTimer(every interval: TimeInterval) {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
