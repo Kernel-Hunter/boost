@@ -39,12 +39,37 @@ struct UninstallView: View {
     @ObservedObject private var engine = UninstallEngine.shared
 
     var body: some View {
-        HStack(spacing: 0) {
-            AppListPane(engine: engine)
-                .frame(width: 292)
-            Divider().opacity(0.5)
-            DetailPane(engine: engine)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if engine.result != nil || engine.selected != nil {
+                VStack(spacing: 0) {
+                    HStack {
+                        Button { engine.dismissResult(); engine.clearSelection() } label: { Label("All Apps", systemImage: "chevron.left") }
+                            .boostButton().keyboardShortcut(.cancelAction)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 22).padding(.top, 12)
+                    DetailPane(engine: engine)
+                }
+            } else {
+                AllApps(engine: engine)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay {
+            // Dropping works on the whole window, so there is no wrong place
+            // to let go.
+            if engine.dropTargeted {
+                RoundedRectangle(cornerRadius: Radius.large)
+                    .strokeBorder(Color.brand, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+                    .background(Color.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: Radius.large))
+                    .padding(14).allowsHitTesting(false).transition(.opacity)
+            }
+        }
+        .animation(.spring(duration: 0.25, bounce: 0), value: engine.dropTargeted)
+        .dropDestination(for: URL.self) { urls, _ in
+            engine.select(dropped: urls)
+        } isTargeted: { targeted in
+            Task { @MainActor in engine.dropTargeted = targeted }
         }
         .boostBackdrop()
         .overlay(alignment: .bottom) {
@@ -65,216 +90,59 @@ struct UninstallView: View {
     }
 }
 
-// MARK: - Left: the list of apps
+// MARK: - All apps
 
-private struct AppListPane: View {
+private struct AllApps: View {
     @ObservedObject var engine: UninstallEngine
 
+    private var items: [BoardItem] {
+        engine.visibleApps.map { app in
+            BoardItem(id: app.id, name: app.name, detail: UninstallText.lastUsed(app.lastUsed), bytes: app.bytes ?? 0,
+                      picture: .file(app.url.path), path: app.url.path)
+        }
+    }
+
+    private var search: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+            TextField("Search apps", text: $engine.search).textFieldStyle(.plain).font(.system(size: 12.5)).frame(width: 130)
+            if !engine.search.isEmpty {
+                Button { engine.search = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.secondary) }
+                    .buttonStyle(.plain).accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .boostGlassCapsule()
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            list
-        }
-        .background(.bar.opacity(0.5))
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Apps").font(.boostTitle)
-                Text("\(engine.visibleApps.count)")
-                    .font(.system(size: 12, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-                Spacer()
-                Button {
-                    engine.load()
-                } label: {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .medium))
-                }
-                .buttonStyle(QuietButtonStyle())
-                .disabled(engine.loading)
-                .help("Look for apps again")
-                .accessibilityLabel("Reload app list")
-            }
-
-            BoostGlassContainer(spacing: 8) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.tertiary)
-                        TextField("Search apps", text: $engine.search)
-                            .textFieldStyle(.plain).font(.system(size: 12.5))
-                        if !engine.search.isEmpty {
-                            Button {
-                                engine.search = ""
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.tertiary)
-                            }
-                            .buttonStyle(.plain).accessibilityLabel("Clear search")
-                        }
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .boostGlassCapsule()
-
-                    HStack(spacing: 6) {
-                        HStack(spacing: 2) {
-                            Menu {
-                                Picker("Sort by", selection: $engine.sort) {
-                                    ForEach(AppSort.allCases) { Text($0.title).tag($0) }
-                                }
-                                .pickerStyle(.inline).labelsHidden()
-                            } label: {
-                                Text(engine.sort.title).font(.caption)
-                            }
-                            .menuStyle(.borderlessButton)
-                            .fixedSize()
-                            .help("Sort the list by")
-                            .accessibilityLabel("Sort by")
-
-                            Button {
-                                engine.ascending.toggle()
-                            } label: {
-                                Image(systemName: "arrow.up")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .rotationEffect(.degrees(engine.ascending ? 0 : 180))
-                            }
-                            .buttonStyle(QuietButtonStyle())
-                            .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: engine.ascending)
-                            .help(engine.ascending ? "Ascending. Click for descending." : "Descending. Click for ascending.")
-                            .accessibilityLabel(engine.ascending ? "Ascending" : "Descending")
-                        }
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .boostGlassCapsule()
-                        Spacer()
-                    }
-                }
-            }
-        }
-        .padding(.horizontal, 14).padding(.top, 16).padding(.bottom, 10)
-    }
-
-    @ViewBuilder private var list: some View {
-        if engine.loading && engine.apps.isEmpty {
-            VStack(spacing: 10) {
-                ProgressView()
-                Text("Finding apps…").font(.callout).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if engine.visibleApps.isEmpty {
-            EmptyStateView(
-                symbol: engine.search.isEmpty ? "square.dashed" : "magnifyingglass",
-                title: engine.search.isEmpty ? "No apps found." : "No match for “\(engine.search)”"
-            ) {
-                if !engine.search.isEmpty {
-                    Button("Clear the search") { engine.search = "" }
-                        .boostButton().controlSize(.small)
-                }
-            }
+        if engine.apps.isEmpty {
+            BoardWaiting(text: "Finding apps…")
         } else {
-            List {
-                ForEach(engine.visibleApps) { app in
-                    AppRow(engine: engine, app: app)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+            Board(title: engine.search.isEmpty ? "\(engine.apps.count) apps" : "\(items.count) of \(engine.apps.count) apps",
+                  subtitle: "Click one to see what it leaves behind before you uninstall it. You can also drop an app here.",
+                  items: items, color: DiskSection.apps.color, opens: true,
+                  click: { id in engine.apps.first { $0.id == id }.map(engine.select) }) {
+                HStack(spacing: 8) {
+                    search
+                    Picker("Sort by", selection: $engine.sort) { ForEach(AppSort.allCases) { Text($0.title).tag($0) } }
+                        .labelsHidden().fixedSize().help("Order of the list")
+                    Button { engine.load() } label: { Image(systemName: "arrow.clockwise") }
+                        .boostButton().disabled(engine.loading).help("Look for apps again").accessibilityLabel("Look for apps again")
                 }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 1)
         }
     }
 }
-
-private struct AppRow: View {
-    @ObservedObject var engine: UninstallEngine
-    let app: InstalledApp
-    @StateObject private var hover = RowHover()
-
-    private var isSelected: Bool { engine.selected?.id == app.id }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(nsImage: AppIconCache.icon(forPath: app.url.path))
-                .resizable().frame(width: 32, height: 32)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(app.name).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Text(UninstallText.lastUsed(app.lastUsed))
-                    .font(.system(size: 10)).foregroundStyle(.tertiary).lineLimit(1)
-            }
-
-            Spacer(minLength: 6)
-
-            Text(app.bytes.map(fmtSize) ?? "…")
-                .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                .fill(isSelected ? Color.brand.opacity(0.16)
-                      : hover.on ? Color.primary.opacity(0.06) : Color.clear)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.small, style: .continuous)
-                .strokeBorder(isSelected ? Color.brand.opacity(0.45) : Color.clear, lineWidth: 1)
-        }
-        .padding(.horizontal, 8).padding(.vertical, 1.5)
-        .contentShape(Rectangle())
-        .onHover { hover.on = $0 }
-        .onTapGesture { engine.select(app) }
-        .boostAnimation(.easeOut(duration: 0.14), value: hover.on)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-// MARK: - Right: detail
 
 private struct DetailPane: View {
     @ObservedObject var engine: UninstallEngine
 
     var body: some View {
-        Group {
-            if let result = engine.result {
-                ResultCard(engine: engine, result: result)
-            } else if let app = engine.selected {
-                SelectedApp(engine: engine, app: app)
-            } else {
-                emptyState
-            }
-        }
-        .overlay {
-            // Dropping works on the whole pane, in every state, so there is no
-            // wrong place to let go.
-            if engine.dropTargeted {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.brand, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-                    .background(Color.brand.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-                    .padding(14)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-        .animation(.spring(duration: 0.25, bounce: 0), value: engine.dropTargeted)
-        .animation(.spring(duration: 0.3, bounce: 0), value: engine.selected?.id)
-        .dropDestination(for: URL.self) { urls, _ in
-            engine.select(dropped: urls)
-        } isTargeted: { targeted in
-            Task { @MainActor in engine.dropTargeted = targeted }
-        }
-    }
-
-    private var emptyState: some View {
-        EmptyStateView(
-            symbol: "trash.square", title: "Pick an app",
-            detail: "You will see the app and everything it left in your Library, with sizes, before anything moves. Or drop a .app here."
-        ) {
-            Text("Only exact matches are listed. Everything goes to the Trash, so it can be put back.")
-                .font(.caption).foregroundStyle(.tertiary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 340)
+        if let result = engine.result {
+            ResultCard(engine: engine, result: result)
+        } else if let app = engine.selected {
+            SelectedApp(engine: engine, app: app)
         }
     }
 }

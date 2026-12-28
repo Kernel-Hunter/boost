@@ -87,6 +87,185 @@ struct CleaningTests {
         }
     }
 
+    @Test("What was kept is named, largest first")
+    func keptText() {
+        typealias Held = CleanupTarget.Held
+        #expect(DiskEngine.kept([]) == nil)
+        #expect(DiskEngine.kept([Held(bytes: 2_000_000, by: "Mail")]) == "Kept 2 MB that Mail is using.")
+        #expect(DiskEngine.kept([Held(bytes: 1_000_000, by: "Mail"), Held(bytes: 3_000_000, by: "Comet"), Held(bytes: 1_000_000, by: "Mail")])
+            == "Kept 5 MB that Comet and Mail are using.")
+        #expect(DiskEngine.kept([Held(bytes: 3_000_000, by: "A"), Held(bytes: 2_000_000, by: "B"), Held(bytes: 1_000_000, by: "C"), Held(bytes: 1_000_000, by: "D")])
+            == "Kept 7 MB that A, B and 2 more are using.")
+    }
+
+    /// Two packages in uv's cache, one of them open.
+    private func packages(_ home: URL) throws -> (row: CleanupTarget, open: OpenFiles, used: URL, handle: FileHandle) {
+        let used = try put(home, ".cache/uv/archive-v0/used/lib.so")
+        _ = try put(home, ".cache/uv/archive-v0/idle/lib.so")
+        _ = try put(home, ".cache/uv/archive-v0/idle2/lib.so")
+        let handle = try FileHandle(forReadingFrom: used)
+        let open = OpenFiles.now()
+        let row = try #require(DiskScan.scan(home: home, openFiles: open).first { $0.id == "python" })
+        return (row, open, used, handle)
+    }
+
+    @Test("One package in use does not keep all the others")
+    func partlyUsed() throws {
+        try withHome { home in
+            let (row, open, used, handle) = try packages(home)
+            defer { try? handle.close() }
+            // The row promises exactly what cleaning does, and says what stays.
+            #expect(row.bytes == 2 * 65536)
+            #expect(row.held.map(\.bytes) == [65536])
+            #expect(row.held.first?.by == ProcessInfo.processInfo.processName)
+            let result = DiskScan.clean([row], home: home, openFiles: open)
+            #expect(result.freed == row.bytes)
+            #expect(result.held == row.held)
+            let left = try FileManager.default.contentsOfDirectory(atPath: home.appending(path: ".cache/uv/archive-v0").path)
+            #expect(left == ["used"])
+            #expect(FileManager.default.fileExists(atPath: used.path))
+        }
+    }
+
+    @Test("Many packages reach the Trash as one folder")
+    func partlyUsedToTrash() throws {
+        try withHome { home in
+            let (row, open, used, handle) = try packages(home)
+            defer { try? handle.close() }
+            var moved: [String] = []
+            let result = DiskScan.clean([row], home: home, openFiles: open, toTrash: true) { url in
+                moved = try FileManager.default.contentsOfDirectory(atPath: url.path).sorted()
+                try FileManager.default.removeItem(at: url)
+            }
+            #expect(moved == ["idle", "idle2"])
+            #expect(result.trashed == 2 * 65536)
+            #expect(FileManager.default.fileExists(atPath: used.path))
+            #expect(try FileManager.default.contentsOfDirectory(atPath: home.appending(path: ".cache/uv").path) == ["archive-v0"])
+        }
+    }
+
+    @Test("When the Trash refuses, everything is put back")
+    func trashRefuses() throws {
+        try withHome { home in
+            let (row, open, _, handle) = try packages(home)
+            defer { try? handle.close() }
+            let result = DiskScan.clean([row], home: home, openFiles: open, toTrash: true) { _ in throw CocoaError(.fileWriteNoPermission) }
+            #expect(result.trashed == 0)
+            #expect(result.failed == ["archive-v0"])
+            let left = try FileManager.default.contentsOfDirectory(atPath: home.appending(path: ".cache/uv/archive-v0").path)
+            #expect(left.sorted() == ["idle", "idle2", "used"])
+        }
+    }
+
+    @Test("When someone works in the store itself, all of it stays")
+    func storeItselfInUse() throws {
+        try withHome { home in
+            _ = try put(home, ".cache/uv/archive-v0/idle/lib.so")
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            sleeper.arguments = ["20"]
+            sleeper.currentDirectoryURL = home.appending(path: ".cache/uv/archive-v0")
+            try sleeper.run()
+            defer { sleeper.terminate() }
+            let row = try #require(DiskScan.targets(home: home).first { $0.id == "python" })
+            let result = DiskScan.clean([row], home: home, openFiles: .now())
+            #expect(result.freed == 0)
+            #expect(FileManager.default.fileExists(atPath: home.appending(path: ".cache/uv/archive-v0/idle/lib.so").path))
+        }
+    }
+
+    @Test("While uv has just started, its packages stay: it may be about to use any of them")
+    func uvAtWork() throws {
+        try withHome { home in
+            _ = try put(home, ".cache/uv/archive-v0/idle/lib.so")
+            let row = try #require(DiskScan.targets(home: home).first { $0.id == "python" })
+            let result = DiskScan.clean([row], home: home, openFiles: .justStarted(["uv"]))
+            #expect(result.freed == 0)
+            #expect(result.held.map(\.by) == ["uv"])
+        }
+    }
+
+    @Test("A program started by its bare name counts through the path it was found at")
+    func bareName() throws {
+        try withHome { home in
+            let tool = home.appending(path: "env/bin/mysleep")
+            try FileManager.default.createDirectory(at: tool.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: tool, withDestinationURL: URL(fileURLWithPath: "/bin/sleep"))
+            let shell = Process()
+            shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+            shell.arguments = ["-c", "exec mysleep 20"]
+            shell.environment = ["PATH": tool.deletingLastPathComponent().path]
+            shell.currentDirectoryURL = URL(fileURLWithPath: "/")
+            try shell.run()
+            defer { shell.terminate() }
+            Thread.sleep(forTimeInterval: 0.5)
+            #expect(OpenFiles.now().isUsed(home.appending(path: "env").path))
+        }
+    }
+
+    @Test("One package that can not be moved does not stop the rest")
+    func stuckPackage() throws {
+        try withHome { home in
+            let (row, open, _, handle) = try packages(home)
+            defer { try? handle.close() }
+            let stuck = home.appending(path: ".cache/uv/archive-v0/idle")
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: stuck.path)
+            defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: stuck.path) }
+            let result = DiskScan.clean([row], home: home, openFiles: open, toTrash: true) { try FileManager.default.removeItem(at: $0) }
+            #expect(result.trashed == 65536)
+            #expect(result.failed == ["idle"])
+        }
+    }
+
+    @Test("A build folder with something open in it stays whole")
+    func neverSplitsBuilds() throws {
+        try withHome { home in
+            let used = try put(home, "Library/Developer/Xcode/DerivedData/App/a/used")
+            _ = try put(home, "Library/Developer/Xcode/DerivedData/App/b/idle")
+            let handle = try FileHandle(forReadingFrom: used)
+            defer { try? handle.close() }
+            #expect(DiskScan.scan(home: home, openFiles: .now()).first { $0.id == "xcode-derived" }?.bytes ?? 0 == 0)
+        }
+    }
+
+    @Test("A folder a program was started from counts as in use, though nothing in it is open")
+    func startedFrom() throws {
+        try withHome { home in
+            _ = try put(home, "tool/script")
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sh")
+            sleeper.arguments = ["-c", "sleep 20; true", home.appending(path: "tool/script").path]
+            try sleeper.run()
+            defer { sleeper.terminate() }
+            #expect(OpenFiles.now().isUsed(home.appending(path: "tool").path))
+        }
+    }
+
+    @Test("Paths are read from a program's arguments")
+    func startPaths() {
+        #expect(OpenFiles.paths(in: ["tool", "/c/d", "--dir=/a/b", "-v", "HOME=/x", "--n=3"]) == ["/c/d", "/a/b"])
+    }
+
+    @Test("A setting that names a cache does not make it used")
+    func settingsAreNotUse() throws {
+        try withHome { home in
+            _ = try put(home, "cache/a")
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            sleeper.arguments = ["20"]
+            sleeper.environment = ["SOME_CACHE": home.appending(path: "cache").path]
+            sleeper.currentDirectoryURL = URL(fileURLWithPath: "/")
+            try sleeper.run()
+            defer { sleeper.terminate() }
+            #expect(!OpenFiles.now().isUsed(home.appending(path: "cache").path))
+        }
+    }
+
+    @Test("Helpers go by the name of their app", arguments: [
+        ("Comet Helper (Renderer)", "Comet"), ("Claude Helper", "Claude"), ("python3.12", "python3.12"), (" Helper", " Helper"),
+    ])
+    func helperNames(raw: String, plain: String) { #expect(OpenFiles.plainName(raw) == plain) }
+
     @Test("Choosing the Trash moves caches there instead of deleting them")
     func toTrash() throws {
         try withHome { home in

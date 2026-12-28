@@ -5,19 +5,23 @@ struct DiskView: View {
     @ObservedObject var engine: DiskEngine
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            if let docker = engine.dockerImage {
-                DockerInfoRow(image: docker)
+        content
+            .boostBottomBar {
+                if !engine.targets.isEmpty {
+                    BoardBar(chosen: engine.selection.isEmpty ? nil : "\(engine.selectedTargets.count) chosen, \(fmtSize(engine.selectedBytes))",
+                             hint: "Click what you want to remove", action: engine.cleaning ? "Cleaning…" : "Remove…",
+                             busy: engine.cleaning, go: { engine.confirming = true }) {
+                        Button("Choose Safe") { engine.selection = DiskScan.safeIDs(engine.targets) }
+                            .boostButton().disabled(engine.safeBytes == 0).help("Only what comes back by itself")
+                        Button(engine.allSafeSelected ? "Choose None" : "Choose All") { engine.setAll(!engine.allSafeSelected) }.boostButton()
+                    }
+                }
             }
-            content
-                .boostBottomBar { footer }
-        }
         .boostBackdrop()
         .confirmationDialog("Delete \(fmtSize(engine.selectedBytes))?",
                             isPresented: $engine.confirming) {
             Button("Delete and Free the Space", role: .destructive) { engine.clean() }
-            if !engine.selection.contains("trash"), engine.selectedTargets.contains(where: { !$0.userData }) {
+            if engine.selectedTargets.contains(where: { !$0.userData && $0.id != "trash" }) {
                 Button("Move to Trash") { engine.clean(toTrash: true) }
             }
             Button("Cancel", role: .cancel) {}
@@ -36,167 +40,52 @@ struct DiskView: View {
                  + "releases can not be read."
         }
         if chosen.contains(where: { !$0.regenerates }) {
-            return "This includes your Trash, which is not regenerable. Everything else "
-                 + "will be rebuilt by the app that owns it."
+            return "Delete also empties your Trash, and those files can not be brought back. "
+                 + (chosen.count > 1 ? "Move to Trash moves the caches there and leaves what is in it alone." : "")
         }
-        return "These are caches. The apps that own them will rebuild what they need."
+        return "These are caches. The apps that own them make what they need again. "
+             + "Anything in use right now stays."
     }
 
-    // MARK: - Header
+    // MARK: - Board
 
-    private var header: some View {
-        ReclaimHeader(
-            symbol: "internaldrive.fill",
-            value: engine.scanning ? "-" : fmtSize(engine.totalBytes),
-            unit: "reclaimable", subtitle: subtitle, busy: engine.scanning || engine.cleaning
-        ) {
-            Button {
-                engine.confirming = true
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "trash.fill")
-                    Text(engine.cleaning ? "Cleaning…" : "Clean").fontWeight(.semibold)
-                }
-                .frame(minWidth: 116)
-                .padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(.red)
-            .disabled(engine.selection.isEmpty || engine.cleaning || engine.scanning)
+    private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
+                                  "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "python": "shippingbox",
+                                  "rust": "gearshape.2", "go": "hare", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
+                                  "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 
-            Button {
-                engine.scan()
-            } label: {
-                Label("Rescan", systemImage: "arrow.clockwise")
-                    .font(.caption)
-            }
-            .buttonStyle(QuietButtonStyle())
-            // Clean already re-scans when it finishes (see DiskEngine.clean);
-            // a manual rescan started mid-clean would race that one and get
-            // silently dropped by scan()'s own re-entrancy guard, leaving the
-            // list stale with nothing telling you why.
-            .disabled(engine.scanning || engine.cleaning)
+    private var items: [BoardItem] {
+        engine.targets.map { target in
+            // The first sentence says what it is. The rest is in the tooltip.
+            let about = target.detail.components(separatedBy: ". ").first.map { $0.hasSuffix(".") ? $0 : $0 + "." } ?? target.detail
+            let kept = DiskEngine.kept(target.held).map { " " + $0.replacingOccurrences(of: "Kept", with: "Keeps") } ?? ""
+            return BoardItem(id: target.id, name: target.name, detail: about + kept, bytes: target.bytes,
+                             picture: .symbol(Self.symbols[target.id] ?? "shippingbox"), caution: target.caution,
+                             path: target.paths.first { FileManager.default.fileExists(atPath: $0.path) }?.path)
         }
     }
 
     private var subtitle: String {
-        if engine.scanning { return "Measuring…" }
-        if engine.targets.isEmpty { return "Nothing worth reclaiming." }
-        return engine.selection.isEmpty
-            ? "Nothing ticked. Pick what to remove."
-            : "\(engine.selectedTargets.count) selected · \(fmtSize(engine.selectedBytes))"
+        if engine.scanning { return "Measuring again…" }
+        let safe = engine.safeBytes
+        return safe > 0 ? "\(fmtSize(safe)) of it comes back by itself when a tool needs it. What is in use is not counted."
+            : "Read the orange notes before you remove these."
     }
-
-    // MARK: - List
 
     @ViewBuilder private var content: some View {
         if engine.scanning && engine.targets.isEmpty {
-            VStack(spacing: 10) {
-                ProgressView()
-                Text("Measuring caches…").font(.callout).foregroundStyle(.secondary)
-                Text("Walking a few hundred thousand files. A moment.")
-                    .font(.caption).foregroundStyle(.tertiary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            BoardWaiting(text: "Measuring caches…")
         } else if engine.targets.isEmpty {
-            EmptyStateView(symbol: "internaldrive", title: "Nothing to clean.",
-                           detail: "No caches large enough to bother with.")
+            EmptyStateView(symbol: "internaldrive", title: "Nothing to clean", detail: "No caches large enough to bother with.")
         } else {
-            List {
-                ForEach(engine.targets) { target in
-                    DiskRow(engine: engine, target: target)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 1)
-        }
-    }
-
-    // MARK: - Footer
-
-    private var footer: some View {
-        FloatingBar {
-            // `allSafeSelected` is false when there is nothing to select, so a
-            // disabled button never reads "Select none". "Select all" leaves
-            // user data (Xcode Archives) alone; that row is ticked by hand.
-            Button("Select Safe") { engine.selection = DiskScan.safeIDs(engine.targets) }
-                .boostButton()
-                .disabled(engine.safeBytes == 0)
-                .help("Ticks only what comes back by itself")
-            Button(engine.allSafeSelected ? "Select None" : "Select All") {
-                engine.setAll(!engine.allSafeSelected)
-            }
-            .boostButton()
-            .disabled(engine.targets.isEmpty)
-
-            Spacer()
-
-            InfoPill {
-                Text("You choose: delete now, or move to the Trash.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            Board(title: "\(fmtSize(engine.targets.reduce(0) { $0 + $1.bytes })) in caches", subtitle: subtitle, items: items,
+                  selection: engine.selection, color: DiskSection.caches.color,
+                  click: { id in engine.targets.first { $0.id == id }.map(engine.toggle) }) {
+                RescanButton(busy: engine.scanning || engine.cleaning) { engine.scan() }
+            } notice: {
+                if let docker = engine.dockerImage { DockerInfoRow(image: docker) }
             }
         }
-    }
-}
-
-// MARK: - Row
-
-private struct DiskRow: View {
-    @ObservedObject var engine: DiskEngine
-    let target: CleanupTarget
-    // Scoped per row so hovering repaints that row alone, and an
-    // ObservableObject rather than @State for the reason in Views.swift.
-    @StateObject private var hover = RowHover()
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Toggle("", isOn: Binding(
-                get: { engine.selection.contains(target.id) },
-                set: { _ in engine.toggle(target) }
-            ))
-            .labelsHidden().toggleStyle(.checkbox)
-            .padding(.top, 1)
-            .accessibilityLabel("Select \(target.name)")
-            .accessibilityValue(fmtSize(target.bytes))
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(target.name).font(.system(size: 13, weight: .medium))
-                    if let caution = target.caution {
-                        Tag("Check first", .orange).help(caution)
-                    } else {
-                        Tag("Safe", .green).help("Comes back by itself when it is needed")
-                    }
-                }
-                Text(target.detail)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 12)
-
-            Text(fmtSize(target.bytes))
-                .font(.system(size: 13, weight: .medium, design: .rounded)).monospacedDigit()
-                .frame(width: 78, alignment: .trailing)
-        }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .boostRow(hovered: hover.on)
-        .overlay {
-            if target.userData {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(Color.orange.opacity(hover.on ? 0.55 : 0.30), lineWidth: 1)
-            }
-        }
-        .padding(.horizontal, 22).padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onHover { hover.on = $0 }
-        .onTapGesture { engine.toggle(target) }
     }
 }
 
@@ -236,12 +125,7 @@ private struct DockerInfoRow: View {
                 .frame(width: 110, alignment: .trailing)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.028)))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
-        }
-        .padding(.horizontal, 30).padding(.vertical, 4)
+        .boostSurface(cornerRadius: Radius.medium)
     }
 
     private func copy() {

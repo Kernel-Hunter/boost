@@ -98,6 +98,17 @@ public enum Snapshot {
                 DiskSectionSelection.shared.section = section
                 write(ContentView(), size: CGSize(width: 1040, height: 760),
                       name: "disk-\(section.rawValue)-\(label)", scheme: scheme, settle: 1.5, to: directory)
+                if section == .caches {
+                    DiskEngine.shared.selection = DiskScan.safeIDs(DiskEngine.shared.targets)
+                    write(ContentView(), size: CGSize(width: 1040, height: 760),
+                          name: "disk-caches-chosen-\(label)", scheme: scheme, settle: 1, to: directory)
+                    DiskEngine.shared.selection = []
+                } else if section == .apps, let app = UninstallEngine.shared.visibleApps.first {
+                    UninstallEngine.shared.select(app)
+                    write(ContentView(), size: CGSize(width: 1040, height: 760),
+                          name: "disk-app-\(label)", scheme: scheme, settle: 3, to: directory)
+                    UninstallEngine.shared.clearSelection()
+                }
             }
         }
         restoreSettings()

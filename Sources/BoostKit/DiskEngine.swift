@@ -87,7 +87,8 @@ public final class DiskEngine: ObservableObject {
         let running = Self.openApps()
         Task {
             let result = await Task.detached(priority: .utility) {
-                let safe = DiskScan.scan(running: running).filter { $0.caution == nil }
+                let open = OpenFiles.now()
+                let safe = DiskScan.scan(running: running, openFiles: open).filter { $0.caution == nil }
                 return DiskScan.clean(safe, running: running, openFiles: .now(), toTrash: true)
             }.value
             CleanHistory.shared.add("Safe caches", bytes: result.trashed, trashed: true, scheduled: true)
@@ -104,7 +105,7 @@ public final class DiskEngine: ObservableObject {
             // Walking every cache directory is seconds of file IO, not
             // microseconds of arithmetic. It does not belong on the main actor.
             let (found, docker) = await Task.detached(priority: .utility) {
-                (DiskScan.scan(running: running), DiskScan.dockerImage())
+                (DiskScan.scan(running: running, openFiles: .now()), DiskScan.dockerImage())
             }.value
 
             self.targets = found
@@ -136,9 +137,7 @@ public final class DiskEngine: ObservableObject {
                 lines.append("Moved \(fmtSize(result.trashed)) to the Trash. Empty it to get the space back.")
             }
             if lines.isEmpty { lines.append("Nothing was removed.") }
-            if !result.inUse.isEmpty {
-                lines.append("Left \(result.inUse.count) alone because they are in use.")
-            }
+            if let kept = Self.kept(result.held) { lines.append(kept) }
             // What was in the Trash was listed when it went in.
             let listed = chosen.filter { $0.id != "trash" }
             let what = listed.count == 1 ? listed[0].name : "\(listed.count) caches"
@@ -152,7 +151,12 @@ public final class DiskEngine: ObservableObject {
                 // same guard by a test. If it ever fires, something changed.
                 lines.append("\(result.refused.count) refused by the safety check.")
             }
-            self.report = lines.joined(separator: " ")
+            let text = lines.joined(separator: " ")
+            self.report = text
+            Task {
+                try? await Task.sleep(for: .seconds(20))
+                if self.report == text { self.report = nil }
+            }
             self.cleaning = false
             self.scan()          // re-measure rather than assume it all went
         }
@@ -168,6 +172,18 @@ public final class DiskEngine: ObservableObject {
     public func setAll(_ on: Bool) {
         if on { selection.formUnion(DiskScan.selectableIDs(targets)) }
         else { selection = [] }
+    }
+
+    /// "Kept 351 MB that Comet is using." Nil when nothing was kept.
+    nonisolated static func kept(_ held: [CleanupTarget.Held]) -> String? {
+        var each: [String: UInt64] = [:]
+        for h in held { each[h.by, default: 0] += h.bytes }
+        guard !each.isEmpty else { return nil }
+        let names = each.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+        let total = fmtSize(each.values.reduce(0, +))
+        if names.count == 1 { return "Kept \(total) that \(names[0]) is using." }
+        return names.count == 2 ? "Kept \(total) that \(names[0]) and \(names[1]) are using."
+            : "Kept \(total) that \(names[0]), \(names[1]) and \(names.count - 2) more are using."
     }
 
     /// Bundle ids and names of everything open.

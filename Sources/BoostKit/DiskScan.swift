@@ -32,6 +32,13 @@ public struct CleanupTarget: Identifiable, Sendable {
     /// counted twice or removed by a row that did not name it.
     var besides: Set<String> = []
 
+    /// What stays because a program is using it. Not part of `bytes`.
+    public struct Held: Equatable, Sendable {
+        public var bytes: UInt64
+        public var by: String
+    }
+    public internal(set) var held: [Held] = []
+
     public var isEmpty: Bool { bytes == 0 }
 
     /// What to think about before removing this, or nil when there is nothing:
@@ -358,6 +365,110 @@ public enum DiskScan {
         }
     }
 
+    /// What would happen to one folder of a target. Measuring and removing both
+    /// follow it, so a row never promises more than it does.
+    private struct Plan {
+        /// Items to remove. `inside` is set when only part of that folder goes.
+        struct Part { var items: [URL]; var inside: URL? }
+        var parts: [Part] = []
+        var held: [(url: URL, by: String)] = []
+        var refused: [String] = []
+    }
+
+    /// Folders whose items do not depend on each other: a package in use says
+    /// nothing about the rest, and the tool fetches a missing one again. Build
+    /// folders are not like that and stay whole.
+    private static func isShelf(_ name: String, of target: CleanupTarget) -> Bool {
+        switch target.id {
+        case "python": return name.hasPrefix("archive-v") || name.hasPrefix("environments-v")
+        default:       return false
+        }
+    }
+
+    private static func plan(_ target: CleanupTarget, in root: URL, home: URL?, running: Set<String>,
+                             openFiles: OpenFiles) -> Plan {
+        func contents(_ url: URL) -> [URL] {
+            ((try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [])) ?? [])
+                .sorted { $0.path < $1.path }
+        }
+        var plan = Plan(), whole: [URL] = []
+        func allowed(_ items: [URL]) -> [URL] {
+            items.filter {
+                if isSafeToDelete($0, home: home) { return true }
+                plan.refused.append($0.path)
+                return false
+            }
+        }
+        for child in contents(root) {
+            let name = child.lastPathComponent
+            switch verdict(name, in: root.path, of: target, home: home, running: running) {
+            case .leave: continue
+            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? "an open app"))
+            case .remove:
+                let shelf = isShelf(name, of: target)
+                // A uv that has just started may be about to use any package.
+                if shelf, let tool = ["uv", "uvx"].first(where: openFiles.recent.contains) {
+                    plan.held.append((child, tool))
+                    continue
+                }
+                guard target.id != "trash", let holder = openFiles.holder(of: child.path) else {
+                    whole.append(child)
+                    continue
+                }
+                // Someone in the store itself, not in one package, needs all of it.
+                guard shelf, let file = openFiles.use(of: child.path), file != "unknown", file != openFiles.real(child.path) else {
+                    plan.held.append((child, holder))
+                    continue
+                }
+                var idle: [URL] = []
+                for item in contents(child) {
+                    if let holder = openFiles.holder(of: item.path) { plan.held.append((item, holder)) } else { idle.append(item) }
+                }
+                idle = allowed(idle)
+                if !idle.isEmpty { plan.parts.append(.init(items: idle, inside: child)) }
+            }
+        }
+        whole = allowed(whole)
+        if !whole.isEmpty { plan.parts.append(.init(items: whole)) }
+        return plan
+    }
+
+    /// One figure for each program, largest first.
+    private static func held(_ plan: Plan, links: FolderSize.LinkSet) -> [CleanupTarget.Held] {
+        Dictionary(grouping: plan.held, by: \.by)
+            .map { by, items in .init(bytes: items.reduce(0) { $0 + FolderSize.bytes(of: $1.url, links: links) }, by: by) }
+            .filter { $0.bytes > 0 }
+            .sorted { ($0.bytes, $1.by) > ($1.bytes, $0.by) }
+    }
+
+    /// Moves items to the Trash in one folder. One that can not be moved stays
+    /// and is named. When the Trash refuses the folder, everything is put back.
+    private static func moveTogether(_ items: [URL], from folder: URL,
+                                     trash: (URL) throws -> Void) -> (moved: Set<URL>, failed: [String]) {
+        guard !items.isEmpty else { return ([], []) }
+        let fm = FileManager.default
+        let box = folder.deletingLastPathComponent()
+            .appending(path: "\(folder.lastPathComponent) (moved by Boost \(UUID().uuidString.prefix(4)))")
+        guard (try? fm.createDirectory(at: box, withIntermediateDirectories: false)) != nil
+        else { return ([], [folder.lastPathComponent]) }
+        var moved: Set<URL> = [], failed: [String] = []
+        for item in items {
+            do {
+                try fm.moveItem(at: item, to: box.appending(path: item.lastPathComponent))
+                moved.insert(item)
+            } catch { failed.append(item.lastPathComponent) }
+        }
+        do {
+            if !moved.isEmpty { try trash(box) } else { rmdir(box.path) }
+            return (moved, failed)
+        } catch {
+            for item in moved { try? fm.moveItem(at: box.appending(path: item.lastPathComponent), to: item) }
+            // Only when empty. What could not go back stays in it, and is named.
+            if rmdir(box.path) != 0 { failed.append(box.lastPathComponent) }
+            return ([], failed + [folder.lastPathComponent])
+        }
+    }
+
     // MARK: - Measuring
 
     /// Total size on disk of everything under `url`. See `FolderSize`.
@@ -369,19 +480,17 @@ public enum DiskScan {
     /// must not be called on the main thread.
     ///
     /// `running` is as for `clean`: what it would leave is not counted.
-    public static func scan(home overrideHome: URL? = nil, running: Set<String> = []) -> [CleanupTarget] {
-        let links = FolderSize.LinkSet()
+    static func scan(home overrideHome: URL? = nil, running: Set<String> = [],
+                            openFiles: OpenFiles = .none) -> [CleanupTarget] {
+        let links = FolderSize.LinkSet(), heldLinks = FolderSize.LinkSet()
         let measured = targets(home: overrideHome).map { target in
             var t = target
-            t.bytes = target.paths.reduce(0) { sum, url in
-                let root = url.path
-                return sum + FolderSize.bytes(of: url, links: links) { path in
-                    // Asked about every folder; only the target's own items matter.
-                    guard path.hasPrefix(root + "/") else { return false }
-                    let name = String(path.dropFirst(root.count + 1))
-                    return !name.contains("/")
-                        && verdict(name, in: root, of: target, home: overrideHome, running: running) != .remove
+            for root in target.paths {
+                let plan = plan(target, in: root, home: overrideHome, running: running, openFiles: openFiles)
+                for part in plan.parts {
+                    t.bytes += part.items.reduce(0) { $0 + FolderSize.bytes(of: $1, links: links) }
                 }
+                t.held += held(plan, links: heldLinks)
             }
             return t
         }
@@ -451,6 +560,8 @@ public enum DiskScan {
         public var trashed: UInt64 = 0
         /// Left alone because the app is open, or a file in it is.
         public var inUse: [String] = []
+        /// How much that is, and who has it.
+        public var held: [CleanupTarget.Held] = []
     }
 
     /// Empties the contents of each target, leaving the directory itself in
@@ -463,13 +574,13 @@ public enum DiskScan {
     static func clean(_ targets: [CleanupTarget], dryRun: Bool = false,
                              home overrideHome: URL? = nil,
                              running: Set<String> = [],
-                             openFiles: OpenFiles = .none, toTrash: Bool = false,
+                             openFiles: @autoclosure () -> OpenFiles = .none, toTrash: Bool = false,
                              trash: (URL) throws -> Void = {
                                  try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
                              }) -> CleanResult {
         let fm = FileManager.default
         var result = CleanResult()
-        let links = FolderSize.LinkSet()
+        let links = FolderSize.LinkSet(), heldLinks = FolderSize.LinkSet()
 
         // The Trash is emptied before anything is put in it, and not at all
         // when the point was to be able to get things back.
@@ -481,48 +592,56 @@ public enum DiskScan {
                     result.refused.append(root.path)
                     continue
                 }
-                let children = (try? fm.contentsOfDirectory(at: root,
-                                                            includingPropertiesForKeys: nil,
-                                                            options: [])) ?? []
-                for child in children {
-                    switch verdict(child.lastPathComponent, in: root.path, of: target,
-                                   home: overrideHome, running: running) {
-                    case .remove: break
-                    case .leave:  continue
-                    case .inUse:
-                        result.inUse.append(child.lastPathComponent)
-                        continue
-                    }
-                    if target.id != "trash", openFiles.isUsed(child.path) {
-                        result.inUse.append(child.lastPathComponent)
-                        continue
-                    }
-                    guard isSafeToDelete(child, home: overrideHome) else {
-                        result.refused.append(child.path)
-                        continue
-                    }
-                    let bytes = FolderSize.bytes(of: child, links: links)
+                let plan = plan(target, in: root, home: overrideHome, running: running, openFiles: openFiles())
+                result.inUse += plan.held.map { $0.url.lastPathComponent }
+                result.held += held(plan, links: heldLinks)
+                result.refused += plan.refused
+                for part in plan.parts {
+                    let started = Date()
+                    var going = part.items.map { (url: $0, bytes: FolderSize.bytes(of: $0, links: links)) }
                     if dryRun {
-                        result.freed += bytes
-                        result.removed += 1
+                        result.freed += going.reduce(0) { $0 + $1.bytes }
+                        result.removed += going.count
                         continue
                     }
-                    do {
-                        // Your own work always goes to the Trash. Caches do when
-                        // asked. The Trash itself can only be emptied.
-                        if target.userData || toTrash {
-                            try trash(child)
-                            result.trashed += bytes
-                        } else {
-                            try fm.removeItem(at: child)
-                            result.freed += bytes
-                            if target.id == "trash" { result.emptied += bytes }
+                    // Measuring took a while, so something may have started since.
+                    if target.id != "trash", Date().timeIntervalSince(started) > 0.5 {
+                        let now = openFiles()
+                        for item in going {
+                            guard let by = now.holder(of: item.url.path) else { continue }
+                            result.inUse.append(item.url.lastPathComponent)
+                            result.held.append(.init(bytes: item.bytes, by: by))
                         }
-                        result.removed += 1
-                    } catch {
-                        // In use, or owned by another user. Not worth failing
-                        // the whole run over — report and carry on.
-                        result.failed.append(child.lastPathComponent)
+                        going.removeAll { now.isUsed($0.url.path) }
+                    }
+                    // Your own work always goes to the Trash. Caches do when
+                    // asked. The Trash itself can only be emptied.
+                    let trashing = target.userData || toTrash
+                    if trashing, let folder = part.inside {
+                        // Thousands of packages would bury everything else in
+                        // the Trash, so they go in together.
+                        let (moved, failed) = moveTogether(going.map(\.url), from: folder, trash: trash)
+                        result.trashed += going.filter { moved.contains($0.url) }.reduce(0) { $0 + $1.bytes }
+                        result.removed += moved.count
+                        result.failed += failed
+                        continue
+                    }
+                    for (item, bytes) in going {
+                        do {
+                            if trashing {
+                                try trash(item)
+                                result.trashed += bytes
+                            } else {
+                                try fm.removeItem(at: item)
+                                result.freed += bytes
+                                if target.id == "trash" { result.emptied += bytes }
+                            }
+                            result.removed += 1
+                        } catch {
+                            // Owned by another user, or just gone. Not worth
+                            // failing the whole run over: report and carry on.
+                            result.failed.append(item.lastPathComponent)
+                        }
                     }
                 }
             }

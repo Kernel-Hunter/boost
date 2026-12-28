@@ -36,13 +36,21 @@ enum StrayScan {
         return args
     }
 
-    private static func arguments(of pid: pid_t) -> [String] {
+    static func arguments(of pid: pid_t) -> [String] { parseArguments(startRecord(of: pid)) }
+
+    /// The path the program was found at, which may be a link.
+    static func executable(in buffer: [UInt8]) -> String {
+        String(decoding: buffer.dropFirst(MemoryLayout<Int32>.size).prefix { $0 != 0 }, as: UTF8.self)
+    }
+
+    /// What the kernel keeps about how a process was started.
+    static func startRecord(of pid: pid_t) -> [UInt8] {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var size = 0
         guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return [] }
         var buffer = [UInt8](repeating: 0, count: size)
         guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return [] }
-        return parseArguments(Array(buffer.prefix(size)))
+        return Array(buffer.prefix(size))
     }
 
     private static func folder(of pid: pid_t) -> String? {

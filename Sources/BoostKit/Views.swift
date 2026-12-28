@@ -63,7 +63,7 @@ public enum Tab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .memory:    return "Memory"
-        case .strays:    return "Stray Processes"
+        case .strays:    return "Left Running"
         case .disk:      return "Disk Space"
         }
     }
@@ -79,7 +79,7 @@ public enum Tab: String, CaseIterable, Identifiable {
     var help: String {
         switch self {
         case .memory:    return "Running apps and memory"
-        case .strays:    return "Developer processes left running after their terminal or app closed"
+        case .strays:    return "Programs that kept going after you closed what started them"
         case .disk:      return "What fills your disk, and what can go"
         }
     }

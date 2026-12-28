@@ -28,15 +28,15 @@ public enum DiskSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// One hue per kind, the same in the map, the bar and the list.
+    /// One family, from sea to slate: the greener, the easier to let go of.
     var color: Color {
         switch self {
         case .overview:   return .secondary
-        case .caches:     return .brand
-        case .projects:   return Color(red: 0.35, green: 0.56, blue: 0.95)
-        case .largeFiles: return Color(red: 0.95, green: 0.65, blue: 0.25)
-        case .aiModels:   return Color(red: 0.66, green: 0.48, blue: 0.94)
-        case .apps:       return Color(red: 0.93, green: 0.45, blue: 0.56)
+        case .caches:     return Color(red: 0.18, green: 0.72, blue: 0.60)
+        case .projects:   return Color(red: 0.14, green: 0.64, blue: 0.68)
+        case .largeFiles: return Color(red: 0.50, green: 0.55, blue: 0.66)
+        case .aiModels:   return Color(red: 0.20, green: 0.57, blue: 0.80)
+        case .apps:       return Color(red: 0.32, green: 0.46, blue: 0.74)
         }
     }
 
@@ -109,7 +109,7 @@ struct DiskSpaceView: View {
         }
         .padding(4)
         .boostGlassCapsule()
-        .padding(.top, 14).padding(.bottom, selection.section == .apps ? 12 : 0)
+        .padding(.top, 14)
         .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: selection.section)
     }
 }

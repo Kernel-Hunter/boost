@@ -7,10 +7,18 @@ struct StrayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
             if !engine.survivors.isEmpty { survivorBar }
             content
-                .boostBottomBar { if !engine.items.isEmpty { footer } }
+        }
+        .boostBottomBar {
+            if !engine.items.isEmpty {
+                BoardBar(chosen: engine.selection.isEmpty ? nil : "\(engine.selectedItems.count) chosen, \(fmtBytes(engine.selectedBytes))",
+                         hint: "Click what you want to quit", action: engine.quitting ? "Quitting…" : "Quit", symbol: "xmark.circle",
+                         busy: engine.quitting, go: { engine.confirming = true }) {
+                    let all = engine.selection.count == engine.items.count
+                    Button(all ? "Choose None" : "Choose All") { engine.setAll(!all) }.boostButton()
+                }
+            }
         }
         .boostBackdrop()
         .confirmationDialog(
@@ -34,30 +42,24 @@ struct StrayView: View {
         }
     }
 
-    private var header: some View {
-        ReclaimHeader(
-            symbol: "moon.zzz",
-            value: engine.hasScanned ? fmtBytes(engine.totalBytes) : "-",
-            unit: "held by stray processes",
-            subtitle: subtitle, busy: engine.quitting
-        ) {
-            Button {
-                Task { await engine.scan() }
-            } label: {
-                Label("Rescan", systemImage: "arrow.clockwise").font(.caption)
-            }
-            .buttonStyle(QuietButtonStyle())
-            .disabled(engine.quitting)
+    /// The project it belongs to says more than "node index.js".
+    private var items: [BoardItem] {
+        engine.items.map { item in
+            let project = item.folder.map { ($0 as NSString).lastPathComponent }
+            let home = item.folder == NSHomeDirectory()
+            return BoardItem(id: String(item.id), name: project.map { home ? item.name : "\(item.kind.title) for \($0)" } ?? item.name,
+                             detail: "\(item.name), running for \(Self.age(item.started))"
+                                 + (item.pids.count > 1 ? ", \(item.pids.count) processes" : ""),
+                             bytes: item.bytes, picture: .symbol(item.kind.symbol), path: item.folder)
         }
     }
 
-    private var subtitle: String {
-        if engine.checkFailed { return "Couldn't check just now. Trying again." }
-        if !engine.hasScanned { return "Looking…" }
-        if engine.items.isEmpty { return "Everything running still has a parent." }
-        return engine.selection.isEmpty
-            ? "What started them is gone. Some may be meant to run, so nothing is ticked."
-            : "\(engine.selectedItems.count) selected · \(fmtBytes(engine.selectedBytes))"
+    private static func age(_ date: Date) -> String {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.maximumUnitCount = 1
+        f.allowedUnits = [.day, .hour, .minute]
+        return f.string(from: date, to: Date()) ?? "a while"
     }
 
     private var survivorBar: some View {
@@ -87,142 +89,16 @@ struct StrayView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if engine.items.isEmpty {
             EmptyStateView(
-                symbol: "checkmark.seal", title: "No stray processes",
-                detail: "When an AI agent, MCP server or dev server outlives the terminal or app "
-                    + "that started it, it shows up here with the memory it is still holding."
+                symbol: "checkmark.seal", title: "Nothing left running",
+                detail: "When you close a terminal or an app and something it started keeps going, "
+                    + "it shows up here with the memory it still holds."
             ) { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            List {
-                ForEach(engine.items) { item in
-                    StrayRow(engine: engine, item: item,
-                             share: Double(item.bytes) / Double(max(engine.items.first?.bytes ?? 1, 1)))
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 1)
+            Board(title: "\(fmtBytes(engine.totalBytes)) still held",
+                  subtitle: "What started these is closed, but they kept running. Quit the ones you do not need.",
+                  items: items, selection: Set(engine.selection.map(String.init)), color: DiskSection.projects.color, amount: fmtBytes,
+                  click: { id in engine.items.first { String($0.id) == id }.map(engine.toggle) }) { EmptyView() }
         }
-    }
-
-    private var footer: some View {
-        FloatingBar {
-            Button(engine.selection.count == engine.items.count ? "Select none" : "Select all") {
-                engine.setAll(engine.selection.count != engine.items.count)
-            }
-            .boostButton()
-
-            InfoPill {
-                Text("Services you set up with launchd or Homebrew are never listed.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Button {
-                engine.confirming = true
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "xmark.circle.fill")
-                    Text(engine.quitting ? "Quitting…" : "Quit").fontWeight(.semibold)
-                }
-                .frame(minWidth: 110)
-            }
-            .boostProminentButton()
-            .controlSize(.large)
-            .disabled(engine.selection.isEmpty || engine.quitting)
-        }
-    }
-}
-
-private struct StrayRow: View {
-    @ObservedObject var engine: StrayEngine
-    let item: Stray
-    /// Memory relative to the largest row, for the bar under the figure.
-    let share: Double
-    @StateObject private var hover = RowHover()
-
-    private var age: String {
-        let f = DateComponentsFormatter()
-        f.unitsStyle = .abbreviated
-        f.maximumUnitCount = 1
-        f.allowedUnits = [.day, .hour, .minute]
-        return "running " + (f.string(from: item.started, to: Date()) ?? "")
-    }
-
-    private var processes: String {
-        item.pids.count == 1 ? "pid \(item.id)" : "\(item.pids.count) processes"
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Toggle("", isOn: Binding(
-                get: { engine.selection.contains(item.id) },
-                set: { _ in engine.toggle(item) }
-            ))
-            .labelsHidden().toggleStyle(.checkbox)
-            .accessibilityLabel("Select \(item.name)")
-            .accessibilityValue(fmtBytes(item.bytes))
-
-            Image(systemName: item.kind.symbol)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color.brand)
-                .frame(width: 34, height: 34)
-                .background(Color.brand.opacity(0.13), in: RoundedRectangle(cornerRadius: Radius.small))
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(item.name)
-                        .font(.system(size: 13, weight: .medium))
-                        .lineLimit(1).truncationMode(.middle)
-                    Tag(item.kind.title, Color.brand)
-                }
-                Text([item.folder.map { ($0 as NSString).abbreviatingWithTildeInPath },
-                      age, processes].compactMap { $0 }.joined(separator: " · "))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-                Text(Strays.shortCommand(item.command))
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-
-            Spacer(minLength: 12)
-
-            VStack(alignment: .trailing, spacing: 5) {
-                Text(fmtBytes(item.bytes))
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Capsule().fill(Color.primary.opacity(0.07))
-                    .frame(width: 90, height: 4)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(Color.brand.gradient)
-                            .frame(width: max(4, 90 * share), height: 4)
-                    }
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 11)
-        .boostRow(hovered: hover.on)
-        .padding(.horizontal, 22).padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onHover { hover.on = $0 }
-        .onTapGesture { engine.toggle(item) }
-        .contextMenu {
-            Button(engine.selection.contains(item.id) ? "Untick" : "Tick") { engine.toggle(item) }
-            Button("Copy Command") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(item.command, forType: .string)
-            }
-            if let folder = item.folder {
-                Button("Show Folder in Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: folder)])
-                }
-            }
-        }
-        .help(item.command)
     }
 }

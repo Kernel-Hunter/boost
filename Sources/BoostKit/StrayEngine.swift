@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// State behind the Stray Processes tab. Nothing is ticked for you, nothing is
+/// State behind the Left Running tab. Nothing is ticked for you, nothing is
 /// signalled without a confirm, and a process that ignores the polite request
 /// is reported, not killed, unless you then ask.
 @MainActor

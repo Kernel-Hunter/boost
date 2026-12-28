@@ -9,25 +9,43 @@ import Darwin
 /// that write to your caches.
 struct OpenFiles: Sendable {
     private let paths: [String]          // sorted
-
+    /// The program behind each path.
+    private var holders: [String: String] = [:]
     private var known = true
 
     static let none = OpenFiles(paths: [])
     /// Could not find out, so nothing may be taken for unused.
     static let unknown = OpenFiles(paths: [], known: false)
 
+    /// Programs started in the last ten minutes. A tool at work may be about to
+    /// open files it has not touched yet.
+    private(set) var recent: Set<String> = []
+
+    static func justStarted(_ names: Set<String>) -> OpenFiles {
+        var files = OpenFiles.none
+        files.recent = names
+        return files
+    }
+
     /// True when `path`, or anything in it, is open.
     func isUsed(_ path: String) -> Bool { use(of: path) != nil }
+
+    /// The program that has `path`, or something in it, open.
+    func holder(of path: String) -> String? {
+        use(of: path).map { holders[$0] ?? "another program" }
+    }
+
+    /// The system reports real paths, so those are what to look for.
+    func real(_ path: String) -> String {
+        guard let real = realpath(path, nil) else { return path }
+        defer { free(real) }
+        return String(cString: real)
+    }
 
     /// The open file that makes it so.
     func use(of path: String) -> String? {
         guard known else { return "unknown" }
-        // The system reports real paths, so look for the real one.
-        var path = path
-        if let real = realpath(path, nil) {
-            path = String(cString: real)
-            free(real)
-        }
+        let path = real(path)
         // Everything inside a folder sorts directly after "folder/".
         func first(from key: String) -> String? {
             var low = 0, high = paths.count
@@ -41,8 +59,50 @@ struct OpenFiles: Sendable {
         return first(from: path + "/").flatMap { $0.hasPrefix(path + "/") ? $0 : nil }
     }
 
-    private static func add(_ paths: [String], to found: inout Set<String>) {
-        for path in paths where !path.isEmpty { found.insert(path) }
+    private static func add(_ paths: [String], of name: String, to found: inout [String: String]) {
+        for path in paths where !path.isEmpty && found[path] == nil { found[path] = name }
+    }
+
+    private static func name(_ pid: pid_t) -> String {
+        var buffer = [UInt8](repeating: 0, count: 256)
+        let length = proc_name(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return "another program" }
+        return plainName(String(decoding: buffer.prefix(Int(length)), as: UTF8.self))
+    }
+
+    /// "Comet Helper (Renderer)" is Comet to the person using it.
+    static func plainName(_ name: String) -> String {
+        guard let helper = name.range(of: " Helper"), helper.lowerBound > name.startIndex else { return name }
+        return String(name[..<helper.lowerBound])
+    }
+
+    /// What a program was told to run. A Python or Node tool reads its files
+    /// as it needs them and holds none open, so its folder shows only here. The
+    /// environment is left out: a setting that names a cache is not use of it.
+    private static func start(_ pid: pid_t) -> [String] {
+        let buffer = StrayScan.startRecord(of: pid)
+        // The path it was found at comes first. A virtualenv's python is started
+        // by its bare name, and its real file is far away.
+        return paths(in: [StrayScan.executable(in: buffer)] + StrayScan.parseArguments(buffer)).flatMap { [$0, spelledOut($0)] }
+    }
+
+    /// The full paths among some arguments, `--option=/path` included.
+    static func paths(in arguments: [String]) -> [String] {
+        arguments.compactMap { word in
+            if word.hasPrefix("/") { return word }
+            guard word.hasPrefix("-"), let equals = word.firstIndex(of: "=") else { return nil }
+            let value = word[word.index(after: equals)...]
+            return value.hasPrefix("/") ? String(value) : nil
+        }
+    }
+
+    /// The same path with links in its folder followed. The last part stays as
+    /// it is: a virtualenv's python is a link to one far away.
+    private static func spelledOut(_ path: String) -> String {
+        let whole = path as NSString
+        guard let real = realpath(whole.deletingLastPathComponent, nil) else { return path }
+        defer { free(real) }
+        return (String(cString: real) as NSString).appendingPathComponent(whole.lastPathComponent)
     }
 
     private static func path(_ info: inout vnode_info_path) -> String {
@@ -78,10 +138,15 @@ struct OpenFiles: Sendable {
         var pids = [pid_t](repeating: 0, count: 8192)
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard count > 0 else { return .unknown }
-        var found = Set<String>()
+        var found: [String: String] = [:]
+        var recent: Set<String> = []
+        let justNow = Int(Date().timeIntervalSince1970) - 600
         let one = Int32(MemoryLayout<proc_fdinfo>.stride)
         for pid in pids.prefix(Int(count)) {
-            add(mapped(pid), to: &found)
+            let name = name(pid)
+            if let started = StrayScan.startSec(of: pid), started > justNow { recent.insert(name) }
+            add(mapped(pid), of: name, to: &found)
+            add(start(pid), of: name, to: &found)
             let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
             guard size > 0 else { continue }
             // Room for a few opened since the size was asked for.
@@ -92,9 +157,9 @@ struct OpenFiles: Sendable {
                 var info = vnode_fdinfowithpath()
                 let length = Int32(MemoryLayout<vnode_fdinfowithpath>.size)
                 guard proc_pidfdinfo(pid, fd.proc_fd, PROC_PIDFDVNODEPATHINFO, &info, length) == length else { continue }
-                add([Self.path(&info.pvip)], to: &found)
+                add([Self.path(&info.pvip)], of: name, to: &found)
             }
         }
-        return OpenFiles(paths: found.sorted())
+        return OpenFiles(paths: found.keys.sorted(), holders: found, recent: recent)
     }
 }
