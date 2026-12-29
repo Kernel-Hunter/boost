@@ -22,9 +22,7 @@ It lives in your menu bar, shows what is really using your RAM, pauses apps you 
 
 <br>
 
-<a href="docs/boost-demo.mp4"><img src="docs/images/demo.webp" alt="A short film of Boost: the cause of a slow Mac, freeing memory, processes left running, what fills the disk, and the six themes" width="820"></a>
-
-<sub>Real screens with sample figures. <a href="docs/boost-demo.mp4">Watch it in full quality</a></sub>
+<img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it, the biggest apps and everything that is running" width="820">
 
 </div>
 
@@ -106,11 +104,6 @@ for bug reports, a form for problems and ideas, and Liquid Glass on macOS 26. Ol
 systems get a drawn version of the same look.
 
 ## Screenshots
-
-<p align="center">
-  <img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it, the biggest apps and everything that is running" width="820"><br>
-  <sub><b>Memory</b>: what is using it, and whether that matters</sub>
-</p>
 
 <table>
   <tr>
