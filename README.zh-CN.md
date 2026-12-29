@@ -7,7 +7,7 @@
 # Boost
 
 **一款免费开源的 Mac 内存与磁盘空间工具。**<br>
-它常驻菜单栏，告诉你内存到底被谁占用，可以暂停你暂时不用的应用，并找出可以放心清理的内容。
+它常驻菜单栏，告诉你内存到底被谁占用，可以暂停你暂时不用的应用，并找出可以放心清理的内容。它还能找出关闭终端后仍在运行的开发服务器、MCP 服务器和编程智能体。
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

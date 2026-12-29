@@ -7,7 +7,7 @@
 <h1>Boost</h1>
 
 **A free, open source Mac app for memory and disk space.**<br>
-It shows what is really using your Mac, pauses apps instead of closing them, and finds what is safe to remove.
+It shows what is really using your Mac, pauses apps instead of closing them, and finds what is safe to remove. It also finds dev servers, MCP servers and coding agents still running after you closed their terminal.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
@@ -300,11 +300,11 @@ much easier to track down.
 Translations are welcome, and corrections from native speakers are welcome as
 pull requests. The English README is the source.
 
-To take the screenshots again from the real views, with sample figures instead of
-your own apps and files:
+To draw every picture here and on the website again from the real views, with
+sample figures instead of your own apps and files (needs `ffmpeg`, `cwebp` and Chrome):
 
 ```bash
-swift build && .build/debug/boost --snapshot docs/snapshots --sample
+./Scripts/pictures.sh
 ```
 
 ## For AI agents

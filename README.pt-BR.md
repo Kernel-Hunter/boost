@@ -7,7 +7,7 @@
 # Boost
 
 **Um app de Mac gratuito e de código aberto para memória e espaço em disco.**<br>
-Fica na barra de menus, mostra o que realmente está usando sua RAM, pausa os apps que você não está usando e encontra o que pode ser removido com segurança.
+Fica na barra de menus, mostra o que realmente está usando sua RAM, pausa os apps que você não está usando e encontra o que pode ser removido com segurança. Também encontra servidores de desenvolvimento, servidores MCP e agentes de código que continuam rodando depois que você fecha o terminal.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

@@ -7,7 +7,7 @@
 # Boost
 
 **Eine kostenlose Open-Source-Mac-App für Arbeitsspeicher und Speicherplatz.**<br>
-Sie sitzt in der Menüleiste, zeigt, was deinen RAM wirklich belegt, pausiert Apps, die du gerade nicht brauchst, und findet, was sich gefahrlos löschen lässt.
+Sie sitzt in der Menüleiste, zeigt, was deinen RAM wirklich belegt, pausiert Apps, die du gerade nicht brauchst, und findet, was sich gefahrlos löschen lässt. Außerdem findet sie Entwicklungsserver, MCP-Server und Coding-Agents, die nach dem Schließen des Terminals weiterlaufen.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

@@ -7,7 +7,7 @@
 # Boost
 
 **Бесплатное приложение для Mac с открытым кодом: память и место на диске.**<br>
-Живёт в строке меню, показывает, что на самом деле занимает оперативную память, приостанавливает приложения, которыми вы не пользуетесь, и находит то, что можно безопасно удалить.
+Живёт в строке меню, показывает, что на самом деле занимает оперативную память, приостанавливает приложения, которыми вы не пользуетесь, и находит то, что можно безопасно удалить. Ещё находит серверы разработки, MCP-серверы и агентов для программирования, которые продолжают работать после закрытия терминала.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

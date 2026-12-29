@@ -7,7 +7,7 @@
 # Boost
 
 **تطبيق ماك مجاني ومفتوح المصدر للذاكرة ومساحة القرص.**<br>
-يعمل من شريط القوائم، ويُظهر ما يستهلك ذاكرة RAM فعلاً، ويوقف مؤقتاً التطبيقات التي لا تستخدمها، ويجد ما يمكن حذفه بأمان.
+يعمل من شريط القوائم، ويُظهر ما يستهلك ذاكرة RAM فعلاً، ويوقف مؤقتاً التطبيقات التي لا تستخدمها، ويجد ما يمكن حذفه بأمان. كما يعثر على خوادم التطوير وخوادم MCP ووكلاء البرمجة التي ما زالت تعمل بعد إغلاق الطرفية.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

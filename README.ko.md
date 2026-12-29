@@ -7,7 +7,7 @@
 # Boost
 
 **메모리와 디스크 공간을 위한 무료 오픈 소스 Mac 앱.**<br>
-메뉴 막대에 상주하면서 RAM을 실제로 쓰는 것이 무엇인지 보여 주고, 쓰지 않는 앱을 일시 정지하고, 안전하게 지울 수 있는 것을 찾아 줍니다.
+메뉴 막대에 상주하면서 RAM을 실제로 쓰는 것이 무엇인지 보여 주고, 쓰지 않는 앱을 일시 정지하고, 안전하게 지울 수 있는 것을 찾아 줍니다. 터미널을 닫은 뒤에도 계속 실행 중인 개발 서버, MCP 서버, 코딩 에이전트도 찾아 줍니다.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)

@@ -7,7 +7,7 @@
 # Boost
 
 **Une application Mac gratuite et open source pour la mémoire et l'espace disque.**<br>
-Elle vit dans la barre des menus, montre ce qui utilise vraiment votre RAM, met en pause les apps que vous n'utilisez pas et trouve ce qu'on peut supprimer sans risque.
+Elle vit dans la barre des menus, montre ce qui utilise vraiment votre RAM, met en pause les apps que vous n'utilisez pas et trouve ce qu'on peut supprimer sans risque. Elle trouve aussi les serveurs de développement, serveurs MCP et agents de code qui tournent encore après la fermeture du terminal.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
