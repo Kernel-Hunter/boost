@@ -18,7 +18,9 @@ import Sparkle
 ///   (`SUEnableAutomaticChecks` is on in Info.plist). If a newer version
 ///   exists, Sparkle shows the release notes and an Install button.
 /// - It never installs without a click, until you turn on "Install updates
-///   automatically" in Settings (or tick the same box in Sparkle's window).
+///   by itself" in Settings (or tick the same box in Sparkle's window). Then a
+///   new version goes in as soon as nobody is using Boost, and Boost comes back
+///   in the menu bar.
 ///   `SUAllowsAutomaticUpdates` is on so that choice exists; the default stays off.
 /// - It sends no system profile. `SUEnableSystemProfiling` is never set.
 ///
@@ -53,6 +55,16 @@ private final class UpdateReminders: NSObject, @preconcurrency SPUStandardUserDr
 @MainActor
 private final class UpdateFilter: NSObject, @preconcurrency SPUUpdaterDelegate {
     var known: (@MainActor (String) -> Bool)?
+    var ready: (@MainActor (SUAppcastItem, @escaping () -> Void) -> Void)?
+
+    /// Downloaded and checked. Sparkle alone would wait until Boost quits, and an
+    /// app in the menu bar runs for weeks. It still installs at quitting too.
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        guard let ready else { return false }
+        ready(item, immediateInstallHandler)
+        return true
+    }
 
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
         if updateCheck == .updatesInBackground, known?(item.versionString) == true {
@@ -104,6 +116,10 @@ public final class Updates: ObservableObject {
     /// Set when a check has found a newer version, for the Settings status line.
     @Published public private(set) var availableVersion: String?
 
+    /// Downloaded, and put in place by a restart.
+    @Published public private(set) var readyVersion: String?
+    private var install: (() -> Void)?
+
     private let reminders: UpdateReminders
     private let filter: UpdateFilter
     private var promptedVersions: Set<String> = []
@@ -133,6 +149,11 @@ public final class Updates: ObservableObject {
         guard isAvailable, !isRunning else { return }
         reminders.onUpdate = { [weak self] update in self?.found(update) }
         filter.known = { [weak self] in self?.promptedVersions.contains($0) ?? false }
+        filter.ready = { [weak self] update, install in
+            self?.install = install
+            self?.availableVersion = update.displayVersionString
+            self?.readyVersion = update.displayVersionString
+        }
         controller.startUpdater()
         isRunning = true
 
@@ -154,7 +175,10 @@ public final class Updates: ObservableObject {
             .sink { [weak self] _ in self?.cameForward() }
             .store(in: &watchers)
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
-            MainActor.assumeIsolated { Updates.shared.checkIfStale() }
+            MainActor.assumeIsolated {
+                Updates.shared.installIfQuiet()
+                Updates.shared.checkIfStale()
+            }
         }
         timer?.tolerance = 15
         updater.publisher(for: \.automaticallyChecksForUpdates)
@@ -185,6 +209,48 @@ public final class Updates: ObservableObject {
     private func cameForward() {
         if waiting { waiting = false; controller.checkForUpdates(nil) } else { checkIfStale() }
     }
+
+    // MARK: - Installing by itself
+
+    /// Never while Boost is being looked at or is in the middle of something.
+    nonisolated static func installsNow(ready: Bool, byItself: Bool, inUse: Bool, busy: Bool) -> Bool {
+        ready && byItself && !inUse && !busy
+    }
+
+    private func installIfQuiet() {
+        // A window in the Dock is one you mean to come back to.
+        let inUse = NSApp.isActive || NSApp.windows.contains { ($0.isVisible && $0.styleMask.contains(.titled)) || $0.isMiniaturized }
+            || StatusItemController.shared.isOpen
+        guard Self.installsNow(ready: install != nil, byItself: automaticallyInstalls, inUse: inUse, busy: AddOns.isWorking) else { return }
+        UserDefaults.standard.set(Date(), forKey: Self.quietKey)
+        install?()
+    }
+
+    /// The button in Settings. The window comes back with the new version.
+    public func restartNow() { install?() }
+
+    nonisolated static let quietKey = "updatedQuietlyAt", versionKey = "lastRunVersion", updatedKey = "updatedAt"
+
+    /// Whether this start is the end of an update nobody was looking at. Then the
+    /// window stays away. Asked once, and an update that never finished is forgotten.
+    nonisolated static func cameBackQuietly(store: UserDefaults = .standard, now: Date = Date()) -> Bool {
+        guard let left = store.object(forKey: quietKey) as? Date else { return false }
+        store.removeObject(forKey: quietKey)
+        return abs(now.timeIntervalSince(left)) < 600
+    }
+
+    /// Remembers the version that runs. True when it is not the one before.
+    @discardableResult
+    nonisolated static func noteVersion(_ version: String, store: UserDefaults = .standard, now: Date = Date()) -> Bool {
+        let before = store.string(forKey: versionKey)
+        guard before != version else { return false }
+        store.set(version, forKey: versionKey)
+        guard before != nil else { return false }
+        store.set(now, forKey: updatedKey)
+        return true
+    }
+
+    public var lastUpdated: Date? { UserDefaults.standard.object(forKey: Self.updatedKey) as? Date }
 
     /// Seconds between two checks.
     nonisolated static let interval: TimeInterval = 300

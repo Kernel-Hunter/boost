@@ -454,6 +454,8 @@ public final class Engine: ObservableObject {
     /// Bytes this app's floor has risen by, when that is worth saying.
     func growthOf(_ item: Item) -> UInt64? { growth.growth(of: item.id) }
 
+    /// Quitting wakes what Boost paused, so a restart waits for that as well.
+    var isWorking: Bool { busy != nil || ownPaused.contains { kill($0, 0) == 0 } }
     var pausedItems: [Item] { items.filter(\.isPaused) }
     /// `hidden`: also what a search leaves out, for a shortcut or a rule that
     /// acts on everything ticked and not on what the list shows at the moment.

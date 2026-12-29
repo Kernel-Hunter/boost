@@ -46,13 +46,17 @@ public enum AppWindows {
 
     /// SwiftUI opens the window anyway, at a moment of its own, so it is put
     /// away as soon as it is there. Hidden, not closed: the next click shows it.
-    static func stayInMenuBar(tries: Int = 40) {
+    static func stayInMenuBar(givingBack: Bool = false, tries: Int = 40) {
         if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix(mainID) == true }) {
             window.alphaValue = 0
             // Once SwiftUI has finished putting it up.
-            DispatchQueue.main.async { window.orderOut(nil); window.alphaValue = 1 }
+            DispatchQueue.main.async {
+                window.orderOut(nil); window.alphaValue = 1
+                // An update restarts Boost in front. Whoever was typing elsewhere goes on.
+                if givingBack { NSApp.hide(nil) }
+            }
         } else if tries > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { stayInMenuBar(tries: tries - 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { stayInMenuBar(givingBack: givingBack, tries: tries - 1) }
         }
     }
 

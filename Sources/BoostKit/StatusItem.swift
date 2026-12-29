@@ -36,6 +36,7 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private var item: NSStatusItem?
     private let popover = NSPopover()
+    var isOpen: Bool { popover.isShown }
     private var face: Face?
     private var watchers: Set<AnyCancellable> = []
 

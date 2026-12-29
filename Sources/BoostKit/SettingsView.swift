@@ -321,7 +321,7 @@ public struct BoostSettingsView: View {
                     Explained("Check for updates", "When \(Edition.name) opens and every five minutes.")
                 }
                 Toggle(isOn: $updates.automaticallyInstalls) {
-                    Explained("Install updates by itself", "Downloads new versions and installs them when \(Edition.name) quits, or offers them when you open it.")
+                    Explained("Install updates by itself", "Installs new versions while you are not using \(Edition.name). It restarts in the menu bar.")
                 }
                 .disabled(!updates.automaticallyChecks)
                 HStack {
@@ -332,7 +332,11 @@ public struct BoostSettingsView: View {
                                   + "What you choose here is kept for the first one.")
                     }
                     Spacer()
-                    Button("Check Now") { updates.checkForUpdates() }.disabled(!updates.canCheck)
+                    if updates.readyVersion != nil {
+                        Button("Restart and Update") { updates.restartNow() }
+                    } else {
+                        Button("Check Now") { updates.checkForUpdates() }.disabled(!updates.canCheck)
+                    }
                 }
             }
         }
@@ -354,9 +358,12 @@ public struct BoostSettingsView: View {
     }
 
     private var updateStatus: String {
+        if let ready = updates.readyVersion { return "\(Edition.name) \(ready) is ready to install" }
         if let new = updates.availableVersion { return "\(Edition.name) \(new) is available" }
         guard let last = updates.lastChecked else { return "Not checked yet" }
-        return "Last checked \(last.formatted(.relative(presentation: .named)))"
+        let checked = "Last checked \(last.formatted(.relative(presentation: .named)))"
+        guard let updated = updates.lastUpdated else { return checked }
+        return "Updated \(updated.formatted(.relative(presentation: .named))). \(checked)"
     }
 }
 

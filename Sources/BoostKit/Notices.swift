@@ -26,6 +26,15 @@ public final class Notices: ObservableObject {
         }
     }
 
+    /// After an update nobody saw happen. Says nothing where notifications were
+    /// never allowed: this is not worth asking for them.
+    func updated(to version: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "\(Edition.name) was updated"
+        content.body = "You now have version \(version). It installed by itself."
+        center?.add(UNNotificationRequest(identifier: "updated", content: content, trigger: nil))
+    }
+
     public func ask() {
         center?.requestAuthorization(options: [.alert, .sound]) { _, _ in Task { @MainActor in Notices.shared.look() } }
     }

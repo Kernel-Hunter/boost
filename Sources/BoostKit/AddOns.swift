@@ -47,6 +47,14 @@ public struct SettingsPage: Identifiable {
 public enum AddOns {
     /// Set before the first window opens, like `all`.
     public static var settings: [SettingsPage] = []
+    /// Whether another build is in the middle of something a restart would cut off.
+    public static var working: @MainActor () -> Bool = { false }
+    /// The same for everything together.
+    static var isWorking: Bool {
+        let disk = DiskEngine.shared
+        return working() || Engine.shared.isWorking || disk.scanning || disk.cleaning || LargeFileEngine.shared.scanning
+            || ModelEngine.shared.scanning || ProjectEngine.shared.scanning || UninstallEngine.shared.scanningLeftovers
+    }
     /// Opens the main window on one of the added screens.
     public static func open(_ id: String) { TabSelection.shared.addOn = id; AppWindows.showMain() }
     /// The same for one that is a section of Disk Space.
@@ -158,7 +166,10 @@ public struct BoostScene: Scene {
 @MainActor
 public final class BoostDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        if AppWindows.staysInMenuBar(NSAppleEventManager.shared().currentAppleEvent) { AppWindows.stayInMenuBar() }
+        let quiet = Updates.cameBackQuietly()
+        if quiet || AppWindows.staysInMenuBar(NSAppleEventManager.shared().currentAppleEvent) { AppWindows.stayInMenuBar(givingBack: quiet) }
+        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+           Updates.noteVersion(version), quiet { Notices.shared.updated(to: version) }
         Look.shared.apply()
         Look.shared.applyIcon()
         // Memory use is worth knowing before you go looking for it, so the
