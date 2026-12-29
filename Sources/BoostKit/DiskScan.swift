@@ -174,8 +174,8 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
-                id: "rust-versions", name: "Older Rust versions",
-                detail: "Compilers rustup installed. Your default one and any set for a folder stay. "
+                id: "rust-versions", name: "Extra Rust versions",
+                detail: "Compilers rustup installed beside your default one. Your default one and any set for a folder stay. "
                       + "A project with its own rust-toolchain file downloads the version it names again.",
                 paths: [h.appending(path: ".rustup/toolchains")],
                 regenerates: true),
@@ -307,6 +307,14 @@ public enum DiskScan {
         "Google/Chrome Canary": "Google Chrome Canary", "Microsoft Edge": "Microsoft Edge", "BraveSoftware/Brave-Browser": "Brave Browser",
         "Vivaldi": "Vivaldi", "Chromium": "Chromium", "Arc": "Arc", "com.operasoftware.Opera": "Opera",
     ]
+
+    /// A cache folder itself, a profile with one, or a folder of such profiles.
+    private static func holdsWebCache(_ path: String) -> Bool {
+        let fm = FileManager.default, names = ["Cache", "Code Cache"]
+        func has(_ folder: String) -> Bool { names.contains { fm.fileExists(atPath: folder + "/" + $0) } }
+        if names.contains((path as NSString).lastPathComponent) || has(path) { return true }
+        return ((try? fm.contentsOfDirectory(atPath: path)) ?? []).contains { has(path + "/" + $0) }
+    }
 
     private static func browser(at root: String) -> String? {
         root.range(of: "/Library/Caches/").flatMap { browsers[String(root[$0.upperBound...])] }
@@ -588,7 +596,12 @@ public enum DiskScan {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
         func changed(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: keys))?.contentModificationDate }
         guard let done = changed(root.appending(path: "node_modules/.package-lock.json")) else { return false }
+        // An update rewrites npm's list, and notes from before it then look like
+        // part of the download. So a folder updated later is not vouched for,
+        // and neither is one with anything beside what npm puts there.
         let own: Set<String> = ["package.json", "package-lock.json"]
+        guard let made = (try? fm.attributesOfItem(atPath: folder))?[.creationDate] as? Date, done < made.addingTimeInterval(600),
+              let top = try? fm.contentsOfDirectory(atPath: folder), Set(top).isSubset(of: own.union(["node_modules"])) else { return false }
         var readable = true
         guard let all = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), errorHandler: { _, _ in readable = false; return false }) else { return false }
         for case let url as URL in all where !(all.level == 1 && own.contains(url.lastPathComponent)) {
@@ -628,7 +641,10 @@ public enum DiskScan {
         return used > first.addingTimeInterval(-600)
     }
 
-    private enum Verdict { case remove, leave, inUse }
+    enum Verdict { case remove, leave, inUse }
+
+    /// The last look before removing: only a clear yes counts.
+    static func staysAfterAll(_ verdict: Verdict) -> Bool { verdict != .remove }
 
     /// The one answer to "may this item inside a target go?", asked both when
     /// measuring and when removing, so a row never promises what it will not do.
@@ -677,12 +693,11 @@ public enum DiskScan {
                   let settings = try? String(contentsOfFile: (root as NSString).deletingLastPathComponent + "/settings.toml", encoding: .utf8),
                   settings.contains("default_toolchain") else { return .leave }
             // Settings may leave the platform out: "1.98.1" is "1.98.1-aarch64-apple-darwin".
-            let version = String(name.prefix { $0 != "-" })
+            let version = name.replacingOccurrences(of: #"-(aarch64|x86_64)-apple-darwin$"#, with: "", options: .regularExpression)
             return settings.contains("\"\(version)\"") || settings.contains("\"\(name)\"") ? .leave : .remove
         case "browsers":
             // A profile has these in it. Anything else is left for what it is.
-            guard ["Cache", "Code Cache"].contains(where: { FileManager.default.fileExists(atPath: path + "/" + $0) }),
-                  let app = browser(at: root) else { return .leave }
+            guard holdsWebCache(path), let app = browser(at: root) else { return .leave }
             return belongsToOpenApp(app, running: running) || open.isUsed(root) ? .inUse : .remove
         case "npx", "npx-tools":
             // Decided again each time, so notes written since the scan are seen.
@@ -734,6 +749,19 @@ public enum DiskScan {
         return names[target.id]?.first(where: open.programs.contains)
     }
 
+    /// What to call the reason an item stays.
+    private static func keeper(of item: URL, in root: URL, _ target: CleanupTarget, _ open: OpenFiles) -> String {
+        if let holder = open.holder(of: item.path) { return holder }
+        switch target.id {
+        case "npx", "npx-tools": return open.programs.contains("node") ? "node" : "npx"
+        case "aerials":          return "your wallpaper or screen saver"
+        case "browsers":         return browser(at: root.path) ?? "an open app"
+        default:                 break
+        }
+        if item.lastPathComponent == "com.spotify.client" { return "your offline music in Spotify" }
+        return appName(item.path) ?? "an open app"
+    }
+
     private static func plan(_ target: CleanupTarget, in root: URL, home: URL?, running: Set<String>,
                              openFiles: OpenFiles) -> Plan {
         func contents(_ url: URL) -> [URL] {
@@ -750,21 +778,23 @@ public enum DiskScan {
         }
         for child in contents(root) {
             let name = child.lastPathComponent
+            // Part of this folder has a row of its own: "Google" holds
+            // Chrome's cache, and what other Google apps keep.
+            // By name, since the system may spell the same folder two ways.
+            let inside = root.path + "/" + name + "/"
+            let elsewhere = Set(target.besides.filter { $0.hasPrefix(inside) }.map { $0.dropFirst(inside.count).prefix { $0 != "/" } })
             switch verdict(name, in: root.path, of: target, home: home, running: running, open: openFiles) {
             case .leave: continue
-            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id.hasPrefix("npx") ? (openFiles.programs.contains("node") ? "node" : "npx")
-                : target.id == "aerials" ? "your wallpaper or screen saver" : name == "com.spotify.client" ? "Spotify"
-                : appName(child.path) ?? browser(at: root.path) ?? "an open app")))
+            case .inUse:
+                // What has a row of its own is counted there.
+                let rest = elsewhere.isEmpty ? [child] : contents(child).filter { !elsewhere.contains($0.lastPathComponent[...]) }
+                let by = keeper(of: child, in: root, target, openFiles)
+                plan.held += rest.map { ($0, by) }
             case .remove:
                 if let tool = builder(of: target, in: openFiles) {
                     plan.held.append((child, tool))
                     continue
                 }
-                // Part of this folder has a row of its own: "Google" holds
-                // Chrome's cache, and what other Google apps keep.
-                // By name, since the system may spell the same folder two ways.
-                let inside = root.path + "/" + name + "/"
-                let elsewhere = Set(target.besides.filter { $0.hasPrefix(inside) }.map { $0.dropFirst(inside.count).prefix { $0 != "/" } })
                 if !elsewhere.isEmpty {
                     var rest: [URL] = []
                     for item in contents(child) where !elsewhere.contains(item.lastPathComponent[...]) {
@@ -1003,9 +1033,11 @@ public enum DiskScan {
                     if target.id != "trash", Date().timeIntervalSince(started) > 0.5 {
                         let now = openFiles(), tool = builder(of: target, in: now), apps = running()
                         for item in going {
-                            let opened = part.inside == nil
-                                && verdict(item.url.lastPathComponent, in: root.path, of: target, home: overrideHome, running: apps, open: now) == .inUse
-                            guard let by = tool ?? now.holder(of: item.url.path) ?? (opened ? appName(item.url.path) ?? "an open app" : nil) else { continue }
+                            // Part of a folder goes by what is said of the whole folder.
+                            let asked = part.inside ?? item.url
+                            let said = verdict(asked.lastPathComponent, in: root.path, of: target, home: overrideHome, running: apps, open: now)
+                            let opened = staysAfterAll(said) ? keeper(of: asked, in: root, target, now) : nil
+                            guard let by = tool ?? now.holder(of: item.url.path) ?? opened else { continue }
                             taken.insert(item.url)
                             result.inUse.append(item.url.lastPathComponent)
                             result.held.append(.init(bytes: item.bytes, by: by))

@@ -14,6 +14,11 @@ public enum AppWindows {
     static var openMainWindow: (() -> Void)?
     private static var settings: NSWindow?
 
+    /// False until the main window has been made once.
+    static var canShowMain: Bool {
+        openMainWindow != nil || NSApp.windows.contains { $0.identifier?.rawValue.hasPrefix(mainID) == true }
+    }
+
     public static func showMain(tab: Tab? = nil) {
         if let tab { TabSelection.shared.tab = tab }
         NSApp.activate(ignoringOtherApps: true)

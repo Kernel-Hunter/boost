@@ -158,8 +158,10 @@ public final class BoostDelegate: NSObject, NSApplicationDelegate {
 
     /// A click in the Dock, or opening the app again, while no window shows.
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { AppWindows.showMain() }
-        return hasVisibleWindows
+        // With no window made yet, SwiftUI makes it, and only when told true.
+        guard !hasVisibleWindows, AppWindows.canShowMain else { return true }
+        AppWindows.showMain()
+        return false
     }
 
     /// Boost lives in the menu bar, so closing its window is not quitting it.

@@ -95,6 +95,58 @@ struct CleanupGapTests {
         #expect(!exists(h, ".npm/_npx/plain") && exists(h, ".npm/_npx/memory") && exists(h, ".npm/_npx/deep") && exists(h, ".npm/_npx/half"))
     }
 
+    @Test("Notes older than the last update of the tool are still notes")
+    func updated() throws {
+        let h = try home([])
+        defer { try? fm.removeItem(at: h) }
+        try tool("beside", package: "one", in: h)
+        try tool("within", package: "two", in: h)
+        for (name, notes) in [("beside", "memory.jsonl"), ("within", "node_modules/memory.jsonl")] {
+            let folder = h.appending(path: ".npm/_npx/\(name)")
+            let url = folder.appending(path: notes)
+            try Data(repeating: 7, count: 20_000).write(to: url)
+            try fm.setAttributes([.modificationDate: old.addingTimeInterval(-600)], ofItemAtPath: url.path)
+        }
+        // Updated long after the folder was made.
+        let within = h.appending(path: ".npm/_npx/within")
+        try fm.setAttributes([.creationDate: old.addingTimeInterval(-86_400)], ofItemAtPath: within.path)
+        clean("npx-tools", h)
+        #expect(exists(h, ".npm/_npx/beside/memory.jsonl") && exists(h, ".npm/_npx/within/node_modules/memory.jsonl"))
+    }
+
+    @Test("What changed its answer between looking and removing stays")
+    func changedMind() {
+        #expect(DiskScan.staysAfterAll(.leave) && DiskScan.staysAfterAll(.inUse) && !DiskScan.staysAfterAll(.remove))
+    }
+
+    @Test("An open browser's cache is counted as in use once")
+    func openBrowser() throws {
+        let h = try home(["Library/Caches/Google/Chrome/Default/Cache/c", "Library/Caches/Google/Other/d"])
+        defer { try? fm.removeItem(at: h) }
+        let running: Set<String> = ["com.google.Chrome", "Google Chrome"]
+        let all = DiskScan.targets(home: h).filter { ["app-caches", "browsers"].contains($0.id) }
+        let result = DiskScan.clean(all, home: h, running: running)
+        let one = FolderSize.bytes(of: h.appending(path: "Library/Caches/Google/Other"), links: FolderSize.LinkSet())
+        #expect(result.removed == 0 && result.held.reduce(0) { $0 + $1.bytes } == one * 2)
+    }
+
+    @Test("Browser caches in other shapes are found too")
+    func shapes() throws {
+        let h = try home(["Library/Caches/Vivaldi/Cache/a", "Library/Caches/Arc/User Data/Default/Cache/b"])
+        defer { try? fm.removeItem(at: h) }
+        clean("browsers", h)
+        #expect(!exists(h, "Library/Caches/Vivaldi/Cache") && !exists(h, "Library/Caches/Arc/User Data/Default/Cache"))
+    }
+
+    @Test("A beta set as default without its platform stays")
+    func beta() throws {
+        let h = try home(["1.98.0-beta.2", "1.90.0"].map { ".rustup/toolchains/\($0)-aarch64-apple-darwin/bin/rustc" })
+        defer { try? fm.removeItem(at: h) }
+        try Data("default_toolchain = \"1.98.0-beta.2\"\n".utf8).write(to: h.appending(path: ".rustup/settings.toml"))
+        clean("rust-versions", h)
+        #expect(exists(h, ".rustup/toolchains/1.98.0-beta.2-aarch64-apple-darwin") && !exists(h, ".rustup/toolchains/1.90.0-aarch64-apple-darwin"))
+    }
+
     @Test("A closed browser's web cache is safe, and counted once")
     func browsers() throws {
         let h = try home(["Library/Caches/Comet/Default/Cache/a", "Library/Caches/Comet/Default/Code Cache/b",
