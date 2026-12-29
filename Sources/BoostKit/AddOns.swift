@@ -143,6 +143,7 @@ public final class BoostDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
         if AppWindows.staysInMenuBar(NSAppleEventManager.shared().currentAppleEvent) { AppWindows.stayInMenuBar() }
         Look.shared.apply()
+        Look.shared.applyIcon()
         // Memory use is worth knowing before you go looking for it, so the
         // menu bar item is there whether or not the window is.
         StatusItemController.shared.start()

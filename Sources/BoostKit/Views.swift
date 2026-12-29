@@ -254,14 +254,11 @@ struct Sidebar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Image(systemName: "bolt.fill")
-                    .font(.system(size: 13, weight: .bold)).foregroundStyle(.black)
-                    .frame(width: 26, height: 26)
-                    .background(Color.brandFill, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text(Edition.name)
-                    .font(.system(size: 16, weight: .bold))
+                AppMark()
+                Text(Edition.name).font(.system(size: 17, weight: .bold))
             }
-            .padding(.horizontal, 14)
+            // The middle of the mark sits over the middle of the icons below.
+            .padding(.leading, 12)
             // Room for the window buttons, which sit over the sidebar.
             .padding(.top, 40)
             .padding(.bottom, 20)

@@ -14,6 +14,8 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
 
     /// Everything the item shows. Equal faces mean nothing to redraw.
     struct Face: Equatable {
+        /// Shown as the star, and as this symbol should its picture be missing.
+        static let usual = "memorychip"
         var symbol: String
         var text: String
         var alarming: Bool
@@ -21,7 +23,7 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
 
         @MainActor init(mem: MemStats, paused: Int, always: Bool, processor: Double? = nil, heat: Double? = nil) {
             let percent = Int(mem.pressure * 100)
-            symbol = paused == 0 ? "memorychip" : "pause.circle.fill"
+            symbol = paused == 0 ? Face.usual : "pause.circle.fill"
             // A number that is always there is one you stop seeing, so it shows
             // only when it matters, unless you asked for it.
             text = always || mem.level != .easy || paused > 0 ? "\(percent)%" : ""
@@ -65,7 +67,8 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
         guard new != face, let button = item?.button else { return }
         face = new
         let size = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
-        button.image = NSImage(systemSymbolName: new.symbol, accessibilityDescription: nil)?
+        let mark = new.symbol == Face.usual ? IconChoice.menuBarMark : nil
+        button.image = mark ?? NSImage(systemSymbolName: new.symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(size)
         button.contentTintColor = new.alarming ? .systemRed : nil
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)

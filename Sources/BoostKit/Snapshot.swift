@@ -76,6 +76,7 @@ public enum Snapshot {
                       name: "settings-\(pane.rawValue)-\(label)", scheme: scheme, settle: 0.4, to: directory)
             }
 
+            write(IconPicker().padding(24), size: nil, name: "icon-picker-\(label)", scheme: scheme, settle: 0.4, to: directory)
             write(StarCard(snoozed: false, onStar: {}, onLater: {}, onDismiss: {}, onHover: { _ in }).padding(24),
                   size: nil, name: "star-card-\(label)", scheme: scheme, settle: 0.5, to: directory)
             // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.

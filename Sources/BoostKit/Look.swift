@@ -131,6 +131,17 @@ public final class Look: ObservableObject {
         }
     }
 
+    /// Only a choice is stored, so an app left alone follows its usual icon.
+    @Published var icon = IconChoice.stored(UserDefaults.standard.string(forKey: "appIcon")) {
+        didSet {
+            UserDefaults.standard.set(icon.rawValue, forKey: "appIcon")
+            applyIcon()
+        }
+    }
+
+    /// Nil gives back the icon of the app itself.
+    func applyIcon() { NSApp.applicationIconImage = icon == .standard() ? nil : icon.picture }
+
     func apply() {
         switch appearance {
         case .dark:   NSApp.appearance = NSAppearance(named: .darkAqua)

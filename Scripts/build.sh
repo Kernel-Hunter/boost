@@ -110,7 +110,7 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
 PLIST
 
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$STAGE/Contents/Resources/AppIcon.icns"
-cp -R Resources/ProExamples "$STAGE/Contents/Resources/"
+cp -R Resources/ProExamples Resources/AppIcons "$STAGE/Contents/Resources/"
 
 # Signed with a stable local identity, not ad-hoc ("-"). Ad-hoc signing keys
 # TCC (Accessibility, etc.) to the exact compiled bytes, so every rebuild

@@ -3,12 +3,13 @@ import AppKit
 
 /// The parts of Settings, in the order people look for them.
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, memory, disk, alerts, sleeping, updates
+    case general, look, memory, disk, alerts, sleeping, updates
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .general:  return "General"
+        case .look:     return "Look"
         case .memory:   return "Free Memory"
         case .disk:     return "Disk Cleaning"
         case .alerts:   return "Alerts"
@@ -20,6 +21,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general:  return "gearshape"
+        case .look:     return "paintpalette"
         case .memory:   return "memorychip"
         case .disk:     return "internaldrive"
         case .alerts:   return "bell"
@@ -112,6 +114,7 @@ public struct BoostSettingsView: View {
     @ViewBuilder private var content: some View {
         switch selection.pane {
         case .general:  general
+        case .look:     looks
         case .memory:   memory
         case .disk:     disk
         case .alerts:   alerts
@@ -122,17 +125,20 @@ public struct BoostSettingsView: View {
 
     // MARK: - Panes
 
-    @ViewBuilder private var general: some View {
+    @ViewBuilder private var looks: some View {
         Section {
             Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
             LabeledContent("Theme") { ThemePicker() }
             LabeledContent("Accent color") { AccentPicker() }
-            if AddOns.all.isEmpty {
-                Toggle(isOn: Binding(get: { !hidePro }, set: { hidePro = !$0 })) {
-                    Explained("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.")
-                }
+        }
+        Section {
+            LabeledContent { IconPicker() } label: {
+                Explained("App icon", "For the Dock and this app while it is open. In the Applications folder it stays the same.")
             }
         }
+    }
+
+    @ViewBuilder private var general: some View {
         Section {
             Toggle(isOn: Binding(get: { login.enabled }, set: { login.set($0) })) {
                 Explained("Start at login", "Boost can only record history while it is open.")
@@ -163,6 +169,13 @@ public struct BoostSettingsView: View {
             }
             Toggle(isOn: $engine.resumeOnQuit) {
                 Explained("Resume paused apps when Boost quits", "So nothing is left frozen.")
+            }
+        }
+        if AddOns.all.isEmpty {
+            Section {
+                Toggle(isOn: Binding(get: { !hidePro }, set: { hidePro = !$0 })) {
+                    Explained("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.")
+                }
             }
         }
     }
