@@ -278,7 +278,7 @@ struct DiskOverviewView: View {
     // MARK: Header
 
     private var header: some View {
-        let disk = drive.space ?? (free: 0, total: 0)
+        let disk = drive.space ?? DiskRoom()
         let safe = caches.safeBytes, held = caches.safeHeld
         let groups = groups
         return VStack(alignment: .leading, spacing: 12) {
@@ -310,10 +310,11 @@ struct DiskOverviewView: View {
             .padding(.horizontal, 4).padding(.bottom, 2)
 
             HStack(spacing: 12) {
-                StatCard(style: .ink, symbol: "internaldrive", title: "Used", value: fmtDisk(diskUsed(free: disk.free, total: disk.total)), about: "of \(fmtDisk(disk.total))",
-                         detail: "\(fmtDisk(disk.free)) free") {
-                    DotGrid(share: disk.total == 0 ? 0 : 1 - Double(disk.free) / Double(disk.total), color: .paper)
+                StatCard(style: .ink, symbol: "internaldrive", title: "Used", value: fmtDisk(disk.used), about: "of \(fmtDisk(disk.total))" + (disk.clears ? ", \(fmtDisk(disk.free)) free" : ""),
+                         detail: disk.note ?? "\(fmtDisk(disk.free)) free") {
+                    DotGrid(share: disk.share, color: .paper)
                 }
+                .help(disk.explained)
                 .boostArrive(0)
                 StatCard(style: .accent, symbol: "sparkles", title: "Safe to clean", value: caches.scanning && safe + held == 0 ? "…" : fmtSize(safe + held),
                          about: held > 0 ? "\(fmtSize(safe)) now" : nil,

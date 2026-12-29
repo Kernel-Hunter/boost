@@ -9,7 +9,7 @@ import Darwin
 @MainActor
 final class DiskSpaceWatch: ObservableObject {
     static let shared = DiskSpaceWatch()
-    @Published fileprivate(set) var space: (free: UInt64, total: UInt64)?
+    @Published fileprivate(set) var space: DiskRoom?
 }
 
 @MainActor
@@ -68,7 +68,7 @@ public final class Engine: ObservableObject {
     @Published private(set) var findings: [Diagnosis.Finding] = []
     /// Free space on the startup disk, read once a minute: asking is slow enough
     /// to be felt when a view does it on every redraw.
-    private(set) var diskSpace: (free: UInt64, total: UInt64)? {
+    private(set) var diskSpace: DiskRoom? {
         willSet { tell() }
         didSet { DiskSpaceWatch.shared.space = diskSpace }
     }
@@ -782,7 +782,7 @@ public final class Engine: ObservableObject {
 #if DEBUG
 extension Engine {
     func sample(mem: MemStats, items: [Item], processor: Double, chip: ChipReading, history: LongHistory,
-                findings: [Diagnosis.Finding], disk: (free: UInt64, total: UInt64)) {
+                findings: [Diagnosis.Finding], disk: DiskRoom) {
         self.mem = mem
         self.items = items
         self.processor = processor

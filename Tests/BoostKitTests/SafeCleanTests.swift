@@ -206,6 +206,17 @@ struct SafeCleanTests {
         #expect(diskUsed(free: 0, total: 0) == 0 && diskUsed(free: 9, total: 5) == 0)
     }
 
+    @Test("What macOS can clear counts as used, and is explained when it is worth a line")
+    func clearable() {
+        let room = DiskRoom(free: 639_158_739_124, total: 994_610_155_520, clearable: 22_242_291_892)
+        #expect(room.used == 377_693_708_288)
+        #expect(fmtDisk(room.used) == "378 GB" && room.note == "macOS can free 22 GB")
+        let little = DiskRoom(free: 163_600_000_000, total: 494_380_000_000, clearable: 400_000_000)
+        #expect(fmtDisk(little.used) == "330 GB" && little.note == nil)
+        #expect(DiskRoom().used == 0 && DiskRoom().share == 0)
+        #expect(DiskRoom(free: 9, total: 5, clearable: 2_000_000_000).used == 0)
+    }
+
     @Test("A window on another desktop or in full screen counts, one that is only kept in memory does not")
     func windows() {
         #expect(WindowPlaces.isOpen(spaces: [7], onScreen: false, current: [1]))

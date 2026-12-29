@@ -173,7 +173,7 @@ public struct MenuBarContent: View {
                 .keyboardShortcut("o", modifiers: .command)
             if let disk = engine.diskSpace {
                 Text("\(fmtDisk(disk.free)) free")
-                    .help("\(fmtDisk(diskUsed(free: disk.free, total: disk.total))) used of \(fmtDisk(disk.total))")
+                    .help(disk.explained)
                     .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
                     .lineLimit(1).fixedSize()
                     .padding(.leading, 4)
@@ -291,13 +291,14 @@ struct PopoverRow: View {
 /// shows: it counts purgeable space as available, which is what you can
 /// actually use rather than the raw number.
 enum StartupVolume {
-    static func space() -> (free: UInt64, total: UInt64)? {
+    static func space() -> DiskRoom? {
         let url = URL(fileURLWithPath: "/")
         guard let values = try? url.resourceValues(forKeys: [
-            .volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey,
+            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey, .volumeTotalCapacityKey,
         ]), let free = values.volumeAvailableCapacityForImportantUsage,
             let total = values.volumeTotalCapacity, total > 0 else { return nil }
-        return (UInt64(max(0, free)), UInt64(total))
+        let plain = UInt64(max(0, values.volumeAvailableCapacity ?? 0)), all = max(plain, UInt64(max(0, free)))
+        return DiskRoom(free: all, total: UInt64(total), clearable: plain == 0 ? 0 : all - plain)
     }
 }
 

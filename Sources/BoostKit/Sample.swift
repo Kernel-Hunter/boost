@@ -65,7 +65,7 @@ enum Sample {
                                         detail: "3.40 GB in 24 processes. Pausing it frees the processor and keeps your tabs.",
                                         fix: nil, serious: busy)
         Engine.shared.sample(mem: mem, items: items, processor: busy ? 0.46 : 0.12, chip: chip, history: day(peak: busy ? 0.86 : 0.8),
-                             findings: busy && !freed ? [finding] : [], disk: (size(312), size(994)))
+                             findings: busy && !freed ? [finding] : [], disk: DiskRoom(free: size(312), total: size(994), clearable: size(18)))
         Engine.shared.lastReport = nil
     }
 

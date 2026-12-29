@@ -448,7 +448,7 @@ struct MemoryTop: View {
 
     var body: some View {
         let mem = engine.mem
-        let disk = engine.diskSpace ?? (free: 0, total: 0)
+        let disk = engine.diskSpace ?? DiskRoom()
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
@@ -497,10 +497,12 @@ struct MemoryTop: View {
                     DotGrid(share: mem.pressure, color: .black)
                 }
                 .boostArrive(3)
-                StatCard(symbol: "internaldrive", title: "Disk used", value: fmtDisk(diskUsed(free: disk.free, total: disk.total)), about: "of \(fmtDisk(disk.total))",
-                         detail: "\(fmtDisk(disk.free)) free") {
-                    MiniMeter(share: disk.total == 0 ? 0 : 1 - Double(disk.free) / Double(disk.total))
+                StatCard(symbol: "internaldrive", title: "Disk used", value: fmtDisk(disk.used), about: "of \(fmtDisk(disk.total))",
+                         detail: disk.note ?? "\(fmtDisk(disk.free)) free") {
+                    // The line needs the room the bar would take.
+                    if disk.note == nil { MiniMeter(share: disk.share) }
                 }
+                .help(disk.explained)
                 .boostArrive(4)
             }
 

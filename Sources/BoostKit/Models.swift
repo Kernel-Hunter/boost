@@ -212,6 +212,26 @@ public func diskUsed(free: UInt64, total: UInt64) -> UInt64 {
     return whole(total) > whole(free) ? (whole(total) - whole(free)) * gb : 0
 }
 
+/// The startup disk. `free` is Finder's figure and counts what macOS clears by
+/// itself. `used` counts that as used, the way other disk apps do, so the two
+/// overlap by `clearable`, and a line says so.
+struct DiskRoom: Equatable, Sendable {
+    var free: UInt64 = 0, total: UInt64 = 0, clearable: UInt64 = 0
+
+    /// Too little to explain. Then used and free add up as written.
+    var clears: Bool { clearable >= 1_000_000_000 }
+    var used: UInt64 {
+        guard clears, total > free else { return diskUsed(free: free, total: total) }
+        return min(total, total - free + clearable)
+    }
+    var share: Double { total == 0 ? 0 : Double(min(used, total)) / Double(total) }
+    var note: String? { clears ? "macOS can free \(fmtDisk(clearable))" : nil }
+    var explained: String {
+        "\(fmtDisk(used)) used of \(fmtDisk(total)), \(fmtDisk(free)) free"
+            + (clears ? ". \(fmtDisk(clearable)) counts as both: macOS frees it by itself when space is needed, so Finder calls it free." : "")
+    }
+}
+
 public func fmtDisk(_ bytes: UInt64) -> String {
     let gb = Double(bytes) / 1_000_000_000
     if gb < 1 { return fmtSize(bytes) }

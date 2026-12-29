@@ -75,17 +75,20 @@ private struct PanelDisk: View {
         VStack(alignment: .leading, spacing: 12) {
             if let space = drive.space {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(fmtDisk(diskUsed(free: space.free, total: space.total))).font(.boostValue).monospacedDigit()
+                    Text(fmtDisk(space.used)).font(.boostValue).monospacedDigit()
                     Text("used of \(fmtDisk(space.total)), \(fmtDisk(space.free)) free").font(.system(size: 12)).foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.primary.opacity(0.1))
-                        Capsule().fill(Color.sky1).frame(width: max(8, geo.size.width * CGFloat(space.total - min(space.free, space.total)) / CGFloat(max(1, space.total))))
+                        Capsule().fill(Color.sky1).frame(width: max(8, geo.size.width * CGFloat(space.share)))
                     }
                 }
                 .frame(height: 8).accessibilityHidden(true)
+                if let note = space.note {
+                    Text("\(note) by itself").font(.system(size: 11)).foregroundStyle(.secondary).help(space.explained)
+                }
             }
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
