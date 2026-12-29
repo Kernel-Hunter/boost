@@ -99,7 +99,7 @@
   if (pop) {
     const kinds = ["App", "Wired", "Compressed", "Cached", "Free", "Other"];
     const states = [
-      { pct: 83, used: 13.4, split: [7.2, 2.3, 3.9, 1.6, 0.3, 0.7], apps: ["3.40 GB", "2.60 GB", "1.30 GB", "492 MB"], text: "Getting busy" },
+      { pct: 84, used: 13.4, split: [7.2, 2.3, 3.9, 1.6, 0.3, 0.7], apps: ["3.40 GB", "2.60 GB", "1.30 GB", "492 MB"], text: "Getting busy" },
       { pct: 76, used: 12.3, split: [6.5, 2.3, 3.5, 1.5, 1.5, 0.7], apps: ["2.90 GB", "2.30 GB", "1.00 GB", "492 MB"], text: "Running normally" }
     ];
     const btn = $("#freeBtn"), label = $("span", btn), result = $("#popResult");
