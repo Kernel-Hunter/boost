@@ -41,7 +41,8 @@ public final class ModelEngine: ObservableObject {
 
     // MARK: - Scanning
 
-    /// Only ever called from a button, or to refresh the list after a move.
+    /// Looks only in the folders these tools keep in your home, which macOS does
+    /// not ask about, so the overview can call it on opening.
     public func scan(keeping kept: Set<String> = []) {
         scanTask?.cancel()
         scanning = true

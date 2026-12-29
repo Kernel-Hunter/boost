@@ -53,6 +53,9 @@ public final class LargeFileEngine: ObservableObject {
         minMB = Self.sizeChoices.contains(saved) ? saved : 250
     }
 
+    /// Set once someone asked for this scan, so the overview can repeat it.
+    nonisolated static let askedKey = "diskScanAll"
+
     public var hasScanned: Bool { lastScan != nil }
     public var minBytes: UInt64 { UInt64(minMB) * 1_048_576 }
 
@@ -67,6 +70,7 @@ public final class LargeFileEngine: ObservableObject {
     public func scan() {
         // A new scan supersedes the running one (the size changed). The old
         // task is told to stop and its late result ignored.
+        UserDefaults.standard.set(true, forKey: Self.askedKey)
         scanTask?.cancel()
         scanning = true
         let minBytes = self.minBytes

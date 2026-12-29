@@ -407,3 +407,23 @@ struct FolderMeasureTests {
         #expect(FolderSize.measure(dir, isCancelled: { true }).cancelled)
     }
 }
+
+@Suite("What the overview measures by itself")
+struct OverviewScanTests {
+    @Test("Everything but large files, which macOS may ask about")
+    func first() {
+        #expect(DiskOverviewView.measured(filesAllowed: false) == [.caches, .projects, .aiModels, .apps])
+    }
+
+    @Test("Large files too, once they were asked for")
+    func later() {
+        #expect(DiskOverviewView.measured(filesAllowed: true) == [.caches, .projects, .largeFiles, .aiModels, .apps])
+    }
+
+    @Test("A kind that was never measured is offered, not left out")
+    func offered() {
+        #expect(DiskOverviewView.offersFiles(measured: false, scanning: false))
+        #expect(!DiskOverviewView.offersFiles(measured: false, scanning: true))
+        #expect(!DiskOverviewView.offersFiles(measured: true, scanning: false))
+    }
+}

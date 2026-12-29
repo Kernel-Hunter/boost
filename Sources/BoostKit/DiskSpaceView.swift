@@ -151,15 +151,24 @@ struct DiskOverviewView: View {
     @ObservedObject private var models = ModelEngine.shared
     @ObservedObject private var apps = UninstallEngine.shared
     @ObservedObject private var history = CleanHistory.shared
-    /// Large files and models are read only once you ask: macOS may put up a
-    /// permission prompt for Downloads and Documents. After that, on opening.
-    @AppStorage("diskScanAll") private var scanAll = false
+    /// Large files are read only once you ask: macOS may put up a permission
+    /// prompt for Downloads and Documents. After that, on opening.
+    @AppStorage(LargeFileEngine.askedKey) private var scanAll = false
+
+    /// What is measured on opening the overview.
+    nonisolated static func measured(filesAllowed: Bool) -> [DiskSection] {
+        DiskSection.allCases.filter { $0 != .overview && ($0 != .largeFiles || filesAllowed) }
+    }
+
+    /// Whether to say that large files are missing from the picture.
+    nonisolated static func offersFiles(measured: Bool, scanning: Bool) -> Bool { !measured && !scanning }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 header
                 if caches.scheduledCleanWaiting { firstScheduled }
+                if Self.offersFiles(measured: files.hasScanned, scanning: files.scanning) { offerFiles }
                 map
                 HStack(alignment: .top, spacing: 12) {
                     startHere.frame(maxHeight: .infinity, alignment: .top)
@@ -183,17 +192,19 @@ struct DiskOverviewView: View {
     }
 
     private func start() {
-        if caches.lastScan == nil { caches.scan() }
-        if projects.lastScan == nil { projects.scan() }
-        if apps.apps.isEmpty { apps.load() }
-        if scanAll {
-            if models.lastScan == nil { models.scan() }
-            if files.lastScan == nil { files.scan() }
+        for section in Self.measured(filesAllowed: scanAll) {
+            switch section {
+            case .overview:   break
+            case .caches:     if caches.lastScan == nil { caches.scan() }
+            case .projects:   if projects.lastScan == nil { projects.scan() }
+            case .largeFiles: if files.lastScan == nil { files.scan() }
+            case .aiModels:   if models.lastScan == nil { models.scan() }
+            case .apps:       if apps.apps.isEmpty { apps.load() }
+            }
         }
     }
 
     private func scanEverything() {
-        scanAll = true
         caches.scan()
         projects.scan()
         models.scan()
@@ -259,7 +270,7 @@ struct DiskOverviewView: View {
                 }
                 .boostButton().controlSize(.large)
                 .disabled(scanning)
-                .help("Also looks at large files and AI models. macOS may ask to allow your folders.")
+                .help("Measures everything again, large files too. macOS may ask to allow your folders.")
                 Button { caches.confirmingSafe = true } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "sparkles")
@@ -329,7 +340,7 @@ struct DiskOverviewView: View {
     private func state(_ section: DiskSection) -> String {
         switch section {
         case .largeFiles where files.lastScan == nil, .aiModels where models.lastScan == nil:
-            return files.scanning || models.scanning ? "Measuring…" : "Not scanned"
+            return (section == .largeFiles ? files.scanning : models.scanning) ? "Measuring…" : "Not measured"
         default:
             return scanning ? "Measuring…" : "Nothing found"
         }
@@ -369,6 +380,24 @@ struct DiskOverviewView: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .boostSurface(cornerRadius: Radius.large)
+    }
+
+    private var offerFiles: some View {
+        HStack(spacing: 12) {
+            Image(systemName: DiskSection.largeFiles.symbol).font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(DiskSection.largeFiles.color)
+                .frame(width: 32, height: 32)
+                .background(DiskSection.largeFiles.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Large files are not measured yet").font(.system(size: 13, weight: .semibold))
+                Text("They are in your own folders, so macOS may ask you to allow Boost to look.")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button("Measure Large Files") { files.scan() }.boostButton()
+        }
+        .padding(12)
         .boostSurface(cornerRadius: Radius.large)
     }
 
