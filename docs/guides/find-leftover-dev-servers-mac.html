@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to find dev servers and MCP servers left running on a Mac | Boost</title>
+<meta name="description" content="Terminal commands that find dev servers, MCP servers and coding agents still running after their terminal is gone, and how to stop them safely.">
+<link rel="canonical" href="https://kernel-hunter.github.io/boost/guides/find-leftover-dev-servers-mac.html">
+<meta property="og:url" content="https://kernel-hunter.github.io/boost/guides/find-leftover-dev-servers-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Boost">
+<meta property="og:title" content="How to find dev servers and MCP servers left running on a Mac | Boost">
+<meta property="og:description" content="Terminal commands that find dev servers, MCP servers and coding agents still running after their terminal is gone, and how to stop them safely.">
+<meta property="og:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1280">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to find dev servers and MCP servers left running on a Mac | Boost">
+<meta name="twitter:description" content="Terminal commands that find dev servers, MCP servers and coding agents still running after their terminal is gone, and how to stop them safely.">
+<meta name="twitter:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta name="theme-color" content="#080c0b">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How to find dev servers and MCP servers left running on a Mac",
+  "description": "Terminal commands that find dev servers, MCP servers and coding agents still running after their terminal is gone, and how to stop them safely.",
+  "datePublished": "2026-12-29",
+  "dateModified": "2026-12-29",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Karim Masmoudi",
+    "url": "https://github.com/Kernel-Hunter"
+  },
+  "image": "https://kernel-hunter.github.io/boost/images/social-preview.png",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://kernel-hunter.github.io/boost/guides/find-leftover-dev-servers-mac.html"
+  }
+}
+</script>
+<link rel="icon" href="../assets/img/icon.png">
+<link rel="apple-touch-icon" href="../assets/img/icon.png">
+<link rel="preload" href="../assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/guides.css">
+<script>document.documentElement.classList.add('js');</script>
+<script src="../assets/js/site.js" defer></script>
+</head>
+<body class="guide-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2 4.6 13.5h5.6L9.6 22l9.1-11.9h-5.8L13.4 2Z" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6a2 2 0 0 0-2 2v6.5A2.5 2.5 0 0 0 6.5 14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L9.2 4.1a.8.8 0 0 0-1.2.7Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></symbol>
+</svg>
+
+<header class="menubar" id="top">
+  <div class="wrap"><div class="menubar-inner rim">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span><i></i><i></i></span></button>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="../#disk">Disk map</a>
+      <a href="../#number">Memory</a>
+      <a href="../#pause">Pause</a>
+      <a href="../#history">History</a>
+      <a href="../#app">The app</a>
+      <a href="./" aria-current="page">Guides</a>
+    </nav>
+    <a class="btn btn-main" href="../#install">Install</a>
+  </div></div>
+</header>
+
+<div class="silk" aria-hidden="true"></div>
+
+<main id="main">
+<div class="article-wrap">
+  <div class="wrap article">
+    <header class="a-head">
+      <div class="a-meta"><p class="eyebrow">Guide</p><p class="byline">By Karim Masmoudi, published 29 December 2026</p></div>
+      <h1>How to find dev servers and MCP servers left running on a Mac</h1>
+    </header>
+    <div class="prose">
+<p class="short">Run <code>lsof -nP -iTCP -sTCP:LISTEN</code> to see every program waiting on a network port, then use the script below to find the ones whose terminal is gone. Read each line before you stop it with <code>kill</code>.</p>
+
+<h2>Why they are still there</h2>
+<p>Closing a terminal window normally stops what runs in it. A process survives when it was started detached or in the background, often by an editor or a coding agent that then exited. macOS gives it a new parent, launchd, with process ID 1.</p>
+
+<h2>See what is listening on a port</h2>
+<p>Dev servers wait on a port, so this finds most of them. MCP servers that talk over standard input do not appear here.</p>
+<pre tabindex="0"><code>lsof -nP -iTCP -sTCP:LISTEN</code></pre>
+
+<h2>Find the ones that lost their terminal</h2>
+<p>This script lists your processes that have parent ID 1, have no terminal, are not background jobs that launchd was asked to run, and are not part of an app. It only reads; it stops nothing. Save it as <code>leftovers.sh</code> and run <code>sh leftovers.sh</code>.</p>
+<pre tabindex="0"><code>managed=$(launchctl list | awk '$1 ~ /^[0-9]+$/ {printf "%s ", $1}')
+ps -axo pid=,ppid=,uid=,tty=,rss=,etime=,command= |
+  awk -v me="$(id -u)" -v skip="$managed" '
+    BEGIN { n = split(skip, a); for (i = 1; i &lt;= n; i++) job[a[i]] = 1 }
+    $2 == 1 &amp;&amp; $3 == me &amp;&amp; $4 == "??" &amp;&amp; !($1 in job) &amp;&amp; ($0 !~ /\.app\// || $0 ~ /Python\.app\//) &amp;&amp;
+    tolower($0) ~ /node|bun|deno|python|ruby|uvicorn|vite|mcp|claude|codex|gemini|aider|opencode/ {
+      printf "%s\t%d MB\t%s\t", $1, $5/1024, $6
+      for (i = 7; i &lt;= NF; i++) printf "%s ", $i
+      print ""
+    }'</code></pre>
+<p>Each line shows the process ID, memory, running time and command. The list of names is short on purpose. Add your own language to it if you use another one.</p>
+
+<h2>Check before you stop one</h2>
+<p>Replace <code>1234</code> with a process ID from the list. The first command prints the folder it was started in, the second the port it holds.</p>
+<pre tabindex="0"><code>lsof -a -p 1234 -d cwd -Fn
+lsof -nP -a -p 1234 -iTCP -sTCP:LISTEN</code></pre>
+<p>Some things run without a terminal on purpose, such as a server you started with <code>nohup</code>, a process manager like PM2, or a Gradle daemon. Leave those alone.</p>
+
+<h2>Stop it</h2>
+<pre tabindex="0"><code>kill 1234</code></pre>
+<p><code>kill</code> asks the process to close, so it can clean up. Use <code>kill -9 1234</code> only if it is still there after a few seconds, because it gets no chance to save anything.</p>
+
+<div class="note">
+<p>Boost does this check for you. Its Left Running screen lists dev servers, MCP servers and coding agents that outlived their terminal, with the memory each one holds, and quits only the ones you choose.</p>
+<p>Boost is free and open source (GPL-3.0), and not notarized by Apple. Installing with Homebrew avoids the first-launch block; see <a href="../#install">Install</a> on the home page.</p>
+</div>
+<aside class="related" aria-label="More guides"><h2>More guides</h2><ul><li><a href="what-is-using-my-mac-memory.html">What is using my Mac's memory? How to find out</a></li><li><a href="how-to-free-up-ram-on-mac.html">How to free up RAM on a Mac: what works and what does not</a></li><li><a href="where-ai-models-are-stored-on-mac.html">Where AI models are stored on a Mac</a></li></ul><p><a href="index.html">All guides</a></p></aside>
+    </div>
+    <section class="callout" aria-labelledby="cta-title">
+      <h2 id="cta-title">Install Boost</h2>
+      <p class="callout-text">Free and open source, installed with Homebrew.</p>
+      <div class="hero-actions">
+        <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
+            <code>brew install --cask kernel-hunter/boost/boost</code>
+            <span class="copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-label>Copy</span></span>
+          </button>
+        <a class="link" href="../#install">Other ways to install</a>
+      </div>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <p>Built by Karim Masmoudi. This website has no cookies, no analytics and no third-party requests.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Kernel-Hunter/boost#readme" target="_blank" rel="noopener">README</a>
+      <a href="./">Guides</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
