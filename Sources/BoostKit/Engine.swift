@@ -294,6 +294,7 @@ public final class Engine: ObservableObject {
     }
 
     public func refresh() {
+        guard !RenderMode.sample else { return }
         // The first figures are drawn even behind another window, so it never
         // comes up empty.
         seen = look() || processor == nil || chip == ChipReading()
@@ -703,3 +704,19 @@ public final class Engine: ObservableObject {
         Lease.write([])
     }
 }
+
+#if DEBUG
+extension Engine {
+    func sample(mem: MemStats, items: [Item], processor: Double, chip: ChipReading, history: LongHistory,
+                findings: [Diagnosis.Finding], disk: (free: UInt64, total: UInt64)) {
+        self.mem = mem
+        self.items = items
+        self.processor = processor
+        self.chip = chip
+        longHistory = history
+        self.findings = findings
+        diskSpace = disk
+        selection = Set(items.filter { $0.category == .app }.map(\.id))
+    }
+}
+#endif

@@ -94,3 +94,15 @@ enum CleanSchedule: String, CaseIterable, Identifiable {
         return now.timeIntervalSince(last) >= days * 86_400
     }
 }
+
+#if DEBUG
+extension CleanHistory {
+    func sample(_ entries: [CleanLog.Entry]) {
+        // Only on the screen. The real log on disk is not touched.
+        var sample = CleanLog()
+        sample.replace(entries)
+        log = sample
+    }
+}
+extension CleanLog { mutating func replace(_ entries: [Entry]) { self.entries = entries } }
+#endif

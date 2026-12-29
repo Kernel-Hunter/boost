@@ -63,6 +63,18 @@ public enum Theme: String, CaseIterable, Identifiable, Sendable {
     func card(dark: Bool) -> NSColor {
         dark ? Self.color(cloth.base + cloth.light * 0.062) : Self.color(SIMD3(repeating: 0.955) + cloth.light * 0.045)
     }
+    /// The colour that goes with it.
+    var accent: Accent {
+        switch self {
+        case .silk:     .mint
+        case .midnight: .sky
+        case .forest:   .lime
+        case .plum:     .rose
+        case .ember:    .amber
+        case .graphite: .coral
+        }
+    }
+
     var swatch: [Color] { [Color(nsColor: Self.color(cloth.base + cloth.light * 0.42)), Color(nsColor: Self.color(cloth.base))] }
 }
 
@@ -101,6 +113,12 @@ public final class Look: ObservableObject {
             Look.currentTheme = theme
             UserDefaults.standard.set(theme.rawValue, forKey: "theme")
         }
+    }
+
+    /// The theme with its own colour. Another one can be picked after it.
+    func choose(_ theme: Theme) {
+        self.theme = theme
+        accent = theme.accent
     }
 
     /// Changes whenever anything that is already drawn has to be drawn again.
@@ -280,6 +298,8 @@ extension EnvironmentValues {
 private struct ClothImage: View {
     let cloth: Cloth
     let soft: Bool
+    // Colours are read, not handed in, so without this a new look goes unseen.
+    @ObservedObject private var look = Look.shared
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -387,6 +407,8 @@ struct Frost: ViewModifier {
 /// white has no edge.
 struct Lift<S: Shape>: View {
     let shape: S
+    // Colours are read, not handed in, so without this a new look goes unseen.
+    @ObservedObject private var look = Look.shared
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -558,18 +580,20 @@ struct MiniMeter: View {
 
 /// The main thing to do on a screen: the accent colour with black text.
 struct AccentButtonStyle: ButtonStyle {
-    var color: Color = .brandFill
+    /// The accent, when nothing else is asked for.
+    var color: Color?
     func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, color: color) }
 
     private struct Face: View {
         let configuration: ButtonStyle.Configuration
-        let color: Color
+        let color: Color?
+        @ObservedObject private var look = Look.shared
         @StateObject private var hover = RowHover()
         @Environment(\.isEnabled) private var enabled
         @Environment(\.controlSize) private var size
 
         var body: some View {
-            let shape = Capsule()
+            let shape = Capsule(), color = color ?? .brandFill
             configuration.label
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(enabled ? AnyShapeStyle(Color.black) : AnyShapeStyle(.secondary))
@@ -643,11 +667,11 @@ struct ThemePicker: View {
             ForEach(Theme.allCases) { theme in
                 let on = look.theme == theme
                 let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                Button { look.theme = theme } label: {
+                Button { look.choose(theme) } label: {
                     VStack(spacing: 5) {
                         shape.fill(LinearGradient(colors: theme.swatch, startPoint: .topTrailing, endPoint: UnitPoint(x: 0.35, y: 0.8)))
                             .frame(width: 84, height: 48)
-                            .overlay(alignment: .bottomLeading) { Capsule().fill(look.accent.solid).frame(width: 26, height: 5).padding(8) }
+                            .overlay(alignment: .bottomLeading) { Capsule().fill(theme.accent.solid).frame(width: 26, height: 5).padding(8) }
                             .overlay(shape.strokeBorder(Color.primary.opacity(on ? 0.95 : 0.16), lineWidth: on ? 2 : 1))
                         Text(theme.title).font(.system(size: 11, weight: on ? .semibold : .regular))
                     }
@@ -666,6 +690,8 @@ struct ThemePicker: View {
 /// where it does not. Inside a glass bar it is always the stand-in: glass is
 /// never put on glass.
 struct ControlGlass<S: InsettableShape>: ViewModifier {
+    // Colours are read, not handed in, so without this a new look goes unseen.
+    @ObservedObject private var look = Look.shared
     let shape: S
     var lit = false
     var tint: Color?

@@ -23,7 +23,7 @@ public enum Snapshot {
         NSApp.setActivationPolicy(.accessory)
         // The render borrows a few settings. They are put back before exit so
         // running it on your own Mac does not change your preferences.
-        let borrowed = ["firstRunDismissed", "projectCutoffDays", "historyRange", "selectedTab", "diskSection"]
+        let borrowed = ["firstRunDismissed", "projectCutoffDays", "historyRange", "selectedTab", "diskSection", "askedAboutLook"]
         let original = borrowed.map { ($0, UserDefaults.standard.object(forKey: $0)) }
         func restoreSettings() {
             for (key, value) in original {
@@ -37,6 +37,15 @@ public enum Snapshot {
         UserDefaults.standard.set(30, forKey: "projectCutoffDays")
         // Screenshots show the short range until a Mac has a day of readings.
         UserDefaults.standard.set(HistoryRange.twoHours.rawValue, forKey: "historyRange")
+
+        #if DEBUG
+        if CommandLine.arguments.contains("--sample") {
+            UserDefaults.standard.set(HistoryRange.day.rawValue, forKey: "historyRange")
+            Sample.write(to: directory)
+            restoreSettings()
+            exit(0)
+        }
+        #endif
 
         let engine = Engine.shared
         for _ in 0..<4 { engine.refresh() }
@@ -67,9 +76,8 @@ public enum Snapshot {
             if CommandLine.arguments.contains("--themes") {
                 TabSelection.shared.tab = .memory
                 let was = (Look.shared.theme, Look.shared.accent)
-                for (theme, accent) in zip(Theme.allCases, [Accent.mint, .sky, .lime, .rose, .amber, .coral]) {
-                    Look.shared.theme = theme
-                    Look.shared.accent = accent
+                for theme in Theme.allCases {
+                    Look.shared.choose(theme)
                     write(ContentView(), size: CGSize(width: 1180, height: 800),
                           name: "theme-\(theme.rawValue)-\(label)", scheme: scheme, settle: 1.5, to: directory)
                 }
@@ -148,7 +156,7 @@ public enum Snapshot {
     }
 
     @MainActor
-    private static func write<V: View>(_ view: V, size: CGSize?, name: String, scheme: ColorScheme,
+    static func write<V: View>(_ view: V, size: CGSize?, name: String, scheme: ColorScheme,
                                        settle: TimeInterval, to directory: URL) {
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         NSApp.appearance = appearance

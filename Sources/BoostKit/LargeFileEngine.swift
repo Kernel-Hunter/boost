@@ -171,3 +171,7 @@ public final class LargeFileEngine: ObservableObject {
         selection = on ? Set(items.map(\.id)) : []
     }
 }
+
+#if DEBUG
+extension LargeFileEngine { func sample(_ items: [LargeFileItem]) { self.items = items; matches = items.count; lastScan = Date() } }
+#endif

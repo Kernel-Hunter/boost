@@ -143,3 +143,7 @@ public final class ModelEngine: ObservableObject {
         selection = on ? Set(items.map(\.id)) : []
     }
 }
+
+#if DEBUG
+extension ModelEngine { func sample(_ items: [ModelItem]) { self.items = items; lastScan = Date() } }
+#endif

@@ -8,6 +8,7 @@ import AppKit
 public struct MenuBarContent: View {
     @ObservedObject var engine: Engine
     @ObservedObject private var panel = MenuPanel.shared
+    @ObservedObject private var look = Look.shared
     @StateObject private var copied = Flag()
     private let close: () -> Void
 
@@ -19,16 +20,17 @@ public struct MenuBarContent: View {
     public var body: some View {
         let pages = MenuPanel.all
         VStack(spacing: 14) {
-            if !pages.isEmpty { PanelStrip(pages: pages) }
+            // Drawn again for a new look, except the page it is chosen on.
+            if !pages.isEmpty { PanelStrip(pages: pages).id(look.stamp) }
             if let page = pages.first(where: { $0.id == panel.page }), page.id != "memory" {
-                PanelScroll { page.content() }
+                PanelScroll { page.content().id(page.id == "settings" ? "" : look.stamp) }
             } else {
-                PanelScroll { VStack(spacing: 14) { memory } }
+                PanelScroll { VStack(spacing: 14) { memory }.id(look.stamp) }
             }
-            footer
+            footer.id(look.stamp)
         }
         .padding(16)
-        .frame(width: pages.isEmpty ? 340 : 390)
+        .frame(width: pages.isEmpty ? 360 : 390)
         .boostBackdrop(soft: true)
     }
 
@@ -172,7 +174,7 @@ public struct MenuBarContent: View {
                 Text("\(fmtDisk(disk.free)) free")
                     .help("Free space on your disk")
                     .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
-                    .lineLimit(1)
+                    .lineLimit(1).fixedSize()
                     .padding(.leading, 4)
             }
             Spacer(minLength: 0)

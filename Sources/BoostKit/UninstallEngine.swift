@@ -289,3 +289,7 @@ public final class UninstallEngine: ObservableObject {
             paths: Set(running.compactMap { $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath().path }))
     }
 }
+
+#if DEBUG
+extension UninstallEngine { func sample(_ apps: [InstalledApp]) { self.apps = apps } }
+#endif

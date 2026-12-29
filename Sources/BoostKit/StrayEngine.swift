@@ -53,6 +53,7 @@ public final class StrayEngine: ObservableObject {
     var selectedBytes: UInt64 { selectedItems.reduce(0) { $0 + $1.bytes } }
 
     func scan() async {
+        guard !RenderMode.sample else { return }
         survivors = survivors.filter { startSec($0.pid) == $0.startSec }
         guard let found = await find() else {
             checkFailed = true
@@ -112,3 +113,7 @@ public final class StrayEngine: ObservableObject {
         await scan()
     }
 }
+
+#if DEBUG
+extension StrayEngine { func sample(_ items: [Stray]) { self.items = items; hasScanned = true } }
+#endif

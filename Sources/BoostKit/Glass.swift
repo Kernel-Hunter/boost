@@ -367,4 +367,6 @@ extension View {
 @MainActor
 enum RenderMode {
     static var offscreen = false
+    /// The screens show invented figures, and nothing on this Mac is read.
+    static var sample = false
 }

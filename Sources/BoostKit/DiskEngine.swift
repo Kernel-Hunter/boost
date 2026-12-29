@@ -192,3 +192,7 @@ public final class DiskEngine: ObservableObject {
             .flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } })
     }
 }
+
+#if DEBUG
+extension DiskEngine { func sample(_ targets: [CleanupTarget]) { self.targets = targets; lastScan = Date() } }
+#endif

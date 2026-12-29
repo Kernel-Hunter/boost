@@ -170,3 +170,7 @@ public final class ProjectEngine: ObservableObject {
         selection = on ? Set(items.map(\.id)) : []
     }
 }
+
+#if DEBUG
+extension ProjectEngine { func sample(_ items: [ProjectItem]) { self.items = items; lastScan = Date() } }
+#endif

@@ -313,6 +313,7 @@ private struct PaneButton: View {
     let pane: SettingsPane
     let selected: Bool
     let action: () -> Void
+    @ObservedObject private var look = Look.shared
     @StateObject private var hover = RowHover()
 
     var body: some View {

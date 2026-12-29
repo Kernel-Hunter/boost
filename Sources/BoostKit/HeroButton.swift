@@ -13,6 +13,7 @@ struct HeroButtonStyle: ButtonStyle {
         let configuration: ButtonStyle.Configuration
         let busy: Bool
         let height: CGFloat
+        @ObservedObject private var look = Look.shared
         @StateObject private var hover = RowHover()
         @Environment(\.accessibilityReduceMotion) private var still
 

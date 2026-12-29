@@ -139,7 +139,7 @@ private struct PanelSettings: View {
                         .pickerStyle(.segmented).labelsHidden().frame(width: 190)
                 }
                 HStack { Text("Theme").font(.system(size: 12.5)); Spacer()
-                    Picker("Theme", selection: $look.theme) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }.labelsHidden().fixedSize() }
+                    Picker("Theme", selection: Binding(get: { look.theme }, set: { look.choose($0) })) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }.labelsHidden().fixedSize() }
                 HStack { Text("Color").font(.system(size: 12.5)); Spacer(); AccentPicker() }
             }
             group("Behavior") {
