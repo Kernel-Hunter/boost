@@ -10,14 +10,14 @@ cd "$(dirname "$0")/.."
 
 # One place. The release workflow reads it from here rather than being told
 # separately, so a tag and a bundle cannot disagree about what they are.
-VERSION="1.8.0"
+VERSION="1.8.1"
 
 # Where the app looks for new versions, and the key every update must be
 # signed with. The feed is docs/appcast.xml, served by the project's GitHub
 # Pages site; Scripts/appcast.sh adds each release to it. The public key's
 # private half never leaves the maintainer's Keychain. See docs/releasing.md.
 # Where crash and freeze reports go. Empty leaves the reporter out of the build.
-REPORTS_URL="${REPORTS_URL-https://boost-reports.karim-masmoudi-pro.workers.dev/report}"
+REPORTS_URL="${REPORTS_URL-https://boost-reports.kernel-hunter.workers.dev/report}"
 FEED_URL="https://kernel-hunter.github.io/boost/appcast.xml"
 ED_PUBLIC_KEY="QKKfpvfADDZDhLbEDTOZ4QKgc5EgHgxP3hGulato8T8="
 

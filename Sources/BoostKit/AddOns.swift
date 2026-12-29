@@ -111,7 +111,7 @@ public struct BoostScene: Scene {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 1180, height: 800)
+        .defaultSize(width: 1220, height: 760)
         .commands {
             // Under the app name, next to About, where Mac apps put it.
             CommandGroup(after: .appInfo) {

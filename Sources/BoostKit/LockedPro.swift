@@ -4,7 +4,7 @@ import SwiftUI
 // examples live here: none of the Pro code is in Boost.
 
 enum ProFeature: String, CaseIterable {
-    case live, battery, lookBack = "look-back", health, startup, ports, drive, duplicates, docker
+    case live, battery, lookBack = "look-back", health, safety, startup, ports, drive, duplicates, docker
 
     var place: AddOn.Place { [.drive, .duplicates, .docker].contains(self) ? .disk : .sidebar }
 
@@ -14,6 +14,7 @@ enum ProFeature: String, CaseIterable {
         case .battery:    return "Battery"
         case .lookBack:   return "Look Back"
         case .health:     return "Health"
+        case .safety:     return "Safety"
         case .startup:    return "Startup"
         case .ports:      return "Ports"
         case .drive:      return "Drive"
@@ -28,6 +29,7 @@ enum ProFeature: String, CaseIterable {
         case .battery:    return "battery.75percent"
         case .lookBack:   return "clock.arrow.circlepath"
         case .health:     return "heart.text.square"
+        case .safety:     return "shield.lefthalf.filled"
         case .startup:    return "power"
         case .ports:      return "point.3.connected.trianglepath.dotted"
         case .drive:      return "internaldrive"
@@ -42,6 +44,7 @@ enum ProFeature: String, CaseIterable {
         case .battery:    return "How worn it is, what it gives, and where it goes."
         case .lookBack:   return "What your Mac was doing at any time in the last two weeks."
         case .health:     return "Protection, hardware and upkeep, checked, with what to do."
+        case .safety:     return "Known malware and odd behavior on this Mac, with the evidence."
         case .startup:    return "Everything that starts by itself, and which app put it there."
         case .ports:      return "Which app is listening for connections, and on which port."
         case .drive:      return "What the drive is doing now, and how worn it is."
@@ -58,7 +61,7 @@ enum ProFeature: String, CaseIterable {
                     "Fan control, with a curve of your own",
                     "Smooth fan changes, at your pace",
                     "What uses the processor and graphics",
-                    "Network speed, and which app",
+                    "Power and network, app by app",
                     "The same in the menu bar"]
         case .battery:
             return ["Charge limit from 20% to 95%",
@@ -81,6 +84,13 @@ enum ProFeature: String, CaseIterable {
                     "What to do about each problem",
                     "Crashes of the last 30 days",
                     "An alert when it runs hot"]
+        case .safety:
+            return ["Apple's own malware rules, run on demand",
+                    "Who made each app, and if it was changed",
+                    "Startup items and programs that hide",
+                    "Browser extensions that read every page",
+                    "New apps and downloads, checked at once",
+                    "Check a file, link or message for scams"]
         case .startup:
             return ["Every background program",
                     "The app each one belongs to",
