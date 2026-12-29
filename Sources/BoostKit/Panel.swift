@@ -23,6 +23,8 @@ public final class MenuPanel: ObservableObject {
     public static var pages: [PanelPage] = []
     /// Figures shown on the first page, under Free Memory.
     public static var glance: (@MainActor () -> AnyView)?
+    /// More about the drive, on the Disk page.
+    public static var disk: (@MainActor () -> AnyView)?
 
     @Published public var page = "memory"
 
@@ -111,6 +113,7 @@ private struct PanelDisk: View {
                 if let report = disk.report { Text(report).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading).boostSurface()
+            if let more = MenuPanel.disk { more() }
             Button("Open Disk Space") { AppWindows.showMain(tab: .disk) }.boostButton()
         }
         .onAppear { if disk.lastScan == nil, !RenderMode.offscreen { disk.scan() } }
