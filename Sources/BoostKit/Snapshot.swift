@@ -71,9 +71,9 @@ public enum Snapshot {
                 MenuPanel.shared.page = "memory"
             }
 
-            for pane in SettingsPane.allCases {
-                write(BoostSettingsView(pane: pane), size: CGSize(width: 660, height: 480),
-                      name: "settings-\(pane.rawValue)-\(label)", scheme: scheme, settle: 0.4, to: directory)
+            for pane in SettingsEntry.all(adding: AddOns.settings.map { .init(id: $0.id, title: $0.title, symbol: $0.symbol) }) {
+                write(BoostSettingsView(selection: SettingsSelection(pane.id)), size: CGSize(width: 980, height: 640),
+                      name: "settings-\(pane.id)-\(label)", scheme: scheme, settle: 0.4, to: directory)
             }
 
             write(IconPicker().padding(24), size: nil, name: "icon-picker-\(label)", scheme: scheme, settle: 0.4, to: directory)

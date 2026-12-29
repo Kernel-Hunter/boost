@@ -73,6 +73,7 @@ public final class Updates: ObservableObject {
     /// SwiftUI can bind a toggle to it.
     @Published public var automaticallyChecks = false {
         didSet {
+            if !isAvailable { UserDefaults.standard.set(automaticallyChecks, forKey: Self.checksKey) }
             guard isRunning, automaticallyChecks != updater.automaticallyChecksForUpdates else { return }
             updater.automaticallyChecksForUpdates = automaticallyChecks
         }
@@ -81,9 +82,18 @@ public final class Updates: ObservableObject {
     /// Download and install updates without asking each time. Off until chosen.
     @Published public var automaticallyInstalls = false {
         didSet {
+            if !isAvailable { UserDefaults.standard.set(automaticallyInstalls, forKey: Self.installsKey) }
             guard isRunning, automaticallyInstalls != updater.automaticallyDownloadsUpdates else { return }
             updater.automaticallyDownloadsUpdates = automaticallyInstalls
         }
+    }
+
+    /// Sparkle's own names for the two choices. A test copy keeps them there, so
+    /// the copy that can update finds them.
+    nonisolated static let checksKey = "SUEnableAutomaticChecks", installsKey = "SUAutomaticallyUpdate"
+
+    nonisolated static func kept(in store: UserDefaults) -> (checks: Bool, installs: Bool) {
+        (store.object(forKey: checksKey) as? Bool ?? true, store.bool(forKey: installsKey))
     }
 
     /// Whether this build can update itself at all. `swift run`, the snapshot
@@ -114,6 +124,7 @@ public final class Updates: ObservableObject {
         controller = SPUStandardUpdaterController(
             startingUpdater: false, updaterDelegate: filter, userDriverDelegate: reminders)
         isAvailable = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil
+        if !isAvailable { (automaticallyChecks, automaticallyInstalls) = Self.kept(in: .standard) }
     }
 
     /// Called once at launch. Starting the updater is not the same as checking:

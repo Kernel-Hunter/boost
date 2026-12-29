@@ -82,7 +82,7 @@ struct ThemeTests {
     func panel() { #expect(difference(nil) { MenuBarContent() } < 0.08) }
 
     @Test("Settings")
-    func settings() { #expect(difference(CGSize(width: 660, height: 480)) { BoostSettingsView() } < 0.04) }
+    func settings() { #expect(difference(CGSize(width: 980, height: 640)) { BoostSettingsView() } < 0.04) }
 
     @Test("A theme brings the colour that suits it")
     func pair() {

@@ -28,8 +28,25 @@ public struct AddOn: Identifiable {
     }
 }
 
+/// A subject another build adds to Settings, before Updates.
+public struct SettingsPage: Identifiable {
+    public let id: String
+    public let title: String
+    public let symbol: String
+    public let content: @MainActor () -> AnyView
+
+    public init<V: View>(id: String, title: String, symbol: String, @ViewBuilder content: @escaping @MainActor () -> V) {
+        self.id = id
+        self.title = title
+        self.symbol = symbol
+        self.content = { AnyView(content()) }
+    }
+}
+
 @MainActor
 public enum AddOns {
+    /// Set before the first window opens, like `all`.
+    public static var settings: [SettingsPage] = []
     /// Opens the main window on one of the added screens.
     public static func open(_ id: String) { TabSelection.shared.addOn = id; AppWindows.showMain() }
     /// The same for one that is a section of Disk Space.

@@ -83,6 +83,8 @@ public enum Tab: String, CaseIterable, Identifiable {
 @MainActor
 final class TabSelection: ObservableObject {
     static let shared = TabSelection()
+    /// Settings, as `addOn`: not one of the tabs, so it is not the one you come back to.
+    static let settings = "settings"
     @Published var tab: Tab {
         didSet {
             UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
@@ -117,7 +119,9 @@ public struct ContentView: View {
             VStack(spacing: 0) {
             TopBar(title: place, searches: tabs.addOn == nil && tabs.tab == .memory, engine: engine)
             Group {
-                if let addOn = AddOns.at(.sidebar).first(where: { $0.id == tabs.addOn }) {
+                if tabs.addOn == TabSelection.settings {
+                    BoostSettingsView()
+                } else if let addOn = AddOns.at(.sidebar).first(where: { $0.id == tabs.addOn }) {
                     addOn.content()
                 } else {
                     switch tabs.tab {
@@ -146,7 +150,7 @@ public struct ContentView: View {
     }
 
     private var place: String {
-        AddOns.at(.sidebar).first { $0.id == tabs.addOn }?.title ?? tabs.tab.title
+        tabs.addOn == TabSelection.settings ? "Settings" : AddOns.at(.sidebar).first { $0.id == tabs.addOn }?.title ?? tabs.tab.title
     }
 
     /// The cloth shifts a little with every change of screen.
@@ -293,6 +297,8 @@ struct Sidebar: View {
 
             Spacer(minLength: 0)
 
+            SidebarItem(title: "Settings", symbol: "gearshape", help: "Everything you can choose",
+                        selected: tabs.addOn == TabSelection.settings, slide: slide) { tabs.addOn = TabSelection.settings }
             SidebarMemory(engine: engine)
         }
         .frame(width: 190)
@@ -508,6 +514,9 @@ struct MemoryTop: View {
             if !engine.findings.isEmpty { DiagnosisCard(engine: engine).boostArrive(8) }
         }
         .padding(.horizontal, 18).padding(.top, 18)
+        // As wide as the page, whatever is in it. A card that is too wide for a
+        // moment then cannot push the rest under the sidebar.
+        .containerRelativeFrame(.horizontal, alignment: .leading)
         .task {
             while !Task.isCancelled {
                 await StrayEngine.shared.scan()

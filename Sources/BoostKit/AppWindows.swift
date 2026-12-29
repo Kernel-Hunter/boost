@@ -12,7 +12,6 @@ public enum AppWindows {
 
     /// Handed over by the main window when it first appears.
     static var openMainWindow: (() -> Void)?
-    private static var settings: NSWindow?
 
     /// False until the main window has been made once.
     static var canShowMain: Bool {
@@ -57,23 +56,11 @@ public enum AppWindows {
         }
     }
 
-    public static func showSettings() {
-        if settings == nil {
-            let host = NSHostingController(rootView: BoostSettingsView())
-            host.sizingOptions = .preferredContentSize
-            // The title bar floats over the sidebar, so it takes no room.
-            host.safeAreaRegions = []
-            let window = NSWindow(contentViewController: host)
-            window.title = "\(Edition.name) Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.isReleasedWhenClosed = false
-            window.center()
-            settings = window
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        settings?.makeKeyAndOrderFront(nil)
+    /// Settings are a section of the main window. `id` opens one subject.
+    public static func showSettings(_ id: String? = nil) {
+        if let id { SettingsSelection.shared.id = id }
+        TabSelection.shared.addOn = TabSelection.settings
+        showMain()
     }
 }
 

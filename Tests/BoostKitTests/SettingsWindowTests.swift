@@ -1,24 +1,35 @@
+import Foundation
 import Testing
 @testable import BoostKit
 
-/// The Settings window used to be as tall as its whole form. On a short screen
-/// the bottom ran off the edge and nothing scrolled.
-@Suite("Settings window height")
-struct SettingsWindowTests {
+@Suite("Settings")
+@MainActor
+struct SettingsSectionTests {
 
-    @Test("A tall screen gets the full-size window")
-    func tallScreen() {
-        #expect(BoostSettingsView.windowHeight(forScreenHeight: 1400) == 480)
+    @Test("What another build adds stands before Updates, which stays last")
+    func order() {
+        let fans = SettingsEntry(id: "fans", title: "Fans", symbol: "fan", added: true)
+        let ids = SettingsEntry.all(adding: [fans]).map(\.id)
+        #expect(ids == ["general", "look", "memory", "disk", "alerts", "sleeping", "fans", "updates"])
+        #expect(SettingsEntry.all(adding: []).map(\.id) == SettingsPane.allCases.map(\.rawValue))
     }
 
-    @Test("A short screen gets a window that fits with room to spare")
-    func shortScreen() {
-        #expect(BoostSettingsView.windowHeight(forScreenHeight: 500) == 420)
+    @Test("Settings are not the tab you come back to")
+    func notATab() {
+        let tabs = TabSelection(), was = UserDefaults.standard.string(forKey: "selectedTab")
+        tabs.addOn = TabSelection.settings
+        #expect(UserDefaults.standard.string(forKey: "selectedTab") == was)
+        #expect(!AddOns.all.contains { $0.id == TabSelection.settings })
     }
 
-    @Test("It never goes below a usable height")
-    func floor() {
-        #expect(BoostSettingsView.windowHeight(forScreenHeight: 300) == 360)
+    @Test("A copy that cannot update keeps your choice under Sparkle's own names")
+    func updateChoices() throws {
+        let name = "boost-test-\(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
+        defer { store.removePersistentDomain(forName: name) }
+        #expect(Updates.kept(in: store) == (true, false))
+        store.set(false, forKey: "SUEnableAutomaticChecks")
+        store.set(true, forKey: "SUAutomaticallyUpdate")
+        #expect(Updates.kept(in: store) == (false, true))
     }
 }
 

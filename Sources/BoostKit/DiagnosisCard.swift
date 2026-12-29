@@ -4,12 +4,18 @@ extension Diagnosis.Fix {
     /// The button says what happens, and to which app.
     var label: String {
         switch self {
-        case .quit(_, let name):  return "Quit \(name)"
-        case .pause(_, let name): return "Pause \(name)"
+        case .quit(_, let name):  return "Quit \(Self.short(name))"
+        case .pause(_, let name): return "Pause \(Self.short(name))"
         case .freeMemory:         return "Free Memory"
         case .strays:             return "Review"
         case .disk:               return "Make Room"
         }
+    }
+
+    /// Some programs go by their whole command line, and a button is as wide as
+    /// what it says.
+    static func short(_ name: String) -> String {
+        name.count <= 24 ? name : name.prefix(23).trimmingCharacters(in: .whitespaces) + "…"
     }
 
     var help: String {
@@ -42,7 +48,7 @@ struct DiagnosisCard: View {
                     .frame(width: 26, height: 26)
                     .background(tint.opacity(0.16), in: Circle())
                     .accessibilityHidden(true)
-                Text(Diagnosis.headline(found))
+                Text(Diagnosis.headline(found)).lineLimit(2)
                     .font(.system(size: 15, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -62,7 +68,7 @@ struct DiagnosisCard: View {
 
     /// The headline already says what the leading cause is, so its row only
     /// explains it.
-    private func row(_ finding: Diagnosis.Finding, leads: Bool) -> some View {
+    func row(_ finding: Diagnosis.Finding, leads: Bool) -> some View {
         HStack(alignment: .center, spacing: 10) {
             if leads {
                 Color.clear.frame(width: 26, height: 1)
@@ -73,8 +79,8 @@ struct DiagnosisCard: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                if !leads { Text(finding.title).font(.system(size: 12, weight: .medium)) }
-                Text(finding.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+                if !leads { Text(finding.title).lineLimit(2).font(.system(size: 12, weight: .medium)) }
+                Text(finding.detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(4)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)

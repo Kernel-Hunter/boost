@@ -31,20 +31,38 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 }
 
+/// Which subject is open. Shared, so leaving Settings and coming back, or
+/// choosing another theme there, does not start at the top again.
+@MainActor
 final class SettingsSelection: ObservableObject {
-    @Published var pane: SettingsPane
-    init(_ pane: SettingsPane = .general) { self.pane = pane }
+    static let shared = SettingsSelection()
+    @Published var id: String
+    init(_ id: String = SettingsPane.general.rawValue) { self.id = id }
+}
+
+/// One line of the list beside the settings.
+struct SettingsEntry: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let symbol: String
+    var added = false
+
+    /// Boost's own subjects, then what another build adds, and Updates last.
+    static func all(adding pages: [SettingsEntry]) -> [SettingsEntry] {
+        let own = SettingsPane.allCases.map { SettingsEntry(id: $0.rawValue, title: $0.title, symbol: $0.symbol) }
+        return own.dropLast() + pages + own.suffix(1)
+    }
 }
 
 /// A switch or picker with its explanation under it, in view. These used to be
 /// tooltips, which nobody finds.
-struct Explained: View {
+public struct Explained: View {
     let title: String
     let detail: String
 
-    init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
+    public init(_ title: String, _ detail: String) { self.title = title; self.detail = detail }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
             Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
@@ -53,7 +71,7 @@ struct Explained: View {
     }
 }
 
-/// Settings, one subject at a time.
+/// The Settings section of the main window, one subject at a time.
 public struct BoostSettingsView: View {
     @ObservedObject var engine: Engine = .shared
     @ObservedObject private var rules = Rules.shared
@@ -65,54 +83,62 @@ public struct BoostSettingsView: View {
     @ObservedObject private var history = CleanHistory.shared
     @ObservedObject private var look = Look.shared
     @AppStorage("hidePro") private var hidePro = false
-    @StateObject private var selection: SettingsSelection
+    @ObservedObject private var selection: SettingsSelection
 
-    public init() { self.init(pane: .general) }
-    init(pane: SettingsPane) { _selection = StateObject(wrappedValue: SettingsSelection(pane)) }
+    public init() { self.init(selection: .shared) }
+    init(selection: SettingsSelection) { self.selection = selection }
+
+    private var entries: [SettingsEntry] {
+        SettingsEntry.all(adding: AddOns.settings.map { .init(id: $0.id, title: $0.title, symbol: $0.symbol, added: true) })
+    }
+    private var entry: SettingsEntry { entries.first { $0.id == selection.id } ?? entries[0] }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            sidebar
+        HStack(alignment: .top, spacing: 0) {
+            list
             VStack(alignment: .leading, spacing: 0) {
-                Text(selection.pane.title)
+                Text(entry.title)
                     .font(.boostTitle)
-                    .padding(.horizontal, 24).padding(.top, 20)
+                    .padding(.horizontal, 20).padding(.top, 18)
                     .accessibilityAddTraits(.isHeader)
+                if let page = AddOns.settings.first(where: { $0.id == entry.id }) {
+                    page.content().frame(maxWidth: 760, alignment: .topLeading)
+                } else {
                 // The form lays itself out in full and this scrolls it. A grouped
                 // Form left to scroll by itself did not, inside this window.
                 ScrollView {
                     Form { content }.formStyle(.grouped).scrollDisabled(true)
                         .scrollContentBackground(.hidden)
+                        .frame(maxWidth: 760, alignment: .leading)
+                }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .modifier(Frost(cornerRadius: Radius.large))
+            .padding([.vertical, .trailing], 10)
         }
-        .frame(width: 660, height: Self.idealHeight)
         .boostBackdrop(soft: true)
-        .background(WindowButtons())
-        .ignoresSafeArea()
     }
 
-    private var sidebar: some View {
+    private var list: some View {
         VStack(alignment: .leading, spacing: 3) {
-            ForEach(SettingsPane.allCases) { pane in
-                PaneButton(pane: pane, selected: selection.pane == pane) { selection.pane = pane }
+            ForEach(entries) { entry in
+                PaneButton(entry: entry, selected: self.entry == entry) { selection.id = entry.id }
             }
-            Spacer()
+            Spacer(minLength: 0)
             Text("\(Edition.name) \(version)")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
         }
-        // Room for the window's close button, which sits over the sidebar.
-        .padding(.top, 44).padding([.horizontal, .bottom], 12)
-        .frame(width: 184)
+        .padding(12)
+        .frame(width: 196)
         .frame(maxHeight: .infinity)
-        .boostSurface(cornerRadius: Radius.large)
-        .padding(8)
+        .modifier(Frost(cornerRadius: Radius.large))
+        .padding(10)
     }
 
     @ViewBuilder private var content: some View {
-        switch selection.pane {
+        switch SettingsPane(rawValue: entry.id) ?? .general {
         case .general:  general
         case .look:     looks
         case .memory:   memory
@@ -175,8 +201,8 @@ public struct BoostSettingsView: View {
             Section {
                 Toggle(isOn: Binding(get: { !hidePro }, set: {
                     hidePro = !$0
-                    // One of them may be on screen.
-                    if !$0 { TabSelection.shared.addOn = nil; DiskSectionSelection.shared.addOn = nil }
+                    // One of them may be open there.
+                    if !$0 { DiskSectionSelection.shared.addOn = nil }
                 })) {
                     Explained("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.")
                 }
@@ -288,7 +314,8 @@ public struct BoostSettingsView: View {
     }
 
     @ViewBuilder private var about: some View {
-        if updates.isAvailable {
+        // A copy without a feed says so. Left out, it looked like a missing feature.
+        if updates.isAvailable || !AddOns.all.isEmpty {
             Section {
                 Toggle(isOn: $updates.automaticallyChecks) {
                     Explained("Check for updates", "When \(Edition.name) opens and every five minutes.")
@@ -298,7 +325,12 @@ public struct BoostSettingsView: View {
                 }
                 .disabled(!updates.automaticallyChecks)
                 HStack {
-                    Text(updateStatus).foregroundStyle(.secondary)
+                    if updates.isAvailable {
+                        Text(updateStatus).foregroundStyle(.secondary)
+                    } else {
+                        Explained("This is a test copy", "It cannot update itself: there is no version for sale yet to look for. "
+                                  + "What you choose here is kept for the first one.")
+                    }
                     Spacer()
                     Button("Check Now") { updates.checkForUpdates() }.disabled(!updates.canCheck)
                 }
@@ -315,17 +347,7 @@ public struct BoostSettingsView: View {
         }
     }
 
-    // MARK: - Size and status
-
-    private static var idealHeight: CGFloat {
-        windowHeight(forScreenHeight: NSScreen.main?.visibleFrame.height ?? 800)
-    }
-
-    /// The same height for every pane, so the window does not jump, but never
-    /// taller than the screen has room for. Panes scroll inside it.
-    nonisolated static func windowHeight(forScreenHeight screen: CGFloat) -> CGFloat {
-        min(max(screen - 80, 360), 480)
-    }
+    // MARK: - Status
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
@@ -339,7 +361,7 @@ public struct BoostSettingsView: View {
 }
 
 private struct PaneButton: View {
-    let pane: SettingsPane
+    let entry: SettingsEntry
     let selected: Bool
     let action: () -> Void
     @ObservedObject private var look = Look.shared
@@ -348,11 +370,11 @@ private struct PaneButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                Image(systemName: pane.symbol)
+                Image(systemName: entry.symbol)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(selected ? Color.brand : Color.secondary)
                     .frame(width: 20)
-                Text(pane.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
+                Text(entry.title).font(.system(size: 13, weight: selected ? .semibold : .regular))
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
