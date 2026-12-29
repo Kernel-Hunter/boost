@@ -79,7 +79,7 @@ struct DiskView: View {
     private var subtitle: String {
         if engine.scanning { return "Measuring again…" }
         let safe = engine.safeBytes
-        return safe > 0 ? "\(fmtSize(safe)) of it comes back by itself when a tool needs it. What is in use is not counted."
+        return safe > 0 ? "\(fmtSize(safe)) of it comes back by itself when needed." + (engine.safeHeld > 0 ? " Another \(fmtSize(engine.safeHeld)) does too, but is in use now." : "")
             : engine.safeHeld > 0 ? "\(fmtSize(engine.safeHeld)) more comes back by itself, but open apps are using it."
             : "Read the orange notes before you remove these."
     }

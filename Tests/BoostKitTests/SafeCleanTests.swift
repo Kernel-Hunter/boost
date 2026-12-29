@@ -79,6 +79,82 @@ struct SafeCleanTests {
         }
     }
 
+    @Test("What git ignores keeps a worktree, unless a build makes it again")
+    func ignored() throws {
+        #expect(Worktrees.onlyBuilds(""))
+        #expect(Worktrees.onlyBuilds("!! .build/\0!! web/node_modules/\0!! .DS_Store\0"))
+        #expect(!Worktrees.onlyBuilds("!! .build/\0!! .env\0"))
+        #expect(!Worktrees.onlyBuilds("!! data/\0"))
+        #expect(!Worktrees.onlyBuilds("?? new.txt\0"))
+        try home { h in
+            let project = h.appending(path: "Projects/app"), tree = project.appending(path: ".claude/worktrees/agent-1")
+            try write(project.appending(path: "a.txt"), 100)
+            try Data(".env\n.build\n".utf8).write(to: project.appending(path: ".gitignore"))
+            try git(project, "init", "-q"); try git(project, "add", "a.txt", ".gitignore"); try git(project, "commit", "-qm", "one")
+            try git(project, "worktree", "add", "-q", "-b", "agent-1", tree.path)
+            let later = Date().addingTimeInterval(3 * 86_400)
+            try write(tree.appending(path: ".build/x"), 100)
+            #expect(Worktrees.isFinished(tree.path, now: later))
+            try write(tree.appending(path: ".env"), 10)
+            #expect(!Worktrees.isFinished(tree.path, now: later))
+        }
+    }
+
+    @Test("A worktree goes to the Trash, also when the caches are deleted")
+    func worktreeTrash() throws {
+        try home { h in
+            let project = h.appending(path: "Projects/app"), tree = project.appending(path: ".claude/worktrees/agent-1")
+            try write(project.appending(path: "a.txt"), 100)
+            try git(project, "init", "-q"); try git(project, "add", "."); try git(project, "commit", "-qm", "one")
+            try git(project, "worktree", "add", "-q", "-b", "agent-1", tree.path)
+            let log = project.appending(path: ".git/worktrees/agent-1/logs/HEAD").path
+            try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-3 * 86_400)], ofItemAtPath: log)
+            let row = try #require(DiskScan.targets(home: h).first { $0.id == "worktrees" })
+            var moved: [String] = []
+            let result = DiskScan.clean([row], home: h, toTrash: false, trash: { moved.append($0.lastPathComponent) })
+            #expect(moved == ["agent-1"] && result.trashed > 0 && result.freed == 0)
+            #expect(fm.fileExists(atPath: tree.path))
+        }
+    }
+
+    @Test("A browser's cache measured while it was open goes once it has quit, and its size is reported")
+    func afterQuit() throws {
+        try home { h in
+            let cache = h.appending(path: "Library/Caches/Vivaldi/Default/Cache/data")
+            try write(cache)
+            let row = try #require(DiskScan.scan(home: h, running: ["Vivaldi"]).first { $0.id == "browsers" })
+            #expect(row.bytes == 0 && row.heldBytes >= 20_000_000)
+            let still = DiskScan.clean([row], home: h, running: ["Vivaldi"])
+            #expect(still.freed == 0 && fm.fileExists(atPath: cache.path))
+            let gone = DiskScan.clean([row], home: h)
+            #expect(gone.freed >= 20_000_000 && !fm.fileExists(atPath: cache.path))
+        }
+    }
+
+    @Test("Never pausing by itself and adding an app turns the feature on") @MainActor
+    func autoPause() {
+        let pause = AutoPause.shared, was = pause.enabled
+        let item = Item(baseID: "test.pause", id: "test.pause", name: "Test", category: .app, isAppleSoftware: false,
+                        pids: [], rssBytes: 0, rssKnown: true, cpu: 0, isPaused: false, bundlePath: nil, runningAppPID: nil)
+        defer { pause.remove("test.pause"); pause.enabled = was }
+        pause.enabled = false
+        pause.toggle(item)
+        #expect(pause.enabled && pause.isListed(item))
+    }
+
+    @Test("A shortcut acts on everything ticked, also what a search leaves out") @MainActor
+    func ticked() {
+        let engine = Engine()
+        engine.items = ["alpha", "beta"].map {
+            Item(baseID: "test.\($0)", id: "test.\($0)", name: $0, category: .app, isAppleSoftware: false,
+                 pids: [], rssBytes: 0, rssKnown: true, cpu: 0, isPaused: false, bundlePath: nil, runningAppPID: nil)
+        }
+        engine.selection = ["test.alpha", "test.beta"]
+        engine.search = "alpha"
+        #expect(engine.selectedItems(hidden: false).map(\.name) == ["alpha"])
+        #expect(Set(engine.selectedItems(hidden: true).map(\.name)) == ["alpha", "beta"])
+    }
+
     @Test("Used and free add up to the total as written")
     func used() {
         #expect(fmtDisk(diskUsed(free: 163_600_000_000, total: 494_380_000_000)) == "330 GB")

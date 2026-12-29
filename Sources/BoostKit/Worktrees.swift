@@ -34,10 +34,25 @@ enum Worktrees {
         guard let folder = gitFolder(path), !fm.fileExists(atPath: folder + "/locked") else { return false }
         let last = (try? fm.attributesOfItem(atPath: folder + "/logs/HEAD"))?[.modificationDate] as? Date
         guard let last, now.timeIntervalSince(last) > 86_400 else { return false }
-        guard let changes = git(path, ["status", "--porcelain", "--untracked-files=all"]), changes.isEmpty,
+        guard let changes = git(path, ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=traditional"]), onlyBuilds(changes),
               let branches = git(path, ["for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/heads", "refs/remotes"]) else { return false }
         return !branches.isEmpty
     }
+
+    /// What git ignores can still be the only copy, such as a file of settings
+    /// or a small database. Only folders a build makes again may be there.
+    static func onlyBuilds(_ status: String) -> Bool {
+        status.split(separator: "\0").allSatisfy { line in
+            guard line.hasPrefix("!! ") else { return false }
+            let path = line.dropFirst(3)
+            let name = String(path.split(separator: "/").last ?? "")
+            return path.hasSuffix("/") ? builds.contains(name) : name == ".DS_Store"
+        }
+    }
+    private static let builds: Set<String> = [
+        ".build", "DerivedData", "node_modules", "target", ".next", ".nuxt", ".turbo", ".parcel-cache", ".gradle",
+        "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".dart_tool",
+    ]
 
     /// Not /usr/bin/git: without Apple's tools that one opens a window to install them.
     private static let tool = ["/Library/Developer/CommandLineTools/usr/bin/git", "/Applications/Xcode.app/Contents/Developer/usr/bin/git",

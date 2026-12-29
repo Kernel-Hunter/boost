@@ -81,6 +81,7 @@ public final class DiskEngine: ObservableObject {
     /// One line for each row, for the question before a clean.
     nonisolated static func list(_ rows: [CleanupTarget]) -> String {
         rows.sorted { $0.bytes + $0.heldBytes > $1.bytes + $1.heldBytes }.map { row in
+            if row.bytes == 0 { return "\(row.name): \(fmtSize(row.heldBytes)) in use by \(row.held.first?.by ?? "an open app")" + (row.held.count > 1 ? " and others" : "") }
             var line = "\(row.name): \(fmtSize(row.bytes))"
             if let by = row.held.first?.by, row.heldBytes >= 10_000_000 {
                 line += ", and \(fmtSize(row.heldBytes)) in use by \(by)" + (row.held.count > 1 ? " and others" : "")
@@ -92,7 +93,8 @@ public final class DiskEngine: ObservableObject {
     /// `quitting`: apps to close first, the normal way, so they can still ask
     /// about unsaved work. One that stays open keeps its cache.
     func cleanSafe(toTrash: Bool, quitting names: [String] = []) {
-        let rows = safeRows
+        // Without quitting anything, only what the question gave a size for.
+        let rows = names.isEmpty ? safeTargets : safeRows
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && names.contains($0.localizedName ?? "") }
         guard !apps.isEmpty, !cleaning, !scanning else { clean(rows, toTrash: toTrash); return }
         cleaning = true
