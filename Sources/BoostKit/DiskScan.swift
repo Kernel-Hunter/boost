@@ -40,6 +40,10 @@ public struct CleanupTarget: Identifiable, Sendable {
     public internal(set) var held: [Held] = []
 
     public var isEmpty: Bool { bytes == 0 }
+    public var heldBytes: UInt64 { held.reduce(0) { $0 + $1.bytes } }
+    /// A row with nothing to remove still shows when a lot is in use, so what
+    /// was found and kept is never a mystery.
+    var isShown: Bool { !isEmpty || heldBytes >= 10_000_000 }
 
     /// What to think about before removing this, or nil when there is nothing:
     /// the tool that made it fetches or builds it again without being asked.
@@ -55,6 +59,7 @@ public struct CleanupTarget: Identifiable, Sendable {
         case "go-modules":     return "Every Go project downloads what it needs again"
         case "hooks":          return "The next commit in each project sets them up again"
         case "npx":            return "Some AI tools keep what they remember in here"
+        case "rust-versions":  return "A project set to one of these downloads it again"
         case "dart":           return "Dart and Flutter projects need \"pub get\" before they build"
         case "aerials":        return "macOS downloads the ones you use again"
         default:               return userData || !regenerates ? "Check what is in it first" : nil
@@ -137,9 +142,16 @@ public enum DiskScan {
             // Its own row: a server can keep its data beside its code, as the
             // memory server of the Model Context Protocol does.
             CleanupTarget(
-                id: "npx", name: "Tools run with npx",
-                detail: "Each downloads again when you run it. AI tools set up through npx can keep "
-                      + "their notes in the same folder, and those do not come back.",
+                id: "npx-tools", name: "Tools run with npx",
+                detail: "Each downloads again when you run it. Only folders with nothing in them "
+                      + "but the download. The ones in use stay.",
+                paths: [h.appending(path: ".npm/_npx")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "npx", name: "npx tools with files of their own",
+                detail: "Something was written here after the download, or it never finished. AI tools "
+                      + "can keep their notes in these folders, and those do not come back.",
                 paths: [h.appending(path: ".npm/_npx")],
                 regenerates: true),
 
@@ -159,6 +171,13 @@ public enum DiskScan {
                 paths: [h.appending(path: ".cargo/git"),
                         h.appending(path: ".cargo/registry/cache"),
                         h.appending(path: ".cargo/registry/src")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "rust-versions", name: "Older Rust versions",
+                detail: "Compilers rustup installed. Your default one and any set for a folder stay. "
+                      + "A project with its own rust-toolchain file downloads the version it names again.",
+                paths: [h.appending(path: ".rustup/toolchains")],
                 regenerates: true),
 
             CleanupTarget(
@@ -236,6 +255,13 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
+                id: "browsers", name: "Browser caches",
+                detail: "Web pages and scripts that Chrome, Comet, Edge, Brave and others keep to load "
+                      + "sites faster. Logins, history and bookmarks are kept elsewhere. A browser that is open is left alone.",
+                paths: browsers.keys.sorted().map { h.appending(path: "Library/Caches/" + $0) },
+                regenerates: true),
+
+            CleanupTarget(
                 id: "inside-apps", name: "Caches inside apps",
                 detail: "Browsers and apps built like one (Slack, Discord, VS Code) keep web pages, "
                       + "scripts and shaders among their own files. Apps that are open now are left "
@@ -272,6 +298,18 @@ public enum DiskScan {
             all[i].besides = Set(all.flatMap(\.paths).map(\.path).filter { $0.hasPrefix(root) })
         }
         return all
+    }
+
+    /// Browsers built on Chromium, by their folder in Caches, with the name each
+    /// goes by when it is open.
+    private static let browsers = [
+        "Comet": "Comet", "Google/Chrome": "Google Chrome", "Google/Chrome Beta": "Google Chrome Beta",
+        "Google/Chrome Canary": "Google Chrome Canary", "Microsoft Edge": "Microsoft Edge", "BraveSoftware/Brave-Browser": "Brave Browser",
+        "Vivaldi": "Vivaldi", "Chromium": "Chromium", "Arc": "Arc", "com.operasoftware.Opera": "Opera",
+    ]
+
+    private static func browser(at root: String) -> String? {
+        root.range(of: "/Library/Caches/").flatMap { browsers[String(root[$0.upperBound...])] }
     }
 
     private static let aerials = ["Library", "Application Support", "com.apple.wallpaper", "aerials", "videos"]
@@ -363,12 +401,12 @@ public enum DiskScan {
 
     /// What "Select all" ticks: every row that is a cache, and never user data.
     public static func selectableIDs(_ targets: [CleanupTarget]) -> Set<String> {
-        Set(targets.filter { !$0.userData }.map(\.id))
+        Set(targets.filter { !$0.userData && !$0.isEmpty }.map(\.id))
     }
 
     /// Rows that need no thought. See `CleanupTarget.caution`.
     static func safeIDs(_ targets: [CleanupTarget]) -> Set<String> {
-        Set(targets.filter { $0.caution == nil }.map(\.id))
+        Set(targets.filter { $0.caution == nil && !$0.isEmpty }.map(\.id))
     }
 
     // MARK: - Safety
@@ -433,6 +471,7 @@ public enum DiskScan {
             [".cache", "puppeteer"],
             [".bun", "install", "cache"],
             [".cargo", "registry"],
+            [".rustup", "toolchains"],
             [".cargo", "git"],
             [".gradle", "caches"],
             ["go", "pkg", "mod"],
@@ -542,6 +581,53 @@ public enum DiskScan {
         }
     }
 
+    /// True for an npx folder with only the download in it: npm finished it, and
+    /// nothing was written since but the two files npx itself keeps up to date.
+    private static func isOnlyDownload(_ folder: String) -> Bool {
+        let fm = FileManager.default, root = URL(fileURLWithPath: folder)
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
+        func changed(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: keys))?.contentModificationDate }
+        guard let done = changed(root.appending(path: "node_modules/.package-lock.json")) else { return false }
+        let own: Set<String> = ["package.json", "package-lock.json"]
+        var readable = true
+        guard let all = fm.enumerator(at: root, includingPropertiesForKeys: Array(keys), errorHandler: { _, _ in readable = false; return false }) else { return false }
+        for case let url as URL in all where !(all.level == 1 && own.contains(url.lastPathComponent)) {
+            guard let values = try? url.resourceValues(forKeys: keys), let date = values.contentModificationDate else { return false }
+            if values.isDirectory != true, date > done { return false }
+        }
+        return readable
+    }
+
+    /// The packages an npx folder was made for.
+    private static func packages(of folder: String) -> Set<String> {
+        guard let data = FileManager.default.contents(atPath: folder + "/package.json"),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return Set((json["dependencies"] as? [String: Any] ?? [:]).keys)
+    }
+
+    /// "npm exec @scope/server@latest --stdio" names @scope/server.
+    private static func names(in title: String) -> Set<String> {
+        Set(title.split(separator: " ").map { word in
+            let version = word.dropFirst().firstIndex(of: "@") ?? word.endIndex
+            return String(word[..<version])
+        })
+    }
+
+    /// Whether a Node program that hides its script may run from this folder.
+    private static func mayRun(from folder: String, _ open: OpenFiles) -> Bool {
+        guard open.programs.contains("node") || open.renamed?.isEmpty == false else { return false }
+        guard let renamed = open.renamed else { return true }
+        let mine = packages(of: folder)
+        if renamed.keys.contains(where: { !names(in: $0).isDisjoint(with: mine) }) { return true }
+        // One that matches no folder could be from any used since it started:
+        // npx marks a folder each time it starts something from it.
+        let shelf = (folder as NSString).deletingLastPathComponent
+        let known = ((try? FileManager.default.contentsOfDirectory(atPath: shelf)) ?? []).reduce(into: Set<String>()) { $0.formUnion(packages(of: shelf + "/" + $1)) }
+        guard let first = renamed.filter({ names(in: $0.key).isDisjoint(with: known) }).values.min() else { return false }
+        guard let used = (try? FileManager.default.attributesOfItem(atPath: folder))?[.modificationDate] as? Date else { return true }
+        return used > first.addingTimeInterval(-600)
+    }
+
     private enum Verdict { case remove, leave, inUse }
 
     /// The one answer to "may this item inside a target go?", asked both when
@@ -562,7 +648,7 @@ public enum DiskScan {
             if name == "com.spotify.client" {
                 let kept = root.replacingOccurrences(of: "/Library/Caches", with: "/Library/Application Support/Spotify/PersistentCache/offline.bnk")
                 let size = (try? FileManager.default.attributesOfItem(atPath: kept))?[.size] as? Int ?? 0
-                if size > 1024 { return .leave }
+                if size > 1024 { return .inUse }
             }
             return belongsToOpenApp(name, running: running) ? .inUse : .remove
         case "inside-apps":
@@ -577,17 +663,31 @@ public enum DiskScan {
             let store = URL(fileURLWithPath: root).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Store/Index.plist")
             guard let settings = try? Data(contentsOf: store) else { return .leave }
             let id = (name as NSString).deletingPathExtension
-            return settings.range(of: Data(id.utf8)) == nil ? .remove : .leave
+            return settings.range(of: Data(id.utf8)) == nil ? .remove : .inUse
         case "go-modules":
             // Go always makes this one, so without it the folder is someone's own.
             return FileManager.default.fileExists(atPath: root + "/cache/download") ? .remove : .leave
         case "hooks":
             // Edits a hook took out of the way and may not have put back.
             return name.hasPrefix("patch") ? .leave : .remove
-        case "npx":
-            // Many of these servers rename themselves, and then nothing says which
-            // folder they run from. So while Node runs, all of them stay.
-            if open.programs.contains("node") { return .inUse }
+        case "rust-versions":
+            // Only numbered ones. "stable", "nightly" and your own builds stay,
+            // and nothing goes when rustup's settings cannot be read.
+            guard name.range(of: #"^[0-9]+\.[0-9]+(\.[0-9]+)?-"#, options: .regularExpression) != nil,
+                  let settings = try? String(contentsOfFile: (root as NSString).deletingLastPathComponent + "/settings.toml", encoding: .utf8),
+                  settings.contains("default_toolchain") else { return .leave }
+            // Settings may leave the platform out: "1.98.1" is "1.98.1-aarch64-apple-darwin".
+            let version = String(name.prefix { $0 != "-" })
+            return settings.contains("\"\(version)\"") || settings.contains("\"\(name)\"") ? .leave : .remove
+        case "browsers":
+            // A profile has these in it. Anything else is left for what it is.
+            guard ["Cache", "Code Cache"].contains(where: { FileManager.default.fileExists(atPath: path + "/" + $0) }),
+                  let app = browser(at: root) else { return .leave }
+            return belongsToOpenApp(app, running: running) || open.isUsed(root) ? .inUse : .remove
+        case "npx", "npx-tools":
+            // Decided again each time, so notes written since the scan are seen.
+            if isOnlyDownload(path) != (target.id == "npx-tools") { return .leave }
+            if open.isUsed(path) || mayRun(from: path, open) { return .inUse }
             // npx fills a new folder without holding it open all the time.
             let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             return made.map { $0.timeIntervalSinceNow > -600 } ?? true ? .inUse : .remove
@@ -627,6 +727,7 @@ public enum DiskScan {
     /// The builder at work in this cache, if there is one.
     private static func builder(of target: CleanupTarget, in open: OpenFiles) -> String? {
         let names = ["go": ["go"], "go-modules": ["go", "gopls", "staticcheck", "golangci-lint"], "dart": ["dart", "flutter", "dartvm", "dartaotruntime"], "rust": ["cargo"], "hooks": ["pre-commit", "prek"],
+                     "rust-versions": ["cargo", "rustc", "rustup", "rust-analyzer"],
                      "modules": ["clang", "swiftc", "swift-frontend", "swift-build", "swift-test", "swift-run", "swift-package", "xcodebuild",
                                  "swift-driver", "sourcekit-lsp", "SourceKitService", "make", "ninja", "cmake"],
                      "swiftpm": ["swift-build", "swift-test", "swift-run", "swift-package"]]
@@ -651,10 +752,26 @@ public enum DiskScan {
             let name = child.lastPathComponent
             switch verdict(name, in: root.path, of: target, home: home, running: running, open: openFiles) {
             case .leave: continue
-            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id == "npx" ? (openFiles.programs.contains("node") ? "node" : "npx") : appName(child.path) ?? "an open app")))
+            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id.hasPrefix("npx") ? (openFiles.programs.contains("node") ? "node" : "npx")
+                : target.id == "aerials" ? "your wallpaper or screen saver" : name == "com.spotify.client" ? "Spotify"
+                : appName(child.path) ?? browser(at: root.path) ?? "an open app")))
             case .remove:
                 if let tool = builder(of: target, in: openFiles) {
                     plan.held.append((child, tool))
+                    continue
+                }
+                // Part of this folder has a row of its own: "Google" holds
+                // Chrome's cache, and what other Google apps keep.
+                // By name, since the system may spell the same folder two ways.
+                let inside = root.path + "/" + name + "/"
+                let elsewhere = Set(target.besides.filter { $0.hasPrefix(inside) }.map { $0.dropFirst(inside.count).prefix { $0 != "/" } })
+                if !elsewhere.isEmpty {
+                    var rest: [URL] = []
+                    for item in contents(child) where !elsewhere.contains(item.lastPathComponent[...]) {
+                        if let holder = openFiles.holder(of: item.path) { plan.held.append((item, holder)) } else { rest.append(item) }
+                    }
+                    rest = allowed(rest)
+                    if !rest.isEmpty { plan.parts.append(.init(items: rest, inside: child)) }
                     continue
                 }
                 let shelf = isShelf(name, of: target)
@@ -771,7 +888,7 @@ public enum DiskScan {
                 .map { .init(bytes: $0.value, by: $0.key) }.sorted { ($0.bytes, $1.by) > ($1.bytes, $0.by) }
             return t
         }
-        .filter { !$0.isEmpty }
+        .filter(\.isShown)
         // User data always sorts after the caches, whatever order the catalog
         // is edited into.
         let sorted = measured.sorted { $0.bytes > $1.bytes }

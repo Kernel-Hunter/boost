@@ -54,7 +54,7 @@ struct DiskView: View {
     // MARK: - Board
 
     private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
-                                  "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "npx": "terminal", "python": "shippingbox",
+                                  "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "npx": "terminal", "npx-tools": "terminal", "browsers": "safari", "rust-versions": "gearshape.2", "python": "shippingbox",
                                   "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
                                   "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 
@@ -63,8 +63,8 @@ struct DiskView: View {
             // The first sentence says what it is. The rest is in the tooltip.
             let about = target.detail.components(separatedBy: ". ").first.map { $0.hasSuffix(".") ? $0 : $0 + "." } ?? target.detail
             let kept = DiskEngine.kept(target.held).map { " " + $0.replacingOccurrences(of: "Kept", with: "Keeps") } ?? ""
-            return BoardItem(id: target.id, name: target.name, detail: about + kept, bytes: target.bytes,
-                             picture: .symbol(Self.symbols[target.id] ?? "shippingbox"), caution: target.caution,
+            return BoardItem(id: target.id, name: target.name, detail: about + kept, bytes: target.isEmpty ? target.heldBytes : target.bytes,
+                             picture: .symbol(Self.symbols[target.id] ?? "shippingbox"), caution: target.isEmpty ? nil : target.caution, locked: target.isEmpty,
                              path: target.paths.first { FileManager.default.fileExists(atPath: $0.path) }?.path)
         }
     }

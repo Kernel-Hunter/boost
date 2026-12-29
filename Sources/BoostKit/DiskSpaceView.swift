@@ -245,7 +245,7 @@ struct DiskOverviewView: View {
     private func items(_ section: DiskSection) -> [SpaceItem] {
         switch section {
         case .overview:   return []
-        case .caches:     return caches.targets.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
+        case .caches:     return caches.targets.filter { !$0.isEmpty }.map { SpaceItem(id: $0.id, name: $0.name, bytes: $0.bytes) }
         case .projects:   return projects.items.map { SpaceItem(id: $0.id, name: $0.projectName, bytes: $0.bytes) }
         case .largeFiles: return files.items.filter { file in
                 // Counted under Projects already.
@@ -438,7 +438,7 @@ struct DiskOverviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Look at your scheduled clean once").font(.system(size: 13, weight: .semibold))
                 Text("It would move these to the Trash: "
-                    + caches.targets.filter { $0.caution == nil }.map(\.name).joined(separator: ", ")
+                    + caches.safeTargets.map(\.name).joined(separator: ", ")
                     + ". After that, Boost does it by itself.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

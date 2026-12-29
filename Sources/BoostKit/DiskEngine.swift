@@ -53,7 +53,7 @@ public final class DiskEngine: ObservableObject {
     /// What can go without a second thought.
     var safeBytes: UInt64 { targets.filter { $0.caution == nil }.reduce(0) { $0 + $1.bytes } }
 
-    var safeTargets: [CleanupTarget] { targets.filter { $0.caution == nil } }
+    var safeTargets: [CleanupTarget] { targets.filter { $0.caution == nil && !$0.isEmpty } }
 
     func cleanSafe(toTrash: Bool) { clean(safeTargets, toTrash: toTrash) }
 
@@ -127,7 +127,7 @@ public final class DiskEngine: ObservableObject {
             // Nothing is ticked for you. This deletes files; opting in should be
             // a decision rather than the default that happens to be on screen.
             // What you ticked before scanning again stays ticked.
-            self.selection = selection.intersection(found.map(\.id))
+            self.selection = selection.intersection(found.filter { !$0.isEmpty }.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }

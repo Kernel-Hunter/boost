@@ -94,7 +94,10 @@ struct DeveloperLeftoverTests {
     func noDuplicates() {
         let h = URL(fileURLWithPath: "/Users/tester")
         let all = DiskScan.targets(home: h).flatMap { $0.paths.map(\.path) }
-        #expect(all.count == Set(all).count)
+        // Two rows share the npx folder. Each item in it belongs to exactly one,
+        // which CleanupGapTests checks.
+        let npx = all.filter { $0.hasSuffix(".npm/_npx") }
+        #expect(npx.count == 2 && all.count == Set(all).count + 1)
 
         // Covered by "Application caches" (all of ~/Library/Caches) and by the
         // simulator row, so there is deliberately no second row for them.

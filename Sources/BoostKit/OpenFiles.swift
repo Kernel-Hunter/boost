@@ -25,6 +25,16 @@ struct OpenFiles: Sendable {
     /// bursts, so between them nothing in it is open.
     private(set) var programs: Set<String> = []
 
+    /// Node programs that hide which script they run, by the name they gave
+    /// themselves, with when each started. Nil when nobody looked.
+    private(set) var renamed: [String: Date]?
+
+    static func renamed(_ programs: [String: Date]) -> OpenFiles {
+        var files = OpenFiles.running(["node"])
+        files.renamed = programs
+        return files
+    }
+
     static func running(_ names: Set<String>) -> OpenFiles {
         var files = OpenFiles.none
         files.programs = names
@@ -110,6 +120,31 @@ struct OpenFiles: Sendable {
         return paths(in: [StrayScan.executable(in: buffer)] + StrayScan.parseArguments(buffer)).flatMap { [$0, spelledOut($0)] }
     }
 
+    /// The npx folders named anywhere in how a program was started. Whatever
+    /// npx starts has its folder in PATH, and passes that on, so here the
+    /// environment does tell.
+    static func npxFolders(in record: [UInt8]) -> [String] {
+        let marker = "/.npm/_npx/"
+        guard record.count > marker.utf8.count, record.contains(UInt8(ascii: "_")) else { return [] }
+        let text = String(decoding: record.map { $0 == 0 ? 10 : $0 }, as: UTF8.self)
+        guard text.contains(marker) else { return [] }
+        let words = text.split { "\n:= \"'".contains($0) }.map(String.init)
+        return Array(Set(words.compactMap { word in
+            guard word.hasPrefix("/"), let found = word.range(of: marker) else { return nil }
+            let name = word[found.upperBound...].prefix { $0 != "/" }
+            return name.isEmpty ? nil : String(word[..<found.upperBound]) + name
+        }))
+    }
+
+    /// The name a Node program goes by when it does not say what it runs: a
+    /// server that set its own title, or npm and npx themselves.
+    static func title(executable: String, arguments: [String]) -> String? {
+        guard (executable as NSString).lastPathComponent == "node", let first = arguments.first else { return nil }
+        let words = arguments.prefix(2).map { ($0 as NSString).lastPathComponent }
+        let starter = words.count > 1 && ["npm", "npx", "npm-cli.js", "npx-cli.js"].contains(words[1])
+        return words[0] != "node" || first.contains(" ") || starter ? arguments.joined(separator: " ") : nil
+    }
+
     /// The full paths among some arguments, `--option=/path` included.
     static func paths(in arguments: [String]) -> [String] {
         arguments.compactMap { word in
@@ -163,7 +198,7 @@ struct OpenFiles: Sendable {
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard count > 0 else { return .unknown }
         var found: [String: String] = [:]
-        var recent: Set<String> = [], programs: Set<String> = []
+        var recent: Set<String> = [], programs: Set<String> = [], renamed: [String: Date] = [:]
         let justNow = Int(Date().timeIntervalSince1970) - 600
         let one = Int32(MemoryLayout<proc_fdinfo>.stride)
         for pid in pids.prefix(Int(count)) {
@@ -172,6 +207,12 @@ struct OpenFiles: Sendable {
             if let started = StrayScan.startSec(of: pid), started > justNow { recent.insert(name) }
             add(mapped(pid), of: name, to: &found)
             add(start(pid, scripts: &programs), of: name, to: &found)
+            let record = StrayScan.startRecord(of: pid), folders = npxFolders(in: record)
+            add(folders.map(spelledOut), of: name, to: &found)
+            if folders.isEmpty, let title = title(executable: StrayScan.executable(in: record), arguments: StrayScan.parseArguments(record)) {
+                let started = StrayScan.startSec(of: pid).map { Date(timeIntervalSince1970: Double($0)) } ?? .distantPast
+                renamed[title] = min(renamed[title] ?? started, started)
+            }
             let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
             guard size > 0 else { continue }
             // Room for a few opened since the size was asked for.
@@ -185,6 +226,8 @@ struct OpenFiles: Sendable {
                 add([Self.path(&info.pvip)], of: name, to: &found)
             }
         }
-        return OpenFiles(paths: found.keys.sorted(), holders: found, recent: recent, programs: programs)
+        var files = OpenFiles(paths: found.keys.sorted(), holders: found, recent: recent, programs: programs)
+        files.renamed = renamed
+        return files
     }
 }
