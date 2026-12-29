@@ -87,6 +87,7 @@ struct DiskView: View {
                   click: { id in engine.targets.first { $0.id == id }.map(engine.toggle) }) {
                 RescanButton(busy: engine.scanning || engine.cleaning) { DiskSpaceScan.run() }
             } notice: {
+                ForEach(engine.simulators) { SimulatorRow(runtime: $0, engine: engine) }
                 if let docker = engine.dockerImage { DockerInfoRow(image: docker) }
             }
         }

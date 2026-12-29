@@ -81,10 +81,17 @@ public enum Snapshot {
             // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.
             if cardOnly { continue }
 
-            // `--only license` draws a single added screen.
+            // `--only license` or `--only caches` draws a single screen.
             let args = CommandLine.arguments
             if let i = args.firstIndex(of: "--only"), args.indices.contains(i + 1) {
-                TabSelection.shared.addOn = args[i + 1]
+                if let section = DiskSection(rawValue: args[i + 1]) {
+                    TabSelection.shared.tab = .disk
+                    DiskSectionSelection.shared.section = section
+                    if section == .caches, DiskEngine.shared.targets.isEmpty { DiskEngine.shared.scan() }
+                    waitUntil(timeout: 90) { !DiskEngine.shared.scanning }
+                } else {
+                    TabSelection.shared.addOn = args[i + 1]
+                }
                 write(ContentView(), size: CGSize(width: 1180, height: 800),
                       name: "\(args[i + 1])-\(label)", scheme: scheme, settle: 2, to: directory)
                 continue

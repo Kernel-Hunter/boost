@@ -34,6 +34,9 @@ public final class DiskEngine: ObservableObject {
     /// Docker Desktop's disk image, when there is one. Shown as information
     /// only; nothing in the engine can delete it.
     @Published public private(set) var dockerImage: DiskScan.DockerImage?
+    /// Systems for Xcode's Simulator that no simulator uses. A row each, since
+    /// only Xcode's own tool can remove them.
+    @Published private(set) var simulators: [SimulatorRuntime] = []
 
     public init(targets: [CleanupTarget] = []) {
         self.targets = targets
@@ -118,9 +121,11 @@ public final class DiskEngine: ObservableObject {
         Task {
             // Walking every cache directory is seconds of file IO, not
             // microseconds of arithmetic. It does not belong on the main actor.
+            async let runtimes = Task.detached(priority: .utility) { SimulatorRuntime.now() }.value
             let (found, docker) = await Task.detached(priority: .utility) {
                 (DiskScan.scan(running: running, openFiles: .now()), DiskScan.dockerImage())
             }.value
+            self.simulators = await runtimes
 
             self.targets = found
             self.dockerImage = docker
@@ -130,6 +135,19 @@ public final class DiskEngine: ObservableObject {
             self.selection = selection.intersection(found.filter { !$0.isEmpty }.map(\.id))
             self.lastScan = Date()
             self.scanning = false
+        }
+    }
+
+    func remove(_ runtime: SimulatorRuntime) {
+        guard !cleaning, !scanning else { return }
+        cleaning = true
+        Task {
+            let gone = await Task.detached(priority: .userInitiated) { SimulatorRuntime.remove(runtime) }.value
+            if gone { CleanHistory.shared.add("\(runtime.name) Simulator", bytes: runtime.bytes, trashed: false, scheduled: false) }
+            report = gone ? "Removed the \(runtime.name) Simulator, \(fmtSize(runtime.bytes))."
+                : "The \(runtime.name) Simulator is still there. A simulator may use it now, or Xcode refused."
+            cleaning = false
+            scan(keepingTicks: true)
         }
     }
 
