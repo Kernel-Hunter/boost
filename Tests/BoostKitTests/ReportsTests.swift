@@ -30,6 +30,23 @@ struct ReportsTests {
         #expect(!text.contains("private words") && !text.contains(NSUserName()) && !text.contains("Users"))
     }
 
+    /// Sends one real report, so the app and the service are known to agree.
+    /// `BOOST_REPORTS_LIVE=https://… ./Scripts/test.sh --filter "The service"`
+    @Test("The service takes what the app sends", .enabled(if: ProcessInfo.processInfo.environment["BOOST_REPORTS_LIVE"] != nil))
+    func live() async throws {
+        final class Answers: @unchecked Sendable { var codes: [Int] = [] }
+        let (_, _, store) = try fixture(), answers = Answers()
+        let list = ProblemList(file: FileManager.default.temporaryDirectory.appending(path: "reports-\(UUID().uuidString).jsonl"))
+        list.add(Problem(kind: .freeze, at: Date(timeIntervalSince1970: 100), version: "0.0", what: "Setup test from the app, safe to delete"))
+        let address = try #require(ProcessInfo.processInfo.environment["BOOST_REPORTS_LIVE"].flatMap(URL.init(string:)))
+        await Reports(address: address, store: store).send(from: list) { request in
+            let code = (try? await URLSession.shared.data(for: request)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
+            answers.codes.append(code)
+            return code == 204
+        }
+        #expect(answers.codes == [204])
+    }
+
     @Test("Nothing before it was said, when turned off, or in a build without an address")
     func silent() async throws {
         let sent = Sent()
