@@ -272,8 +272,8 @@ private struct SelectedApp: View {
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                     }
                     if engine.ignoredCount > 0 {
-                        Text("\(engine.ignoredCount) matching \(engine.ignoredCount == 1 ? "link" : "links") "
-                             + "left alone, because \(engine.ignoredCount == 1 ? "it points" : "they point") somewhere else.")
+                        Text(engine.ignoredCount == 1 ? "1 matching link left alone, because it points somewhere else."
+                             : "\(engine.ignoredCount) matching links left alone, because they point somewhere else.")
                             .font(.caption).foregroundStyle(.orange)
                             .padding(.horizontal, 36).padding(.vertical, 6)
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)

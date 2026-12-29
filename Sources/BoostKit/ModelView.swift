@@ -30,22 +30,29 @@ struct ModelView: View {
             Button("Move to Trash") { engine.moveToTrash() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("\(fmtSize(engine.selectedBytes)) comes back once the Trash is emptied. "
-                 + "Models are downloaded, not built, so using one again means downloading "
-                 + "about \(fmtSize(engine.selectedBytes)) again. They go to the Trash, so you "
-                 + "can put them back from there. Each one is checked again just before it moves."
-                 + (engine.selectionHasOllama ? " Close Ollama first if a model is downloading." : ""))
+            Text(question)
         }
         // No .onAppear scan. The user starts it.
+    }
+
+    // Built in steps: older compilers give up on it as one expression.
+    private var question: String {
+        let size: String = fmtSize(engine.selectedBytes)
+        var text = "\(size) comes back once the Trash is emptied. "
+        text += "Models are downloaded, not built, so using one again means downloading about \(size) again. "
+        text += "They go to the Trash, so you can put them back from there. Each one is checked again just before it moves."
+        if engine.selectionHasOllama { text += " Close Ollama first if a model is downloading." }
+        return text
     }
 
     // MARK: - Board
 
     private var items: [BoardItem] {
         engine.items.map { item in
-            BoardItem(id: item.id, name: item.name,
-                      detail: [item.source.title + (item.kind == .model ? "" : " \(item.kind.title.lowercased())"),
-                               ModelScan.ageText(for: item), ModelScan.sharedText(for: item)].compactMap { $0 }.joined(separator: ". "),
+            let kind: String = item.kind == .model ? "" : " \(item.kind.title.lowercased())"
+            let facts: [String?] = [item.source.title + kind, ModelScan.ageText(for: item), ModelScan.sharedText(for: item)]
+            return BoardItem(id: item.id, name: item.name,
+                      detail: facts.compactMap { $0 }.joined(separator: ". "),
                       bytes: item.bytes, picture: .symbol(item.kind == .model ? "cpu" : "tray.full"), path: item.url.path)
         }
     }

@@ -365,8 +365,7 @@ struct DiskOverviewView: View {
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(entry.what).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                            Text(entry.date.formatted(.relative(presentation: .named))
-                                + (entry.trashed ? ", in the Trash" : "") + (entry.scheduled ? ", scheduled" : ""))
+                            Text(Self.when(entry))
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 6)
@@ -381,6 +380,13 @@ struct DiskOverviewView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .boostSurface(cornerRadius: Radius.large)
+    }
+
+    private static func when(_ entry: CleanLog.Entry) -> String {
+        var text: String = entry.date.formatted(.relative(presentation: .named))
+        if entry.trashed { text += ", in the Trash" }
+        if entry.scheduled { text += ", scheduled" }
+        return text
     }
 
     private var offerFiles: some View {

@@ -47,9 +47,11 @@ struct StrayView: View {
         engine.items.map { item in
             let project = item.folder.map { ($0 as NSString).lastPathComponent }
             let home = item.folder == NSHomeDirectory()
-            return BoardItem(id: String(item.id), name: project.map { home ? item.name : "\(item.kind.title) for \($0)" } ?? item.name,
-                             detail: "\(item.name), running for \(Self.age(item.started))"
-                                 + (item.pids.count > 1 ? ", \(item.pids.count) processes" : ""),
+            var name: String = item.name
+            if let project, !home { name = "\(item.kind.title) for \(project)" }
+            let count: String = item.pids.count > 1 ? ", \(item.pids.count) processes" : ""
+            return BoardItem(id: String(item.id), name: name,
+                             detail: "\(item.name), running for \(Self.age(item.started))\(count)",
                              bytes: item.bytes, picture: .symbol(item.kind.symbol), path: item.folder)
         }
     }

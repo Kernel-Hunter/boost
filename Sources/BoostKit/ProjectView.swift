@@ -40,9 +40,10 @@ struct ProjectView: View {
 
     private var items: [BoardItem] {
         engine.items.map { item in
-            BoardItem(id: item.id, name: item.projectName,
-                      detail: "\(item.kind.label), \(item.idleDays == 1 ? "untouched for 1 day" : "untouched for \(item.idleDays) days"). "
-                          + (item.projectURL.path as NSString).abbreviatingWithTildeInPath,
+            let days: String = item.idleDays == 1 ? "1 day" : "\(item.idleDays) days"
+            let place: String = (item.projectURL.path as NSString).abbreviatingWithTildeInPath
+            return BoardItem(id: item.id, name: item.projectName,
+                      detail: "\(item.kind.label), untouched for \(days). \(place)",
                       bytes: item.bytes, picture: .symbol("hammer"),
                       caution: item.kind == .python ? "Only if its packages are listed" : nil, path: item.url.path)
         }
