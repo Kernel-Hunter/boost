@@ -22,7 +22,7 @@ enum MemoryReport {
     static func text(version: String, machine: Machine, mem: MemStats, apps: [App],
                      pausedCount: Int, history: LongHistory?, now: Date = Date()) -> String {
         var lines: [String] = []
-        lines.append("Boost \(version) memory report")
+        lines.append("\(Edition.name) \(version) memory report")
         lines.append([machine.os, machine.model, machine.chip, fmtBytes(mem.total)]
             .filter { !$0.isEmpty }.joined(separator: ", "))
         lines.append("")

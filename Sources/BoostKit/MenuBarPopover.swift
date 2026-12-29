@@ -173,7 +173,7 @@ public struct MenuBarContent: View {
                 .keyboardShortcut("o", modifiers: .command)
             if let disk = engine.diskSpace {
                 Text("\(fmtDisk(disk.free)) free")
-                    .help("Free space on your disk")
+                    .help("\(fmtDisk(diskUsed(free: disk.free, total: disk.total))) used of \(fmtDisk(disk.total))")
                     .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
                     .lineLimit(1).fixedSize()
                     .padding(.leading, 4)
@@ -184,7 +184,7 @@ public struct MenuBarContent: View {
                 copyReport()
             }
             glyph("gearshape", "Settings", help: "Settings") { close(); AppWindows.showSettings() }
-            glyph("power", "Quit Boost", help: "Quit Boost") { close(); quit() }
+            glyph("power", "Quit \(Edition.name)", help: "Quit \(Edition.name)") { close(); quit() }
         }
         .controlSize(.regular)
     }

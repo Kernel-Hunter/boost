@@ -456,7 +456,8 @@ struct MemoryTop: View {
                     DotGrid(share: mem.pressure, color: .black)
                 }
                 .boostArrive(3)
-                StatCard(symbol: "internaldrive", title: "Disk free", value: fmtDisk(disk.free), detail: "of \(fmtDisk(disk.total))") {
+                StatCard(symbol: "internaldrive", title: "Disk used", value: fmtDisk(diskUsed(free: disk.free, total: disk.total)), about: "of \(fmtDisk(disk.total))",
+                         detail: "\(fmtDisk(disk.free)) free") {
                     MiniMeter(share: disk.total == 0 ? 0 : 1 - Double(disk.free) / Double(disk.total))
                 }
                 .boostArrive(4)
@@ -670,6 +671,7 @@ struct SectionHeader: View {
                 set: { engine.setSelection($0, for: category) }
             ))
             .labelsHidden().toggleStyle(.checkbox)
+            .accessibilityLabel("Select all in \(category.title)")
             .disabled(actionable.isEmpty)
 
             Button { engine.toggleExpanded(category) } label: {
@@ -751,7 +753,7 @@ struct ItemRow: View, Equatable {
                     if item.isPaused { Tag("Paused", .orange) }
                     if sleeps {
                         Tag("Sleeps", .teal)
-                            .help("Boost pauses this after \(AutoPause.shared.idleMinutes) minutes in the "
+                            .help("\(Edition.name) pauses this after \(AutoPause.shared.idleMinutes) minutes in the "
                                 + "background, and wakes it when you switch to it.")
                     }
                     if locked { Tag("Protected", .secondary) }
@@ -953,9 +955,9 @@ struct AccessibilityBanner: View {
         HStack(spacing: 10) {
             Image(systemName: "lock.shield").foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Boost needs Accessibility access")
+                Text("\(Edition.name) needs Accessibility access")
                     .font(.system(size: 12, weight: .semibold))
-                Text("It's how Boost sees whether an app still has windows open. Nothing else uses it.")
+                Text("It's how \(Edition.name) sees whether an app still has windows open. Nothing else uses it.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
             Spacer()
@@ -1052,7 +1054,11 @@ struct Sparkline: View {
 /// people who already understood it from the first screen.
 final class FirstRun: ObservableObject {
     @Published var dismissed: Bool {
-        didSet { UserDefaults.standard.set(dismissed, forKey: "firstRunDismissed") }
+        didSet {
+            UserDefaults.standard.set(dismissed, forKey: "firstRunDismissed")
+            // For someone who never saw the old look there is no new one.
+            if dismissed { UserDefaults.standard.set(true, forKey: "askedAboutLook") }
+        }
     }
     init() { dismissed = UserDefaults.standard.bool(forKey: "firstRunDismissed") }
 }

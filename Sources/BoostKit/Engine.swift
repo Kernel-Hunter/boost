@@ -290,8 +290,8 @@ public final class Engine: ObservableObject {
         }
         Hotkey.shared.register { [weak self] in
             guard let self else { return }
-            NSApp.activate(ignoringOtherApps: true)
-            self.quitSelected()
+            AppWindows.showMain(tab: .memory)
+            self.quitSelected(hidden: true)
         }
         // Registration is first-come. Failing silently would be indistinguishable
         // from a broken keyboard, so say which it is.
@@ -348,7 +348,7 @@ public final class Engine: ObservableObject {
         growth.record(items.map { (id: $0.id, bytes: $0.rssBytes) })
         if busy == nil { diagnose() }
         Rules.shared.evaluate(swapBytes: mem.swapUsed,
-                              pause: { [weak self] in self?.pauseSelected() })
+                              pause: { [weak self] in self?.pauseSelected(hidden: true) })
         let biggest = items.filter { !$0.isProtected && $0.category != .system }
             .max { $0.rssBytes < $1.rssBytes }
         Rules.shared.evaluateSustained(tight: mem.level != .easy,
@@ -413,6 +413,12 @@ public final class Engine: ObservableObject {
     func growthOf(_ item: Item) -> UInt64? { growth.growth(of: item.id) }
 
     var pausedItems: [Item] { items.filter(\.isPaused) }
+    /// `hidden`: also what a search leaves out, for a shortcut or a rule that
+    /// acts on everything ticked and not on what the list shows at the moment.
+    func selectedItems(hidden: Bool) -> [Item] { hidden ? tickedItems : selectedItems }
+    private var tickedItems: [Item] {
+        items.filter { ($0.category != .system || showSystem) && selection.contains($0.id) && !$0.isProtected && !keepList.contains($0.baseID) }
+    }
     var selectedItems: [Item] {
         visibleItems.filter { selection.contains($0.id) && !$0.isProtected && !keepList.contains($0.baseID) }
     }
@@ -543,11 +549,13 @@ public final class Engine: ObservableObject {
         let err = AXUIElementCopyAttributeValue(
             AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
         guard err == .success, let windows = value as? [AXUIElement] else { return false }
-        return !windows.contains { w in
+        let showing = windows.contains { w in
             var mini: CFTypeRef?
             AXUIElementCopyAttributeValue(w, kAXMinimizedAttribute as CFString, &mini)
             return (mini as? Bool) != true      // a visible (non-minimised) window
         }
+        // The list leaves out windows on other desktops and in full screen.
+        return !showing && !WindowPlaces.hasWindow(pid)
     }
 
     private func sendQuit(_ item: Item, force: Bool) {
@@ -559,8 +567,8 @@ public final class Engine: ObservableObject {
         }
     }
 
-    func pauseSelected() {
-        let targets = selectedItems.filter { !$0.isPaused }
+    func pauseSelected(hidden: Bool = false) {
+        let targets = selectedItems(hidden: hidden).filter { !$0.isPaused }
         for item in targets { pause(item) }
         report("Paused \(targets.count) \(targets.count == 1 ? "item" : "items"): zero CPU, state kept. Resume any time.")
         refresh()
@@ -580,7 +588,7 @@ public final class Engine: ObservableObject {
         refresh()
     }
 
-    func quitSelected(force: Bool = false) {
+    func quitSelected(force: Bool = false, hidden: Bool = false) {
         // Guarded here, not just at each button: Free Memory and Close both
         // take a before/after memory reading around their own work, and
         // running one mid-way through the other skews both readings. The
@@ -588,7 +596,7 @@ public final class Engine: ObservableObject {
         // but the global hotkey calls straight into this function and
         // bypasses that — so the real guard has to live here.
         guard busy == nil else { return }
-        let targets = selectedItems
+        let targets = selectedItems(hidden: hidden)
         guard !targets.isEmpty else { return }
         let before = SystemScan.memory()
         for item in targets { quit(item, force: force) }

@@ -209,14 +209,19 @@ struct DiskOverviewView: View {
             }
             .padding(18)
         }
-        .confirmationDialog("Clean \(fmtSize(caches.safeBytes)) of safe caches?",
+        .confirmationDialog(caches.safeBytes > 0 ? "Clean \(fmtSize(caches.safeBytes)) of safe caches?" : "The safe caches are in use",
                             isPresented: $caches.confirmingSafe) {
+            let blockers = caches.blockers
+            if !blockers.isEmpty {
+                let names = blockers.map(\.name), all = caches.safeBytes + blockers.reduce(0) { $0 + $1.bytes }
+                Button("Quit \(names.joined(separator: " and ")) and Clean \(fmtSize(all))") { caches.cleanSafe(toTrash: false, quitting: names) }
+            }
             Button("Delete and Free the Space") { caches.cleanSafe(toTrash: false) }
             Button("Move to Trash") { caches.cleanSafe(toTrash: true) }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(caches.safeTargets.map(\.name).joined(separator: ", ")
-                + ". The tools that made these fetch or build them again when needed. "
+            Text(DiskEngine.list(caches.safeRows)
+                + "\n\nThe tools that made these fetch or build them again when needed. "
                 + "Anything in use right now is left alone.")
         }
         .onAppear(perform: start)
@@ -276,7 +281,7 @@ struct DiskOverviewView: View {
 
     private var header: some View {
         let disk = engine.diskSpace ?? (free: 0, total: 0)
-        let safe = caches.safeBytes
+        let safe = caches.safeBytes, held = caches.safeHeld
         let groups = groups
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 10) {
@@ -302,21 +307,23 @@ struct DiskOverviewView: View {
                     }
                 }
                 .boostProminentButton().controlSize(.large)
-                .disabled(safe == 0 || caches.scanning || caches.cleaning)
+                .disabled((safe == 0 && caches.blockers.isEmpty) || caches.scanning || caches.cleaning)
             }
             .padding(.horizontal, 4).padding(.bottom, 2)
 
             HStack(spacing: 12) {
-                StatCard(style: .ink, symbol: "internaldrive", title: "Free", value: fmtDisk(disk.free), detail: "of \(fmtDisk(disk.total))") {
-                    DotGrid(share: disk.total == 0 ? 0 : Double(disk.free) / Double(disk.total), color: .paper)
+                StatCard(style: .ink, symbol: "internaldrive", title: "Used", value: fmtDisk(diskUsed(free: disk.free, total: disk.total)), about: "of \(fmtDisk(disk.total))",
+                         detail: "\(fmtDisk(disk.free)) free") {
+                    DotGrid(share: disk.total == 0 ? 0 : 1 - Double(disk.free) / Double(disk.total), color: .paper)
                 }
                 .boostArrive(0)
-                StatCard(style: .accent, symbol: "sparkles", title: "Safe to clean", value: caches.scanning && safe == 0 ? "…" : fmtSize(safe),
-                         detail: "Comes back when needed") { EmptyView() }.boostArrive(1)
+                StatCard(style: .accent, symbol: "sparkles", title: "Safe to clean", value: caches.scanning && safe + held == 0 ? "…" : fmtSize(safe + held),
+                         about: held > 0 ? "\(fmtSize(safe)) now" : nil,
+                         detail: held > 0 ? "\(fmtSize(held)) in use" : "Comes back when needed") { EmptyView() }.boostArrive(1)
                 StatCard(symbol: groups.first?.section.symbol ?? "square.grid.2x2", title: "Largest", value: scanning ? "…" : groups.first.map { fmtDisk($0.bytes) } ?? "None",
                          detail: scanning ? "Measuring" : groups.first?.section.title ?? "Nothing found") { EmptyView() }.boostArrive(2)
                 StatCard(symbol: "trash", title: "Removed so far", value: history.log.total == 0 ? "None" : fmtSize(history.log.total),
-                         detail: "With Boost") { EmptyView() }.boostArrive(3)
+                         detail: "With \(Edition.name)") { EmptyView() }.boostArrive(3)
             }
 
             DiskBar(total: disk.total, free: disk.free, parts: groups.map { ($0.section, $0.bytes) })
@@ -373,7 +380,7 @@ struct DiskOverviewView: View {
     private var removed: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Removed with Boost").font(.system(size: 13, weight: .semibold))
+                Text("Removed with \(Edition.name)").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 if history.log.total > 0 {
                     Text(fmtSize(history.log.total))
@@ -513,6 +520,7 @@ private struct DiskBar: View {
             HStack(spacing: 14) {
                 ForEach(parts, id: \.0) { legend($0.0.title, $0.0.color, $0.1) }
                 legend("macOS and other", Color.primary.opacity(0.28), other)
+                legend("Free", Color.primary.opacity(0.12), free)
                 Spacer(minLength: 0)
             }
             .lineLimit(1).minimumScaleFactor(0.8)

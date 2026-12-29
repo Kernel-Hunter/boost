@@ -61,6 +61,7 @@ public struct CleanupTarget: Identifiable, Sendable {
         case "npx":            return "Some AI tools keep what they remember in here"
         case "rust-versions":  return "A project set to one of these downloads it again"
         case "dart":           return "Dart and Flutter projects need \"pub get\" before they build"
+        case "worktrees":      return "Its commits stay, the folder goes to the Trash"
         case "aerials":        return "macOS downloads the ones you use again"
         default:               return userData || !regenerates ? "Check what is in it first" : nil
         }
@@ -170,7 +171,8 @@ public enum DiskScan {
                       + "a build needs. Your installed tools stay.",
                 paths: [h.appending(path: ".cargo/git"),
                         h.appending(path: ".cargo/registry/cache"),
-                        h.appending(path: ".cargo/registry/src")],
+                        h.appending(path: ".cargo/registry/src"),
+                        h.appending(path: ".cargo/registry/index")],
                 regenerates: true),
 
             CleanupTarget(
@@ -219,7 +221,7 @@ public enum DiskScan {
             CleanupTarget(
                 id: "other-tools", name: "Other developer tools",
                 detail: "Downloads kept by Composer, Bundler, pyenv, rbenv, nvm, opam, Expo, "
-                      + "Prisma, Firebase and Android's tools. Each fetches what it needs again.",
+                      + "Prisma, Firebase, Codex, Claude Code and Android's tools. Each fetches what it needs again.",
                 paths: otherTools.map { h.appending(path: $0) },
                 regenerates: true),
 
@@ -255,6 +257,13 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
+                id: "system-caches", name: "macOS caches",
+                detail: "What macOS keeps for its help pages, maps, tips, App Store and on-device models. "
+                      + "It makes or fetches them again by itself. None of it holds a sign-in.",
+                paths: systemCaches.map { h.appending(path: "Library/Caches/" + $0) },
+                regenerates: true),
+
+            CleanupTarget(
                 id: "browsers", name: "Browser caches",
                 detail: "Web pages and scripts that Chrome, Comet, Edge, Brave and others keep to load "
                       + "sites faster. Logins, history and bookmarks are kept elsewhere. A browser that is open is left alone.",
@@ -282,6 +291,14 @@ public enum DiskScan {
                       + "middle of debugging something.",
                 paths: [h.appending(path: "Library/Logs")],
                 regenerates: true),
+
+            CleanupTarget(
+                id: "worktrees", name: "Finished agent worktrees",
+                detail: "Copies of a project that Claude Code made to work in. Listed only when every change in them "
+                      + "is committed. The commits and branches stay in the project.",
+                paths: Worktrees.folders(home: h),
+                regenerates: false,
+                userData: true),
 
             // Last, and kept apart from the caches above: this is not something
             // a tool rebuilds. See `CleanupTarget.userData`.
@@ -320,6 +337,14 @@ public enum DiskScan {
         root.range(of: "/Library/Caches/").flatMap { browsers[String(root[$0.upperBound...])] }
     }
 
+    /// Parts of macOS whose cache is known to hold nothing but copies. A name that
+    /// is not here stays under Application caches, with its warning.
+    private static let systemCaches = [
+        "com.apple.helpd", "GeoServices", "com.apple.e5rt.e5bundlecache", "com.apple.intelligenceflow.intelligenceflowd",
+        "com.apple.ctcategories.service", "com.apple.amsengagementd", "com.apple.appstoreagent", "com.apple.tipsd",
+        "com.apple.FeatureAccessAgent", "com.apple.geoanalyticsd",
+    ]
+
     private static let aerials = ["Library", "Application Support", "com.apple.wallpaper", "aerials", "videos"]
 
     /// Folders inside tools' own ones, never the parent: next to them are
@@ -328,6 +353,7 @@ public enum DiskScan {
         ".dartServer/.analysis-driver", ".composer/cache", ".bundle/cache",
         ".pyenv/cache", ".rbenv/cache", ".nvm/.cache", ".opam/download-cache", ".expo/android-apk-cache", ".expo/ios-simulator-app-cache",
         ".cache/prisma", ".cache/firebase/emulators", ".cache/giget", ".android/cache", ".android/build-cache",
+        "Library/Caches/Codex", "Library/Caches/com.openai.codex", "Library/Caches/claude-cli-nodejs",
     ]
 
     /// Where clang keeps compiled modules: in the user's part of /var/folders,
@@ -492,6 +518,9 @@ public enum DiskScan {
             [".cache", "prek", "cache"],
             aerials,
         ] + otherTools.map { $0.components(separatedBy: "/") }
+        // The folder of worktrees, or one whole worktree in it.
+        if rest.suffix(2) == [".claude", "worktrees"] { return true }
+        if rest.count >= 4, rest.dropLast().suffix(2) == [".claude", "worktrees"] { return Worktrees.isWorktree(target.path) }
         // Inside an app's own folder, only below one of the known cache names.
         if rest.starts(with: ["Library", "Application Support"]), rest.count >= 4, !isPrivate(rest[2]) {
             // The name alone proves nothing, so the files beside it are looked at.
@@ -706,6 +735,9 @@ public enum DiskScan {
             // npx fills a new folder without holding it open all the time.
             let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             return made.map { $0.timeIntervalSinceNow > -600 } ?? true ? .inUse : .remove
+        case "worktrees":
+            guard Worktrees.isFinished(path) else { return .leave }
+            return open.isUsed(path) ? .inUse : .remove
         case "go":
             // Inputs that fuzzing found. No build brings them back.
             return name == "fuzz" ? .leave : .remove

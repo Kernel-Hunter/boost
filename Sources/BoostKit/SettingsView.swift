@@ -58,7 +58,7 @@ public struct BoostSettingsView: View {
     @ObservedObject var engine: Engine = .shared
     @ObservedObject private var rules = Rules.shared
     @ObservedObject private var autoPause = AutoPause.shared
-    @StateObject private var login = LoginItemModel()
+    @ObservedObject private var login = LoginItemModel.shared
     @AppStorage(AppWindows.windowAtLoginKey) private var windowAtLogin = false
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var cleaner = DiskEngine.shared
@@ -99,7 +99,7 @@ public struct BoostSettingsView: View {
                 PaneButton(pane: pane, selected: selection.pane == pane) { selection.pane = pane }
             }
             Spacer()
-            Text("Boost \(version)")
+            Text("\(Edition.name) \(version)")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
         }
@@ -141,7 +141,7 @@ public struct BoostSettingsView: View {
     @ViewBuilder private var general: some View {
         Section {
             Toggle(isOn: Binding(get: { login.enabled }, set: { login.set($0) })) {
-                Explained("Start at login", "Boost can only record history while it is open.")
+                Explained("Start at login", "\(Edition.name) can only record history while it is open.")
             }
             if login.enabled {
                 Picker(selection: $windowAtLogin) {
@@ -165,15 +165,19 @@ public struct BoostSettingsView: View {
                           "Works like Windows. Needs Accessibility access, to see when windows close.")
             }
             Toggle(isOn: $engine.globalHotkey) {
-                Explained("Shortcut: ⌥⌘B", "Opens Boost and closes the apps you ticked, from anywhere.")
+                Explained("Shortcut: ⌥⌘B", "Opens \(Edition.name) and closes the apps you ticked, from anywhere.")
             }
             Toggle(isOn: $engine.resumeOnQuit) {
-                Explained("Resume paused apps when Boost quits", "So nothing is left frozen.")
+                Explained("Resume paused apps when \(Edition.name) quits", "So nothing is left frozen.")
             }
         }
         if AddOns.all.isEmpty {
             Section {
-                Toggle(isOn: Binding(get: { !hidePro }, set: { hidePro = !$0 })) {
+                Toggle(isOn: Binding(get: { !hidePro }, set: {
+                    hidePro = !$0
+                    // One of them may be on screen.
+                    if !$0 { TabSelection.shared.addOn = nil; DiskSectionSelection.shared.addOn = nil }
+                })) {
                     Explained("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.")
                 }
             }
@@ -207,7 +211,7 @@ public struct BoostSettingsView: View {
             } label: {
                 Explained("Clean safe caches by itself",
                           "Moves only what is marked Safe to the Trash, and skips anything in use. "
-                          + "The first time, Boost shows you the list and waits.")
+                          + "The first time, \(Edition.name) shows you the list and waits.")
             }
         }
         Section {
@@ -221,6 +225,7 @@ public struct BoostSettingsView: View {
     }
 
     @ViewBuilder private var alerts: some View {
+        if rules.enabled || rules.sustainedEnabled { NoticesHint(on: true) }
         Section {
             Toggle(isOn: Binding(
                 get: { rules.sustainedEnabled },
@@ -265,7 +270,7 @@ public struct BoostSettingsView: View {
         }
         Section("Apps") {
             if autoPause.listed.isEmpty {
-                Text("None yet. In Boost's app list, right-click an app and choose Auto-pause when idle. "
+                Text("None yet. In \(Edition.name)'s app list, right-click an app and choose Auto-pause when idle. "
                     + "Leave out anything that plays audio or syncs in the background.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
             } else {
@@ -286,10 +291,10 @@ public struct BoostSettingsView: View {
         if updates.isAvailable {
             Section {
                 Toggle(isOn: $updates.automaticallyChecks) {
-                    Explained("Check for updates", "When Boost opens and every five minutes, by asking GitHub.")
+                    Explained("Check for updates", "When \(Edition.name) opens and every five minutes.")
                 }
                 Toggle(isOn: $updates.automaticallyInstalls) {
-                    Explained("Install updates by itself", "Downloads new versions and installs them when Boost quits, or offers them when you open it.")
+                    Explained("Install updates by itself", "Downloads new versions and installs them when \(Edition.name) quits, or offers them when you open it.")
                 }
                 .disabled(!updates.automaticallyChecks)
                 HStack {
@@ -302,7 +307,7 @@ public struct BoostSettingsView: View {
         if Reports.shared.address != nil { ReportsSetting() }
         Section {
             HStack {
-                Text("Boost is free software.").foregroundStyle(.secondary)
+                Text(Edition.name == "Boost" ? "Boost is free software." : "Tell a friend about the free Boost.").foregroundStyle(.secondary)
                 Spacer()
                 ShareLink(item: ShareAsk.link, message: Text(ShareAsk.message)) { Text("Share Boost") }.help("Tell a friend about Boost")
                 Button(StarText.star) { StarLinks.open() }.help(StarText.settingsHelp)
@@ -327,7 +332,7 @@ public struct BoostSettingsView: View {
     }
 
     private var updateStatus: String {
-        if let new = updates.availableVersion { return "Boost \(new) is available" }
+        if let new = updates.availableVersion { return "\(Edition.name) \(new) is available" }
         guard let last = updates.lastChecked else { return "Not checked yet" }
         return "Last checked \(last.formatted(.relative(presentation: .named)))"
     }

@@ -26,6 +26,8 @@ struct BoardItem: Identifiable, Equatable {
     /// Shown but not up for choosing, because something is using it.
     var locked = false
     var path: String?
+    /// Its size is still being measured.
+    var measuring = false
 }
 
 /// The tile and the row under the pointer light up together.
@@ -231,7 +233,7 @@ private struct BoardRow: View {
                     }
                 }
                 Spacer(minLength: 16)
-                Text(amount(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                Text(item.measuring ? "…" : amount(item.bytes)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(item.locked ? .secondary : .primary).frame(minWidth: 68, alignment: .trailing)
                 if opens { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.tertiary) }
             }

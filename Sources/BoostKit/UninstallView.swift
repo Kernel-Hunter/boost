@@ -98,7 +98,7 @@ private struct AllApps: View {
     private var items: [BoardItem] {
         engine.visibleApps.map { app in
             BoardItem(id: app.id, name: app.name, detail: UninstallText.lastUsed(app.lastUsed), bytes: app.bytes ?? 0,
-                      picture: .file(app.url.path), path: app.url.path)
+                      picture: .file(app.url.path), path: app.url.path, measuring: app.bytes == nil)
         }
     }
 
@@ -130,6 +130,9 @@ private struct AllApps: View {
                     Button { engine.load() } label: { Image(systemName: "arrow.clockwise") }
                         .boostButton().disabled(engine.loading).help("Look for apps again").accessibilityLabel("Look for apps again")
                 }
+            } notice: {
+                // Counted under Apps on the overview, so it is shown here too.
+                if let docker = DiskEngine.shared.dockerImage { DockerInfoRow(image: docker) }
             }
         }
     }

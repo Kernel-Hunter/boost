@@ -75,8 +75,8 @@ private struct PanelDisk: View {
         VStack(alignment: .leading, spacing: 12) {
             if let space = engine.diskSpace {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(fmtDisk(space.free)).font(.boostValue).monospacedDigit()
-                    Text("free of \(fmtDisk(space.total))").font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(fmtDisk(diskUsed(free: space.free, total: space.total))).font(.boostValue).monospacedDigit()
+                    Text("used of \(fmtDisk(space.total)), \(fmtDisk(space.free)) free").font(.system(size: 12)).foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }
                 GeometryReader { geo in
@@ -90,8 +90,8 @@ private struct PanelDisk: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(disk.lastScan == nil ? "Looking for caches…" : "\(fmtSize(disk.safeBytes)) safe to clean").font(.system(size: 13, weight: .semibold))
-                        Text("Caches that come back by themselves when needed.").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(disk.lastScan == nil ? "Looking for caches…" : "\(fmtSize(disk.safeBytes)) safe to clean now").font(.system(size: 13, weight: .semibold))
+                        Text(disk.safeHeld > 0 ? "\(fmtSize(disk.safeHeld)) more is in use by open apps." : "Caches that come back by themselves when needed.").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 6)
                     if disk.scanning || disk.cleaning { ProgressView().controlSize(.small) }
@@ -125,7 +125,7 @@ private struct PanelDisk: View {
 private struct PanelSettings: View {
     @ObservedObject private var engine = Engine.shared
     @ObservedObject private var look = Look.shared
-    @StateObject private var login = LoginItemModel()
+    @ObservedObject private var login = LoginItemModel.shared
     @AppStorage(AppWindows.windowAtLoginKey) private var windowAtLogin = false
 
     var body: some View {
@@ -140,7 +140,7 @@ private struct PanelSettings: View {
                     Text("Appearance").font(.system(size: 12.5))
                     Spacer()
                     Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 190)
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 240)
                 }
                 HStack { Text("Theme").font(.system(size: 12.5)); Spacer()
                     Picker("Theme", selection: Binding(get: { look.theme }, set: { look.choose($0) })) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }.labelsHidden().fixedSize() }

@@ -22,7 +22,7 @@ struct HistoryCard: View {
     /// new high would be above its own peak.
     var live: Double = 0
     @StateObject private var selection = HistoryRangeSelection()
-    @StateObject private var login = LoginItemModel()
+    @ObservedObject private var login = LoginItemModel.shared
 
     /// How much of the week Boost has actually seen. A Mac that quits Boost
     /// every evening never fills the chart, so a short span is the moment to
@@ -62,7 +62,7 @@ struct HistoryCard: View {
                 .font(.system(size: 10, design: .monospaced)).padding(.leading, HistoryChart.axis)
                 .foregroundStyle(.secondary)
             } else {
-                Text("Boost takes a reading a minute. The chart starts after a few.")
+                Text("\(Edition.name) takes a reading a minute. The chart starts after a few.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -70,7 +70,7 @@ struct HistoryCard: View {
 
             if Self.showsLoginHint(span: recordedSpan(now: now), loginEnabled: login.enabled) {
                 HStack(spacing: 8) {
-                    Text("Boost only records while it is open.")
+                    Text("\(Edition.name) only records while it is open.")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                     Button("Start at login") { login.set(true) }

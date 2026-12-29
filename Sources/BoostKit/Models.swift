@@ -204,6 +204,14 @@ public func fmtSize(_ bytes: UInt64) -> String {
 }
 
 /// The same without decimals, for free space, which moves all day.
+/// What is used, so that used and free as written add up to the total as written.
+public func diskUsed(free: UInt64, total: UInt64) -> UInt64 {
+    let gb: UInt64 = 1_000_000_000
+    guard total >= gb, free >= gb else { return total > free ? total - free : 0 }
+    func whole(_ b: UInt64) -> UInt64 { (b + gb / 2) / gb }
+    return whole(total) > whole(free) ? (whole(total) - whole(free)) * gb : 0
+}
+
 public func fmtDisk(_ bytes: UInt64) -> String {
     let gb = Double(bytes) / 1_000_000_000
     if gb < 1 { return fmtSize(bytes) }

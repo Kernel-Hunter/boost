@@ -64,7 +64,7 @@ public enum AppWindows {
             // The title bar floats over the sidebar, so it takes no room.
             host.safeAreaRegions = []
             let window = NSWindow(contentViewController: host)
-            window.title = "Boost Settings"
+            window.title = "\(Edition.name) Settings"
             window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden

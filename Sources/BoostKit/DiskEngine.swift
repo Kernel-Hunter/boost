@@ -58,7 +58,54 @@ public final class DiskEngine: ObservableObject {
 
     var safeTargets: [CleanupTarget] { targets.filter { $0.caution == nil && !$0.isEmpty } }
 
-    func cleanSafe(toTrash: Bool) { clean(safeTargets, toTrash: toTrash) }
+    /// The safe rows with something in them, in use or not.
+    var safeRows: [CleanupTarget] { targets.filter { $0.caution == nil && $0.bytes + $0.heldBytes > 0 } }
+
+    /// Safe as well, once the program that has it open is closed.
+    var safeHeld: UInt64 { safeRows.reduce(0) { $0 + $1.heldBytes } }
+
+    /// Open apps that keep a good part of it, and can be asked to quit.
+    var blockers: [(name: String, bytes: UInt64)] {
+        let open = Set(NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0 != .current && !Guard.isProtected(id: $0.bundleIdentifier ?? "", name: $0.localizedName ?? "")
+        }.compactMap(\.localizedName))
+        return Self.blockers(in: safeRows, open: open)
+    }
+
+    nonisolated static func blockers(in rows: [CleanupTarget], open: Set<String>) -> [(name: String, bytes: UInt64)] {
+        Dictionary(rows.flatMap(\.held).map { ($0.by, $0.bytes) }, uniquingKeysWith: +)
+            .filter { open.contains($0.key) && $0.value >= 50_000_000 }
+            .sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
+    }
+
+    /// One line for each row, for the question before a clean.
+    nonisolated static func list(_ rows: [CleanupTarget]) -> String {
+        rows.sorted { $0.bytes + $0.heldBytes > $1.bytes + $1.heldBytes }.map { row in
+            var line = "\(row.name): \(fmtSize(row.bytes))"
+            if let by = row.held.first?.by, row.heldBytes >= 10_000_000 {
+                line += ", and \(fmtSize(row.heldBytes)) in use by \(by)" + (row.held.count > 1 ? " and others" : "")
+            }
+            return line
+        }.joined(separator: "\n")
+    }
+
+    /// `quitting`: apps to close first, the normal way, so they can still ask
+    /// about unsaved work. One that stays open keeps its cache.
+    func cleanSafe(toTrash: Bool, quitting names: [String] = []) {
+        let rows = safeRows
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && names.contains($0.localizedName ?? "") }
+        guard !apps.isEmpty, !cleaning, !scanning else { clean(rows, toTrash: toTrash); return }
+        cleaning = true
+        report = "Waiting for \(names.joined(separator: " and ")) to quit…"
+        Task {
+            for app in apps { app.terminate() }
+            for _ in 0..<60 where apps.contains(where: { !$0.isTerminated }) { try? await Task.sleep(for: .milliseconds(250)) }
+            // Its helpers close their files a moment later.
+            try? await Task.sleep(for: .seconds(1))
+            cleaning = false
+            clean(rows, toTrash: toTrash)
+        }
+    }
 
     // MARK: - Schedule
 

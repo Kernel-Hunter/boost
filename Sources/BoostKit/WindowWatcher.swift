@@ -141,6 +141,9 @@ final class WindowWatcher {
                     // so the next tick simply tries again — this defers the
                     // quit rather than losing it.
                     guard canQuitNow() else { continue }
+                    // Its window may be on another desktop, where the count
+                    // above does not look.
+                    guard !WindowPlaces.hasWindow(pid) else { emptySince[pid] = now; continue }
                     emptySince[pid] = nil
                     onQuit(name)
                     // Unrefusable, straight away — not a lesser version of a

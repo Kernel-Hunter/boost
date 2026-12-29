@@ -56,7 +56,11 @@ public final class AutoPause: ObservableObject {
 
     func toggle(_ item: Item) {
         guard !item.isProtected else { return }
-        if listed[item.baseID] != nil { listed[item.baseID] = nil } else { listed[item.baseID] = item.name }
+        if listed[item.baseID] != nil { listed[item.baseID] = nil } else {
+            listed[item.baseID] = item.name
+            // Asked for from an app's own menu, so it has to work from there.
+            if !enabled { enabled = true }
+        }
         Self.saveListed(listed)
     }
 

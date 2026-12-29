@@ -18,7 +18,7 @@ final class Feedback: ObservableObject {
         var ask: String {
             switch self {
             case .problem: return "What happened, and what did you expect?"
-            case .idea:    return "What should Boost do?"
+            case .idea:    return "What should \(Edition.name) do?"
             case .praise:  return "What works well for you?"
             }
         }
@@ -166,8 +166,8 @@ struct FeedbackCard: View {
                 Button("Not Now") { problems.fresh = nil }.boostButton()
                 Button("Report It") { problems.fresh = nil; Feedback.shared.show(.problem) }.boostProminentButton()
             }
-        } else if !asked {
-            line("sparkles", "Boost has a new look", "Pick a theme with the palette above. What do you think?") {
+        } else if !asked, UserDefaults.standard.bool(forKey: "firstRunDismissed") {
+            line("sparkles", "\(Edition.name) has a new look", "Pick a theme with the palette above. What do you think?") {
                 Button("Something Is Off") { asked = true; Feedback.shared.show(.problem, about: "The new look") }.boostButton()
                 Button("I Like It") { asked = true; Feedback.shared.show(.praise, about: "The new look") }.boostButton()
                 Button { asked = true } label: { Image(systemName: "xmark") }.buttonStyle(QuietButtonStyle()).accessibilityLabel("Dismiss")

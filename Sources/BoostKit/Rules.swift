@@ -174,8 +174,7 @@ public final class Rules: ObservableObject {
 
     /// Called by the UI when the rule is switched on, never from a setter.
     public func requestPermission() {
-        Self.center?
-            .requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Notices.shared.ask()
     }
 
     private func postNotification(swapBytes: UInt64) {
@@ -183,8 +182,8 @@ public final class Rules: ObservableObject {
         content.title = "Your Mac is paging to disk"
         content.body = "\(fmtBytes(swapBytes)) of swap in use. "
                      + (action == .notifyAndPause
-                        ? "Paused what was ticked in Boost."
-                        : "Open Boost to free some memory.")
+                        ? "Paused what was ticked in \(Edition.name)."
+                        : "Open \(Edition.name) to free some memory.")
         content.sound = .default
 
         let request = UNNotificationRequest(identifier: UUID().uuidString,

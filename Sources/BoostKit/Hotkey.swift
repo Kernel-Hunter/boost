@@ -66,7 +66,7 @@ public final class Hotkey {
 
         let id = EventHotKeyID(signature: OSType(0x42535421), id: 1)   // 'BST!'
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id,
-                                         GetApplicationEventTarget(), 0, &ref)
+                                         GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
         isRegistered = (status == noErr)
     }
 

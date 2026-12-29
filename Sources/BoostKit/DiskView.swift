@@ -44,6 +44,9 @@ struct DiskView: View {
             parts.append("AI tools may keep their notes in the npx folders, and nothing makes those again. "
                 + "The folders go to the Trash, so you can put them back until you empty it.")
         }
+        if chosen.contains(where: { $0.id == "worktrees" }) {
+            parts.append("The worktrees go to the Trash. Their commits and branches stay in the project.")
+        }
         if chosen.contains(where: { $0.id == "xcode-archives" }) {
             parts.append("This includes Xcode Archives, which are your own builds and their debug symbols. "
                 + "Nothing rebuilds them. They go to the Trash, so you can put them back until you empty it. "
@@ -59,7 +62,7 @@ struct DiskView: View {
 
     private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
                                   "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "npx": "terminal", "npx-tools": "terminal", "browsers": "safari", "rust-versions": "gearshape.2", "python": "shippingbox",
-                                  "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
+                                  "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "system-caches": "apple.logo", "worktrees": "arrow.triangle.branch", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
                                   "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 
     private var items: [BoardItem] {
@@ -77,6 +80,7 @@ struct DiskView: View {
         if engine.scanning { return "Measuring again…" }
         let safe = engine.safeBytes
         return safe > 0 ? "\(fmtSize(safe)) of it comes back by itself when a tool needs it. What is in use is not counted."
+            : engine.safeHeld > 0 ? "\(fmtSize(engine.safeHeld)) more comes back by itself, but open apps are using it."
             : "Read the orange notes before you remove these."
     }
 
@@ -103,7 +107,7 @@ struct DiskView: View {
 /// Docker keeps everything in one large file. Boost reads its size and shows it,
 /// and has no way to delete it: the row has no checkbox and the path is not in
 /// the allowlist. Freeing the space is Docker's job.
-private struct DockerInfoRow: View {
+struct DockerInfoRow: View {
     let image: DiskScan.DockerImage
     @StateObject private var copied = RowHover()
 
