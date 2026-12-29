@@ -2,12 +2,12 @@
 
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Boost" width="112" height="112">
+<a href="https://kernel-hunter.github.io/boost/"><img src="docs/images/banner.png" alt="Boost. See what fills your Mac. Get it back." width="100%"></a>
 
-# Boost
+<h1>Boost</h1>
 
 **A free, open source Mac app for memory and disk space.**<br>
-It lives in your menu bar, shows what is really using your RAM, pauses apps you are not using, and finds what is safe to remove.
+It shows what is really using your Mac, pauses apps instead of closing them, and finds what is safe to remove.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
@@ -15,27 +15,15 @@ It lives in your menu bar, shows what is really using your RAM, pauses apps you 
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
+
+[**Download**](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
 [Website](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
-[Download](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
+[Features](#features) &nbsp;·&nbsp;
 [Guides](https://kernel-hunter.github.io/boost/guides/) &nbsp;·&nbsp;
+[FAQ](#faq) &nbsp;·&nbsp;
 [Report a bug](https://github.com/Kernel-Hunter/boost/issues/new/choose)
 
-<br>
-
-<img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it, the biggest apps and everything that is running" width="820">
-
-<br>
-
-https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
-
 </div>
-
-<br>
-
-If you looked at CleanMyMac, iStat Menus or AppCleaner and did not want a
-subscription, Boost covers the parts most people actually use. No account, no
-analytics, and the only network request it makes is an update check you can
-turn off.
 
 ## Install
 
@@ -43,17 +31,115 @@ turn off.
 brew install --cask kernel-hunter/boost/boost
 ```
 
-Or build it yourself. It takes about as long and involves no Gatekeeper at all:
+macOS 14 or later, Apple Silicon and Intel. Boost [updates itself](#updating) after that.
+No account, no analytics.
 
-```bash
-git clone https://github.com/Kernel-Hunter/boost.git
-cd boost && ./Scripts/build.sh
-```
+## See it
 
-Needs macOS 14 or later. One universal binary for Apple Silicon and Intel. It
-builds with the Command Line Tools, so Xcode is not required.
+https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
 
-### Updating
+## Features
+
+### Know why your Mac is slow
+
+<img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it and the biggest apps" width="100%">
+
+- One line names the cause: an app holding most of the memory, one keeping the processor busy, heat, or a full disk. When nothing is wrong, it says so.
+- Memory, processor, graphics, their temperatures and free space, with a week of history.
+- **Pause** freezes an app and its helpers. It uses no processor and resumes exactly where it was.
+- **Free Memory** asks macOS for idle memory back. It closes none of your apps and asks for no password.
+
+### See your disk as a map
+
+<img src="docs/images/disk.png" alt="Boost's Disk Space screen: free space, what is safe to clean, and a map of caches, large files, apps, projects and AI models" width="100%">
+
+- A bigger tile is a bigger folder. One scan covers caches, projects, large files, AI models and apps.
+- **Choose Safe** picks only what comes back by itself. Whatever an open app or tool is using is left alone.
+- Old `node_modules`, build folders and virtualenvs in projects you have not touched for months.
+- Uninstall an app with its leftovers, and undo it.
+
+### Made for developers too
+
+<p>
+<img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed" width="49%">
+<img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with their sizes" width="49%">
+</p>
+
+- **Left Running** finds MCP servers, dev servers and coding agents that outlived their terminal, and the memory each one holds.
+- **AI Models** lists what Ollama, Hugging Face and LM Studio downloaded, and what removing each one frees.
+- Caches of Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright and Xcode.
+
+### In your menu bar, in your colors
+
+<p>
+<img src="docs/images/themes.png" alt="The Memory screen in six themes: Silk, Midnight, Forest, Plum, Ember and Graphite" width="69%">
+<img src="docs/images/popover.png" alt="Boost's menu bar panel on a busy Mac: the Free Memory button and the apps using the most" width="28%">
+</p>
+
+- The panel shows how tight memory is, the likeliest cause of a slow Mac, and the apps using the most.
+- Six themes in light and dark, or any of eight colors.
+- An alert when swap grows or memory stays tight, with the name of the app behind it.
+
+<details>
+<summary><b>Every feature in detail</b></summary>
+
+<br>
+
+**Memory**
+
+| | |
+| --- | --- |
+| **Why is my Mac slow?** | One line that names the cause: an app holding most of the memory, one keeping the processor busy, heat, a full disk, or leftover processes. Most come with a button to fix it. If nothing is wrong, it says so. |
+| **One screen for the essentials** | Memory, processor and graphics use, their temperatures, and free disk space. Below that, a day of memory use, what fills it, and the biggest apps. |
+| **Menu bar panel** | How tight memory is, one bar showing app, wired, compressed, cached and free memory, the likeliest cause of a slow Mac, and the apps using the most. Free Memory is one click away. |
+| **Left Running** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds and what it belongs to. Nothing is chosen until you choose it, and services run by launchd or `brew services` are never listed. |
+| **A week of history** | One reading a minute for seven days, over 2 hours, 24 hours or 7 days. |
+| **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
+| **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
+| **Six themes** | Each with its own color, in light and dark. You can also pick any of eight colors yourself. |
+
+**Disk Space**
+
+| | |
+| --- | --- |
+| **Caches** | What the owning tool rebuilds: Homebrew, npm, npx, Yarn, pnpm, Bun, pip, uv, Cargo, Go builds and modules, Clang modules, CocoaPods, Gradle, Playwright, pre-commit, Xcode DerivedData and device support, simulators, app caches, logs. It also finds the caches that browsers and apps like Slack or VS Code keep among their own files, and the wallpaper videos macOS downloaded. |
+| **What is in use stays** | Whatever a running app or tool is using is left alone, package by package for npx and uv, and the screen says how much was kept and for which app. Choose Safe picks only what comes back by itself. |
+| **One scan for everything** | Every Scan button measures caches, projects, large files, AI models and apps together, so no page shows old figures. |
+| **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
+| **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
+| **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
+| **Apps** | Pick an app or drop one on the window. Leftovers in your Library are listed with sizes before anything moves, with an Undo. |
+
+Also: start at login, a Dock badge, an optional global shortcut (⌥⌘B), Copy Report
+for bug reports, a form for problems and ideas, and Liquid Glass on macOS 26. Older
+systems get a drawn version of the same look.
+
+</details>
+
+## Why it is built this way
+
+Most Mac cleaners show you a big number and offer to make it smaller. The number
+is usually cached memory, which macOS is using well, and shrinking it makes your
+Mac slower. Boost does the opposite on purpose.
+
+- **It tells you when there is nothing to do.** It uses the pressure
+  level macOS itself reports, the one behind Activity Monitor's graph, so a full
+  bar or some old swap does not raise an alarm.
+- **It explains a figure before offering to change it.** Cached memory is shown
+  as available, because it is.
+- **Nothing is ticked for you.** Removing files should be a decision.
+- **Almost everything goes to the Trash**, so you can put it back. Only the
+  caches in Disk Space are deleted, and the screen says so.
+- **Two safety layers guard deletion.** An allowlist of what may be scanned, and a
+  second check of the resolved path right before each removal. A symlink in a
+  cache that points at your documents is how tools like this destroy data, and
+  there is a test that builds exactly that trap.
+
+New to the topic? The [guides](https://kernel-hunter.github.io/boost/guides/)
+explain memory pressure, cached memory, System Data and how to uninstall an app
+completely, with or without Boost.
+
+## Updating
 
 From 1.5.0 on, Boost updates itself. Choose Check for Updates… in the Boost
 menu, or let it check when Boost opens and every five minutes. When a new version
@@ -79,87 +165,6 @@ Open. On macOS 15 and later, open it once, then go to System Settings, Privacy &
 Security, and click Open Anyway next to the message about Boost.
 
 </details>
-
-## What it does
-
-| | |
-| --- | --- |
-| **Why is my Mac slow?** | One line that names the cause: an app holding most of the memory, one keeping the processor busy, heat, a full disk, or leftover processes. Most come with a button to fix it. If nothing is wrong, it says so. |
-| **One screen for the essentials** | Memory, processor and graphics use, their temperatures, and free disk space. Below that, a day of memory use, what fills it, and the biggest apps. |
-| **Menu bar panel** | How tight memory is, one bar showing app, wired, compressed, cached and free memory, the likeliest cause of a slow Mac, and the apps using the most. Free Memory is one click away. |
-| **Left Running** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds and what it belongs to. Nothing is chosen until you choose it, and services run by launchd or `brew services` are never listed. |
-| **A week of history** | One reading a minute for seven days, over 2 hours, 24 hours or 7 days. |
-| **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
-| **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
-| **Six themes** | Each with its own color, in light and dark. You can also pick any of eight colors yourself. |
-
-Disk Space shows what fills your disk as a map, where a bigger tile is a bigger folder:
-
-| | |
-| --- | --- |
-| **Caches** | What the owning tool rebuilds: Homebrew, npm, npx, Yarn, pnpm, Bun, pip, uv, Cargo, Go builds and modules, Clang modules, CocoaPods, Gradle, Playwright, pre-commit, Xcode DerivedData and device support, simulators, app caches, logs. It also finds the caches that browsers and apps like Slack or VS Code keep among their own files, and the wallpaper videos macOS downloaded. |
-| **What is in use stays** | Whatever a running app or tool is using is left alone, package by package for npx and uv, and the screen says how much was kept and for which app. Choose Safe picks only what comes back by itself. |
-| **One scan for everything** | Every Scan button measures caches, projects, large files, AI models and apps together, so no page shows old figures. |
-| **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
-| **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
-| **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
-| **Apps** | Pick an app or drop one on the window. Leftovers in your Library are listed with sizes before anything moves, with an Undo. |
-
-Also: start at login, a Dock badge, an optional global shortcut (⌥⌘B), Copy Report
-for bug reports, a form for problems and ideas, and Liquid Glass on macOS 26. Older
-systems get a drawn version of the same look.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/disk.png" alt="Boost's Disk Space screen: free space, what is safe to clean, and a map of caches, large files, apps, projects and AI models"></td>
-    <td width="50%"><img src="docs/images/caches.png" alt="Boost's Caches screen with the safe ones chosen: each cache is a tile as large as its size, with a list below that says what each one is"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Disk Space</b>: everything on one map</sub></td>
-    <td align="center"><sub><b>Caches</b>: Choose Safe leaves out anything that needs a thought</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed, with the memory each holds"></td>
-    <td width="50%"><img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with sizes and when each was last opened"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Left Running</b>: what your terminal forgot</sub></td>
-    <td align="center"><sub><b>AI Models</b>: what removing each one frees</sub></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/themes.png" alt="The Memory screen in six themes: Silk, Midnight, Forest, Plum, Ember and Graphite"></td>
-    <td width="50%" align="center"><img src="docs/images/popover.png" alt="Boost's menu bar panel on a busy Mac: 83 percent in use, the Free Memory button and the five apps using the most" width="240"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Themes</b>: Silk, Midnight, Forest, Plum, Ember, Graphite</sub></td>
-    <td align="center"><sub><b>Menu bar panel</b></sub></td>
-  </tr>
-</table>
-
-## Why it is built this way
-
-Most Mac cleaners show you a big number and offer to make it smaller. The number
-is usually cached memory, which macOS is using well, and shrinking it makes your
-Mac slower. Boost does the opposite on purpose.
-
-- **It tells you when there is nothing to do.** It uses the pressure
-  level macOS itself reports, the one behind Activity Monitor's graph, so a full
-  bar or some old swap does not raise an alarm.
-- **It explains a figure before offering to change it.** Cached memory is shown
-  as available, because it is.
-- **Nothing is ticked for you.** Removing files should be a decision.
-- **Almost everything goes to the Trash**, so you can put it back. Only the
-  caches in Disk Space are deleted, and the screen says so.
-- **Two safety layers guard deletion.** An allowlist of what may be scanned, and a
-  second check of the resolved path right before each removal. A symlink in a
-  cache that points at your documents is how tools like this destroy data, and
-  there is a test that builds exactly that trap.
-
-New to the topic? The [guides](https://kernel-hunter.github.io/boost/guides/)
-explain memory pressure, cached memory, System Data and how to uninstall an app
-completely, with or without Boost.
 
 ## FAQ
 
@@ -268,6 +273,13 @@ and the script reads the same file.
 </details>
 
 ## Building and contributing
+
+```bash
+git clone https://github.com/Kernel-Hunter/boost.git
+cd boost && ./Scripts/build.sh
+```
+
+It builds with the Command Line Tools, so Xcode is not required.
 
 ```bash
 ./Scripts/build.sh          # build and install to /Applications
