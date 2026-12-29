@@ -24,6 +24,10 @@ It lives in your menu bar, shows what is really using your RAM, pauses apps you 
 
 <img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it, the biggest apps and everything that is running" width="820">
 
+<br>
+
+https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
+
 </div>
 
 <br>

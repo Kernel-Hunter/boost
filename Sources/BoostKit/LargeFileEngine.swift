@@ -67,12 +67,15 @@ public final class LargeFileEngine: ObservableObject {
     // MARK: - Scanning
 
     /// Only ever called from a button, or from a size change after a scan.
-    public func scan(keeping kept: Set<String> = []) {
+    public func scan(keepingTicks: Bool = false) {
         // A new scan supersedes the running one (the size changed). The old
         // task is told to stop and its late result ignored.
         UserDefaults.standard.set(true, forKey: Self.askedKey)
         scanTask?.cancel()
         scanning = true
+        // Only what is ticked now stays. The list can be used while it is read,
+        // so the ticks are looked at again at the end, not remembered from here.
+        if !keepingTicks { selection = [] }
         let minBytes = self.minBytes
         scanTask = Task {
             let work = Task.detached(priority: .userInitiated) {
@@ -95,7 +98,7 @@ public final class LargeFileEngine: ObservableObject {
             self.skippedRecent = result.skippedRecent
             // Nothing is ticked for you. These are your own files; opting in
             // should be a decision, not the default.
-            self.selection = kept.intersection(result.items.map(\.id))
+            self.selection = selection.intersection(result.items.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }

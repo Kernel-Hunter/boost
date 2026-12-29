@@ -48,6 +48,19 @@ private final class UpdateReminders: NSObject, @preconcurrency SPUStandardUserDr
     }
 }
 
+/// A version you were already told about is not opened again by a check in the
+/// background. It would sit there unseen and hold up every later check.
+@MainActor
+private final class UpdateFilter: NSObject, @preconcurrency SPUUpdaterDelegate {
+    var known: (@MainActor (String) -> Bool)?
+
+    func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
+        if updateCheck == .updatesInBackground, known?(item.versionString) == true {
+            throw NSError(domain: "Boost", code: 1, userInfo: [NSLocalizedDescriptionKey: "You were already told about this version."])
+        }
+    }
+}
+
 @MainActor
 public final class Updates: ObservableObject {
     public static let shared = Updates()
@@ -82,7 +95,10 @@ public final class Updates: ObservableObject {
     @Published public private(set) var availableVersion: String?
 
     private let reminders: UpdateReminders
+    private let filter: UpdateFilter
     private var promptedVersions: Set<String> = []
+    /// Ready, and shown when you next come to Boost.
+    private var waiting = false
     private let controller: SPUStandardUpdaterController
     private var isRunning = false
     private var watchers: Set<AnyCancellable> = []
@@ -93,8 +109,10 @@ public final class Updates: ObservableObject {
     private init() {
         let reminders = UpdateReminders()
         self.reminders = reminders
+        let filter = UpdateFilter()
+        self.filter = filter
         controller = SPUStandardUpdaterController(
-            startingUpdater: false, updaterDelegate: nil, userDriverDelegate: reminders)
+            startingUpdater: false, updaterDelegate: filter, userDriverDelegate: reminders)
         isAvailable = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil
     }
 
@@ -103,6 +121,7 @@ public final class Updates: ObservableObject {
     public func start() {
         guard isAvailable, !isRunning else { return }
         reminders.onUpdate = { [weak self] update in self?.found(update) }
+        filter.known = { [weak self] in self?.promptedVersions.contains($0) ?? false }
         controller.startUpdater()
         isRunning = true
 
@@ -121,7 +140,7 @@ public final class Updates: ObservableObject {
         // day later. A background check shows a window only if there is an update.
         if updater.automaticallyChecksForUpdates { updater.checkForUpdatesInBackground() }
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-            .sink { [weak self] _ in self?.checkIfStale() }
+            .sink { [weak self] _ in self?.cameForward() }
             .store(in: &watchers)
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
             MainActor.assumeIsolated { Updates.shared.checkIfStale() }
@@ -143,8 +162,17 @@ public final class Updates: ObservableObject {
     private func found(_ update: SUAppcastItem) {
         availableVersion = update.displayVersionString
         guard promptedVersions.insert(update.versionString).inserted else { return }
+        guard Self.showsNow(installsByItself: automaticallyInstalls, inFront: NSApp.isActive) else { waiting = true; return }
         NSApp.activate(ignoringOtherApps: true)
         controller.checkForUpdates(nil)
+    }
+
+    /// With "Install updates by itself" on, nobody is pulled out of their work:
+    /// it installs when Boost quits, or is offered when you next open Boost.
+    nonisolated static func showsNow(installsByItself: Bool, inFront: Bool) -> Bool { !installsByItself || inFront }
+
+    private func cameForward() {
+        if waiting { waiting = false; controller.checkForUpdates(nil) } else { checkIfStale() }
     }
 
     /// Seconds between two checks.

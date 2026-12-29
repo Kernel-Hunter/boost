@@ -49,11 +49,14 @@ public final class ProjectEngine: ObservableObject {
 
     // MARK: - Scanning
 
-    public func scan(keeping kept: Set<String> = []) {
+    public func scan(keepingTicks: Bool = false) {
         // A new scan supersedes the running one (the cutoff changed, or folders
         // were added). The old task is told to stop and its late result ignored.
         scanTask?.cancel()
         scanning = true
+        // Only what is ticked now stays. The list can be used while it is read,
+        // so the ticks are looked at again at the end, not remembered from here.
+        if !keepingTicks { selection = [] }
         let roots = ProjectScan.roots(extra: extraRoots)
         let days = cutoffDays
         scanTask = Task {
@@ -74,7 +77,7 @@ public final class ProjectEngine: ObservableObject {
             self.scannedRoots = roots
             // Nothing is ticked for you. This moves folders out of your
             // projects; opting in should be a decision, not the default.
-            self.selection = kept.intersection(result.items.map(\.id))
+            self.selection = selection.intersection(result.items.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }

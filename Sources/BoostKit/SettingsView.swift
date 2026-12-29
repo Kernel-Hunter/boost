@@ -267,7 +267,7 @@ public struct BoostSettingsView: View {
                     Explained("Check for updates", "When Boost opens and every five minutes, by asking GitHub.")
                 }
                 Toggle(isOn: $updates.automaticallyInstalls) {
-                    Explained("Install updates by itself", "Downloads and installs new versions without asking.")
+                    Explained("Install updates by itself", "Downloads new versions and installs them when Boost quits, or offers them when you open it.")
                 }
                 .disabled(!updates.automaticallyChecks)
                 HStack {

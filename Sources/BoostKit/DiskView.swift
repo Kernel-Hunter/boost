@@ -54,7 +54,7 @@ struct DiskView: View {
     // MARK: - Board
 
     private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
-                                  "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "python": "shippingbox",
+                                  "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "npx": "terminal", "python": "shippingbox",
                                   "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
                                   "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 

@@ -43,9 +43,10 @@ public final class ModelEngine: ObservableObject {
 
     /// Looks only in the folders these tools keep in your home, which macOS does
     /// not ask about, so the overview can call it on opening.
-    public func scan(keeping kept: Set<String> = []) {
+    public func scan(keepingTicks: Bool = false) {
         scanTask?.cancel()
         scanning = true
+        if !keepingTicks { selection = [] }
         scanTask = Task {
             let work = Task.detached(priority: .userInitiated) {
                 // Roots are found here, not on the main actor, so a slow disk
@@ -66,7 +67,7 @@ public final class ModelEngine: ObservableObject {
             self.ollamaDownloading = result.ollamaDownloading
             // Nothing is ticked for you. After a move, what you had ticked and
             // is still listed stays ticked.
-            self.selection = kept.intersection(Set(result.items.map(\.id)))
+            self.selection = selection.intersection(Set(result.items.map(\.id)))
             self.lastScan = Date()
             self.scanning = false
         }
@@ -119,7 +120,7 @@ public final class ModelEngine: ObservableObject {
             // Removing one Ollama model can leave a shared file used by one
             // model only, so the sizes on the other rows are now out of date.
             // Read again to correct them. Read only, and the ticks stay.
-            if r.moved > 0 { self.scan(keeping: self.selection) }
+            if r.moved > 0 { self.scan(keepingTicks: true) }
         }
     }
 

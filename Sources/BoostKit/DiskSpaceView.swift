@@ -162,10 +162,10 @@ enum DiskSpaceScan {
         for part in parts(busy: busy) {
             switch part {
             case .overview:   break
-            case .caches:     caches.scan(keeping: caches.selection)
-            case .projects:   projects.scan(keeping: projects.selection)
-            case .largeFiles: files.scan(keeping: files.selection)
-            case .aiModels:   models.scan(keeping: models.selection)
+            case .caches:     caches.scan(keepingTicks: true)
+            case .projects:   projects.scan(keepingTicks: true)
+            case .largeFiles: files.scan(keepingTicks: true)
+            case .aiModels:   models.scan(keepingTicks: true)
             case .apps:       UninstallEngine.shared.load()
             }
         }
@@ -436,10 +436,10 @@ struct DiskOverviewView: View {
         HStack(spacing: 12) {
             Image(systemName: "calendar.badge.clock").font(.system(size: 18)).foregroundStyle(Color.brand)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Your first scheduled clean is ready").font(.system(size: 13, weight: .semibold))
+                Text("Look at your scheduled clean once").font(.system(size: 13, weight: .semibold))
                 Text("It would move these to the Trash: "
                     + caches.targets.filter { $0.caution == nil }.map(\.name).joined(separator: ", ")
-                    + ". After this one, Boost does it by itself.")
+                    + ". After that, Boost does it by itself.")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -23,11 +23,12 @@ public final class DiskEngine: ObservableObject {
         didSet {
             UserDefaults.standard.set(schedule.rawValue, forKey: "cleanSchedule")
             // Turned on again later, it shows its list again first.
-            if schedule == .off { scheduleApproved = false }
+            if schedule == .off { scheduleRows = [] }
         }
     }
-    @Published private var scheduleApproved = UserDefaults.standard.bool(forKey: "cleanScheduleApproved") {
-        didSet { UserDefaults.standard.set(scheduleApproved, forKey: "cleanScheduleApproved") }
+    /// The rows you agreed to. One a later version adds is shown first.
+    @Published private var scheduleRows = Set(UserDefaults.standard.stringArray(forKey: "cleanScheduleRows") ?? []) {
+        didSet { UserDefaults.standard.set(scheduleRows.sorted(), forKey: "cleanScheduleRows") }
     }
     private var scheduleTimer: Timer?
     /// Docker Desktop's disk image, when there is one. Shown as information
@@ -65,11 +66,17 @@ public final class DiskEngine: ObservableObject {
 
     /// The first scheduled clean is shown before it runs. See DiskOverviewView.
     var scheduledCleanWaiting: Bool {
-        !scheduleApproved && schedule.isDue(last: lastScheduled, now: Date()) && safeBytes > 0 && !cleaning
+        !cleaning && Self.mustShow(safeTargets, agreed: scheduleRows, schedule: schedule, due: schedule.isDue(last: lastScheduled, now: Date()))
+    }
+
+    /// The first time the whole list, when it is due. After that only when there
+    /// is a row you have not seen.
+    nonisolated static func mustShow(_ safe: [CleanupTarget], agreed: Set<String>, schedule: CleanSchedule, due: Bool) -> Bool {
+        schedule != .off && (due || !agreed.isEmpty) && safe.contains { $0.bytes > 0 && !agreed.contains($0.id) }
     }
 
     func approveSchedule() {
-        scheduleApproved = true
+        scheduleRows.formUnion(safeTargets.map(\.id))
         runScheduledClean()
     }
 
@@ -84,15 +91,15 @@ public final class DiskEngine: ObservableObject {
     /// Safe caches only, to the Trash, never what is in use, and never while
     /// you are choosing something on the Caches screen.
     private func runScheduledClean() {
-        guard scheduleApproved, schedule.isDue(last: lastScheduled, now: Date()),
+        guard !scheduleRows.isEmpty, schedule.isDue(last: lastScheduled, now: Date()),
               !scanning, !cleaning, !confirming, !confirmingSafe else { return }
         cleaning = true
         lastScheduled = Date()
-        let running = Self.openApps()
+        let running = Self.openApps(), agreed = scheduleRows
         Task {
             let result = await Task.detached(priority: .utility) {
                 let open = OpenFiles.now()
-                let safe = DiskScan.scan(running: running, openFiles: open).filter { $0.caution == nil }
+                let safe = DiskScan.scan(running: running, openFiles: open).filter { $0.caution == nil && agreed.contains($0.id) }
                 return DiskScan.clean(safe, running: Self.openApps(), openFiles: .now(), toTrash: true)
             }.value
             CleanHistory.shared.add("Safe caches", bytes: result.trashed, trashed: true, scheduled: true)
@@ -101,9 +108,12 @@ public final class DiskEngine: ObservableObject {
         }
     }
 
-    public func scan(keeping kept: Set<String> = []) {
+    public func scan(keepingTicks: Bool = false) {
         guard !scanning else { return }
         scanning = true
+        // Only what is ticked now stays. The list can be used while it is read,
+        // so the ticks are looked at again at the end, not remembered from here.
+        if !keepingTicks { selection = [] }
         let running = Self.openApps()
         Task {
             // Walking every cache directory is seconds of file IO, not
@@ -117,7 +127,7 @@ public final class DiskEngine: ObservableObject {
             // Nothing is ticked for you. This deletes files; opting in should be
             // a decision rather than the default that happens to be on screen.
             // What you ticked before scanning again stays ticked.
-            self.selection = kept.intersection(found.map(\.id))
+            self.selection = selection.intersection(found.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }

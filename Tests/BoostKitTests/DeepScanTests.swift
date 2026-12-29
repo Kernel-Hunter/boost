@@ -35,12 +35,33 @@ struct DeepScanTests {
         // A server that renamed itself names no folder, so with Node running none go.
         _ = DiskScan.clean(DiskScan.targets(home: h), home: h, openFiles: .running(["node"]))
         #expect(exists(h, ".npm/_npx/bbb"))
-        let js = try #require(row("js", h, open: open))
+        let js = try #require(row("npx", h, open: open))
         #expect(js.held.map(\.by).sorted() == ["node", "npx"])
         _ = DiskScan.clean([js], home: h, openFiles: open)
         #expect(exists(h, ".npm/_npx/aaa") && !exists(h, ".npm/_npx/bbb"))
         // Just made: npx may still be filling it.
         #expect(exists(h, ".npm/_npx/new"))
+    }
+
+    @Test("Tools run with npx may hold an AI tool's memory, so nobody loses them by Choose Safe")
+    func npxMemory() throws {
+        let h = try home([".npm/_npx/abc/node_modules/server-memory/dist/memory.jsonl", ".npm/_cacache/x"])
+        defer { try? fm.removeItem(at: h) }
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-90_000)], ofItemAtPath: h.appending(path: ".npm/_npx/abc").path)
+        let all = DiskScan.scan(home: h, openFiles: .none)
+        #expect(all.first { $0.id == "npx" }?.caution != nil && !DiskScan.safeIDs(all).contains("npx"))
+        _ = DiskScan.clean(all.filter { $0.caution == nil }, home: h)
+        #expect(exists(h, ".npm/_npx/abc/node_modules/server-memory/dist/memory.jsonl") && !exists(h, ".npm/_cacache/x"))
+    }
+
+    @Test("Playwright's browsers go, the logins of its tools stay")
+    func playwright() throws {
+        let c = "Library/Caches/ms-playwright"
+        let h = try home(["\(c)/chromium-1200/a", "\(c)/chromium_headless_shell-1200/a", "\(c)/daemon/x/ud-work/Cookies", "\(c)-mcp/profile/Cookies"])
+        defer { try? fm.removeItem(at: h) }
+        _ = DiskScan.clean(DiskScan.targets(home: h), home: h)
+        #expect(!exists(h, "\(c)/chromium-1200") && !exists(h, "\(c)/chromium_headless_shell-1200"))
+        #expect(exists(h, "\(c)/daemon/x/ud-work/Cookies") && exists(h, "\(c)-mcp/profile/Cookies"))
     }
 
     @Test("Cargo's git copies go, its settings, tools and login never")
@@ -260,5 +281,39 @@ struct ScanEverythingTests {
     @Test("A part that is moving files right now is left to finish")
     func busy() {
         #expect(DiskSpaceScan.parts(busy: [.projects]) == [.caches, .largeFiles, .aiModels, .apps])
+    }
+
+    @Test("Unticking while it scans is respected")
+    @MainActor func ticks() async throws {
+        let engine = DiskEngine(targets: [CleanupTarget(id: "a", name: "A", detail: "", paths: [], regenerates: true)])
+        engine.selection = ["a", "js"]
+        engine.scan(keepingTicks: true)
+        engine.selection.remove("js")
+        for _ in 0..<600 where engine.scanning { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(!engine.scanning && !engine.selection.contains("js"))
+        engine.selection = ["js"]
+        engine.scan()
+        #expect(engine.selection.isEmpty)
+    }
+
+    @Test("A schedule never covers a row you have not seen")
+    func schedule() {
+        func row(_ id: String, _ bytes: UInt64 = 5) -> CleanupTarget {
+            var t = CleanupTarget(id: id, name: id, detail: "", paths: [], regenerates: true)
+            t.bytes = bytes
+            return t
+        }
+        func shows(_ rows: [CleanupTarget], _ agreed: Set<String>, due: Bool, _ s: CleanSchedule = .weekly) -> Bool {
+            DiskEngine.mustShow(rows, agreed: agreed, schedule: s, due: due)
+        }
+        #expect(shows([row("a")], [], due: true) && !shows([row("a")], [], due: false))
+        #expect(!shows([row("a")], ["a"], due: true) && shows([row("a"), row("new")], ["a"], due: false))
+        #expect(!shows([row("a"), row("new", 0)], ["a"], due: true) && !shows([row("a")], [], due: true, .off))
+    }
+
+    @Test("Updates that install by themselves do not take the screen")
+    func quiet() {
+        #expect(Updates.showsNow(installsByItself: false, inFront: false))
+        #expect(!Updates.showsNow(installsByItself: true, inFront: false) && Updates.showsNow(installsByItself: true, inFront: true))
     }
 }

@@ -54,6 +54,7 @@ public struct CleanupTarget: Identifiable, Sendable {
         case "device-support": return "Xcode copies it again from the device"
         case "go-modules":     return "Every Go project downloads what it needs again"
         case "hooks":          return "The next commit in each project sets them up again"
+        case "npx":            return "Some AI tools keep what they remember in here"
         case "dart":           return "Dart and Flutter projects need \"pub get\" before they build"
         case "aerials":        return "macOS downloads the ones you use again"
         default:               return userData || !regenerates ? "Check what is in it first" : nil
@@ -122,17 +123,24 @@ public enum DiskScan {
 
             CleanupTarget(
                 id: "js", name: "npm, Yarn, pnpm and Bun caches",
-                detail: "Packages kept for reinstalls, and the ones npx ran once. All of them "
-                      + "download again on demand. Does not touch any project's node_modules, or "
-                      + "a package something is running from.",
+                detail: "Packages kept for reinstalls. All of them download again on demand. "
+                      + "Does not touch any project's node_modules.",
                 paths: [h.appending(path: ".npm/_cacache"),
-                        h.appending(path: ".npm/_npx"),
                         h.appending(path: ".npm/_logs"),
                         h.appending(path: ".cache/node/corepack"),
                         h.appending(path: ".yarn/berry/cache"),
                         h.appending(path: ".bun/install/cache"),
                         h.appending(path: "Library/Caches/Yarn"),
                         h.appending(path: "Library/Caches/pnpm")],
+                regenerates: true),
+
+            // Its own row: a server can keep its data beside its code, as the
+            // memory server of the Model Context Protocol does.
+            CleanupTarget(
+                id: "npx", name: "Tools run with npx",
+                detail: "Each downloads again when you run it. AI tools set up through npx can keep "
+                      + "their notes in the same folder, and those do not come back.",
+                paths: [h.appending(path: ".npm/_npx")],
                 regenerates: true),
 
             CleanupTarget(
@@ -548,6 +556,8 @@ public enum DiskScan {
             // Poetry keeps its virtual environments here, and projects stop
             // working without them.
             if name == "pypoetry" { return .leave }
+            // Browser profiles with their logins.
+            if name.hasPrefix("ms-playwright") { return .leave }
             // Music downloaded for offline listening counts on this folder.
             if name == "com.spotify.client" {
                 let kept = root.replacingOccurrences(of: "/Library/Caches", with: "/Library/Application Support/Spotify/PersistentCache/offline.bnk")
@@ -574,7 +584,7 @@ public enum DiskScan {
         case "hooks":
             // Edits a hook took out of the way and may not have put back.
             return name.hasPrefix("patch") ? .leave : .remove
-        case "js" where root.hasSuffix("/_npx"):
+        case "npx":
             // Many of these servers rename themselves, and then nothing says which
             // folder they run from. So while Node runs, all of them stay.
             if open.programs.contains("node") { return .inUse }
@@ -585,8 +595,10 @@ public enum DiskScan {
             // Inputs that fuzzing found. No build brings them back.
             return name == "fuzz" ? .leave : .remove
         case "test-browsers":
-            // Playwright's MCP server keeps browser profiles here, logins included.
-            return name.hasPrefix("mcp-") ? .leave : .remove
+            // Playwright's other tools keep browser profiles here, logins
+            // included. Only the browsers themselves are "chromium-1200".
+            guard root.hasSuffix("/ms-playwright") else { return .remove }
+            return name.range(of: #"^(chromium|firefox|webkit|ffmpeg|winldd)[a-z_]*-[0-9]+$"#, options: .regularExpression) == nil ? .leave : .remove
         default:
             return .remove
         }
@@ -639,7 +651,7 @@ public enum DiskScan {
             let name = child.lastPathComponent
             switch verdict(name, in: root.path, of: target, home: home, running: running, open: openFiles) {
             case .leave: continue
-            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id == "js" ? (openFiles.programs.contains("node") ? "node" : "npx") : appName(child.path) ?? "an open app")))
+            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id == "npx" ? (openFiles.programs.contains("node") ? "node" : "npx") : appName(child.path) ?? "an open app")))
             case .remove:
                 if let tool = builder(of: target, in: openFiles) {
                     plan.held.append((child, tool))
