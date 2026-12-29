@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What is using my Mac's memory? How to find out | Boost</title>
+<meta name="description" content="Find what is using memory on a Mac with Activity Monitor and two Terminal commands, including helper processes and dev servers you forgot were running.">
+<link rel="canonical" href="https://kernel-hunter.github.io/boost/guides/what-is-using-my-mac-memory.html">
+<meta property="og:url" content="https://kernel-hunter.github.io/boost/guides/what-is-using-my-mac-memory.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Boost">
+<meta property="og:title" content="What is using my Mac's memory? How to find out | Boost">
+<meta property="og:description" content="Find what is using memory on a Mac with Activity Monitor and two Terminal commands, including helper processes and dev servers you forgot were running.">
+<meta property="og:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1280">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What is using my Mac's memory? How to find out | Boost">
+<meta name="twitter:description" content="Find what is using memory on a Mac with Activity Monitor and two Terminal commands, including helper processes and dev servers you forgot were running.">
+<meta name="twitter:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta name="theme-color" content="#080c0b">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "What is using my Mac's memory? How to find out",
+  "description": "Find what is using memory on a Mac with Activity Monitor and two Terminal commands, including helper processes and dev servers you forgot were running.",
+  "datePublished": "2026-12-29",
+  "dateModified": "2026-12-29",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Karim Masmoudi",
+    "url": "https://github.com/Kernel-Hunter"
+  },
+  "image": "https://kernel-hunter.github.io/boost/images/social-preview.png",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://kernel-hunter.github.io/boost/guides/what-is-using-my-mac-memory.html"
+  }
+}
+</script>
+<link rel="icon" href="../assets/img/icon.png">
+<link rel="apple-touch-icon" href="../assets/img/icon.png">
+<link rel="preload" href="../assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/guides.css">
+<script>document.documentElement.classList.add('js');</script>
+<script src="../assets/js/site.js" defer></script>
+</head>
+<body class="guide-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2 4.6 13.5h5.6L9.6 22l9.1-11.9h-5.8L13.4 2Z" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6a2 2 0 0 0-2 2v6.5A2.5 2.5 0 0 0 6.5 14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L9.2 4.1a.8.8 0 0 0-1.2.7Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></symbol>
+</svg>
+
+<header class="menubar" id="top">
+  <div class="wrap"><div class="menubar-inner rim">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span><i></i><i></i></span></button>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="../#disk">Disk map</a>
+      <a href="../#number">Memory</a>
+      <a href="../#pause">Pause</a>
+      <a href="../#history">History</a>
+      <a href="../#app">The app</a>
+      <a href="./" aria-current="page">Guides</a>
+    </nav>
+    <a class="btn btn-main" href="../#install">Install</a>
+  </div></div>
+</header>
+
+<div class="silk" aria-hidden="true"></div>
+
+<main id="main">
+<div class="article-wrap">
+  <div class="wrap article">
+    <header class="a-head">
+      <div class="a-meta"><p class="eyebrow">Guide</p><p class="byline">By Karim Masmoudi, published 29 December 2026</p></div>
+      <h1>What is using my Mac's memory? How to find out</h1>
+    </header>
+    <div class="prose">
+<p class="short">Open Activity Monitor (in Applications, Utilities), click the Memory tab, then click the Memory column so the biggest entries are at the top. Look at the Memory Pressure graph at the bottom before you act. Green means the Mac has enough memory, even when most of it is in use.</p>
+
+<h2>Read the bottom of the window first</h2>
+<p>Memory Used is split into App Memory, Wired Memory and Compressed. Cached Files is memory that macOS keeps filled with things you may open again, and it gives it back when an app needs it. Swap Used is data that moved to the disk. A large number is worth a look when the pressure graph is yellow or red. Apple explains each figure in <a href="https://support.apple.com/guide/activity-monitor/view-memory-usage-actmntr1004/mac" target="_blank" rel="noopener">View memory usage in Activity Monitor</a>.</p>
+
+<h2>One app can be many processes</h2>
+<p>Browsers, and apps built like browsers, run as a main process plus many helpers, and each has its own row. Choose View, then All Processes, Hierarchically to see which rows belong to which app, and add them up before deciding that an app is small.</p>
+
+<h2>Look for things you forgot were running</h2>
+<p>Dev servers, MCP servers and coding agents can keep running after you close the terminal window that started them. This command lists processes by memory use:</p>
+<pre tabindex="0"><code># biggest first: process ID, parent ID, memory in KB, running time, command
+ps -Ao pid,ppid,rss,etime,command -m | head -20</code></pre>
+<p>A parent ID of 1 means launchd is the parent. That is normal for apps and background services. It is also what you see for a dev server whose terminal is gone, so read the command and the running time before you stop anything.</p>
+
+<h2>Two more checks from the Terminal</h2>
+<pre tabindex="0"><code># a live list sorted by memory, press q to quit
+top -o mem
+
+# how much memory macOS counts as free right now
+memory_pressure -Q</code></pre>
+
+<h2>What to do about it</h2>
+<ul>
+<li>Quit the apps at the top that you are not using. Closing a window often leaves the app running.</li>
+<li>Close browser tabs you have finished with, and check which extensions you still need.</li>
+<li>Look at what opens when you log in, under System Settings, General, Login Items.</li>
+<li>If one process keeps growing for hours, quit that app and open it again. For a system process, restart the Mac.</li>
+</ul>
+
+<div class="note">
+<p>Boost puts the same answer in one window. Its Memory screen shows how much is in use, what fills it and the biggest apps, with an app's helpers counted together. Its Left Running screen lists dev servers, MCP servers and coding agents that outlived their terminal, and quits only the ones you choose.</p>
+<p>Boost is free and open source (GPL-3.0), and not notarized by Apple, so the first launch needs an extra step, described under <a href="../#install">Install</a> on the home page.</p>
+</div>
+<aside class="related" aria-label="More guides"><h2>More guides</h2><ul><li><a href="how-to-free-up-ram-on-mac.html">How to free up RAM on a Mac: what works and what does not</a></li><li><a href="what-is-memory-pressure-on-mac.html">What is memory pressure on a Mac?</a></li><li><a href="mac-system-data-storage-explained.html">Mac System Data storage explained</a></li><li><a href="where-ai-models-are-stored-on-mac.html">Where AI models are stored on a Mac</a></li></ul><p><a href="index.html">All guides</a></p></aside>
+  
+    </div>
+    <section class="callout" aria-labelledby="cta-title">
+      <h2 id="cta-title">Install Boost</h2>
+      <p class="callout-text">Free and open source, installed with Homebrew.</p>
+      <div class="hero-actions">
+        <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
+            <code>brew install --cask kernel-hunter/boost/boost</code>
+            <span class="copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-label>Copy</span></span>
+          </button>
+        <a class="link" href="../#install">Other ways to install</a>
+      </div>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <p>Built by Karim Masmoudi. This website has no cookies, no analytics and no third-party requests.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Kernel-Hunter/boost#readme" target="_blank" rel="noopener">README</a>
+      <a href="./">Guides</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

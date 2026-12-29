@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where Ollama, Hugging Face and LM Studio store models on a Mac | Boost</title>
+<meta name="description" content="The folders where Ollama, Hugging Face and LM Studio keep downloaded models on a Mac, how to check their size, and how to remove the ones you no longer use.">
+<link rel="canonical" href="https://kernel-hunter.github.io/boost/guides/where-ai-models-are-stored-on-mac.html">
+<meta property="og:url" content="https://kernel-hunter.github.io/boost/guides/where-ai-models-are-stored-on-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Boost">
+<meta property="og:title" content="Where Ollama, Hugging Face and LM Studio store models on a Mac | Boost">
+<meta property="og:description" content="The folders where Ollama, Hugging Face and LM Studio keep downloaded models on a Mac, how to check their size, and how to remove the ones you no longer use.">
+<meta property="og:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1280">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Where Ollama, Hugging Face and LM Studio store models on a Mac | Boost">
+<meta name="twitter:description" content="The folders where Ollama, Hugging Face and LM Studio keep downloaded models on a Mac, how to check their size, and how to remove the ones you no longer use.">
+<meta name="twitter:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
+<meta name="theme-color" content="#080c0b">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Where Ollama, Hugging Face and LM Studio store models on a Mac, and how to free the space",
+  "description": "The folders where Ollama, Hugging Face and LM Studio keep downloaded models on a Mac, how to check their size, and how to remove the ones you no longer use.",
+  "datePublished": "2026-12-29",
+  "dateModified": "2026-12-29",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Karim Masmoudi",
+    "url": "https://github.com/Kernel-Hunter"
+  },
+  "image": "https://kernel-hunter.github.io/boost/images/social-preview.png",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://kernel-hunter.github.io/boost/guides/where-ai-models-are-stored-on-mac.html"
+  }
+}
+</script>
+<link rel="icon" href="../assets/img/icon.png">
+<link rel="apple-touch-icon" href="../assets/img/icon.png">
+<link rel="preload" href="../assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/css/base.css">
+<link rel="stylesheet" href="../assets/css/guides.css">
+<script>document.documentElement.classList.add('js');</script>
+<script src="../assets/js/site.js" defer></script>
+</head>
+<body class="guide-page">
+<a class="skip" href="#main">Skip to content</a>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.4 2 4.6 13.5h5.6L9.6 22l9.1-11.9h-5.8L13.4 2Z" fill="currentColor"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6a2 2 0 0 0-2 2v6.5A2.5 2.5 0 0 0 6.5 14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 4.8v14.4a.8.8 0 0 0 1.2.7l11.6-7.2a.8.8 0 0 0 0-1.4L9.2 4.1a.8.8 0 0 0-1.2.7Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></symbol>
+</svg>
+
+<header class="menubar" id="top">
+  <div class="wrap"><div class="menubar-inner rim">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav" aria-label="Menu"><span><i></i><i></i></span></button>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <a href="../#disk">Disk map</a>
+      <a href="../#number">Memory</a>
+      <a href="../#pause">Pause</a>
+      <a href="../#history">History</a>
+      <a href="../#app">The app</a>
+      <a href="./" aria-current="page">Guides</a>
+    </nav>
+    <a class="btn btn-main" href="../#install">Install</a>
+  </div></div>
+</header>
+
+<div class="silk" aria-hidden="true"></div>
+
+<main id="main">
+<div class="article-wrap">
+  <div class="wrap article">
+    <header class="a-head">
+      <div class="a-meta"><p class="eyebrow">Guide</p><p class="byline">By Karim Masmoudi, published 29 December 2026</p></div>
+      <h1>Where Ollama, Hugging Face and LM Studio store models on a Mac, and how to free the space</h1>
+    </header>
+    <div class="prose">
+<p class="short">By default, Ollama keeps models in <code>~/.ollama/models</code>, the Hugging Face libraries in <code>~/.cache/huggingface/hub</code> and LM Studio in <code>~/.lmstudio/models</code> (older versions used <code>~/.cache/lm-studio/models</code>). These folders are hidden. In Finder, press Command, Shift and G, then paste the path.</p>
+
+<h2>Check how big they are</h2>
+<pre tabindex="0"><code># folders you do not have are skipped
+du -sh ~/.ollama/models ~/.cache/huggingface/hub \
+  ~/.lmstudio/models ~/.cache/lm-studio/models 2&gt;/dev/null</code></pre>
+
+<h2>Ollama</h2>
+<pre tabindex="0"><code>ollama ls          # what you have
+ollama rm NAME     # remove one model</code></pre>
+<p>Models can share files, so removing one may free less than the size in the list. Use <code>ollama rm</code> instead of deleting files in the folder by hand. If you set <code>OLLAMA_MODELS</code>, look in that folder instead. See the <a href="https://docs.ollama.com/faq" target="_blank" rel="noopener">Ollama FAQ</a>.</p>
+
+<h2>Hugging Face</h2>
+<pre tabindex="0"><code>hf cache ls                     # what is cached, with sizes
+hf cache rm model/ORG/NAME      # remove one model
+hf cache prune                  # remove old revisions nothing points to</code></pre>
+<p><code>hf cache rm</code> deletes for good, and <code>--dry-run</code> shows what it would remove. <code>HF_HOME</code> and <code>HF_HUB_CACHE</code> move the cache somewhere else. The <a href="https://huggingface.co/docs/huggingface_hub/guides/manage-cache" target="_blank" rel="noopener">Hugging Face cache guide</a> has the details.</p>
+
+<h2>LM Studio</h2>
+<p>Open My Models in the app. It lists what you have downloaded and is also where you can <a href="https://lmstudio.ai/docs/app/basics/download-model" target="_blank" rel="noopener">change the models folder</a>.</p>
+
+<h2>Before you delete</h2>
+<p>A downloaded model can usually be downloaded again, which takes time and bandwidth. A model you trained, converted or edited yourself may exist only on your Mac, so copy it somewhere else first.</p>
+
+<div class="note">
+<p>Boost has an AI Models page under Disk Space that lists what these three have downloaded, with sizes. For Ollama, each size is what removing that model frees. Nothing is ticked for you, and what you remove goes to the Trash, so the space comes back when you empty it.</p>
+<p>Boost is free and open source (GPL-3.0), and not notarized by Apple, so the first launch needs an extra step, described under <a href="../#install">Install</a> on the home page.</p>
+</div>
+<aside class="related" aria-label="More guides"><h2>More guides</h2><ul><li><a href="how-to-free-up-ram-on-mac.html">How to free up RAM on a Mac: what works and what does not</a></li><li><a href="what-is-using-my-mac-memory.html">What is using my Mac's memory? How to find out</a></li><li><a href="what-is-memory-pressure-on-mac.html">What is memory pressure on a Mac?</a></li><li><a href="mac-system-data-storage-explained.html">Mac System Data storage explained</a></li></ul><p><a href="index.html">All guides</a></p></aside>
+  
+    </div>
+    <section class="callout" aria-labelledby="cta-title">
+      <h2 id="cta-title">Install Boost</h2>
+      <p class="callout-text">Free and open source, installed with Homebrew.</p>
+      <div class="hero-actions">
+        <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
+            <code>brew install --cask kernel-hunter/boost/boost</code>
+            <span class="copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-label>Copy</span></span>
+          </button>
+        <a class="link" href="../#install">Other ways to install</a>
+      </div>
+    </section>
+  </div>
+</div>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <a class="brand" href="../" aria-label="Boost home">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+      Boost
+    </a>
+    <p>Built by Karim Masmoudi. This website has no cookies, no analytics and no third-party requests.</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/Kernel-Hunter/boost#readme" target="_blank" rel="noopener">README</a>
+      <a href="./">Guides</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/Kernel-Hunter/boost/blob/main/LICENSE" target="_blank" rel="noopener">GPL-3.0</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
