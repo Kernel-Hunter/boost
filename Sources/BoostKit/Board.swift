@@ -177,7 +177,8 @@ private struct BoardTile: View {
                         }
                     }
                     .foregroundStyle(chosen ? Color.black : item.locked ? Color.secondary : Color.primary)
-                    .padding(9)
+                    // The tick sits in the corner beside the name.
+                    .padding(9).padding(.trailing, chosen ? 16 : 0)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
