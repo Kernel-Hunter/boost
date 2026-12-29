@@ -95,6 +95,7 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
@@ -109,7 +110,8 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$STAGE/Contents/Resources/AppIcon.icns"
+# The .icns is for macOS 14 and 15. Later ones draw the layered icon in Assets.car.
+cp Resources/AppIcon.icns Resources/Assets.car "$STAGE/Contents/Resources/"
 cp -R Resources/ProExamples Resources/AppIcons "$STAGE/Contents/Resources/"
 
 # Signed with a stable local identity, not ad-hoc ("-"). Ad-hoc signing keys

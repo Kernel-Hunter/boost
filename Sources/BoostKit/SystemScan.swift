@@ -471,6 +471,17 @@ struct CPUTicks: Equatable {
     }
 }
 
+/// Share of all cores in use since it was last asked.
+public struct ProcessorMeter {
+    private var last: CPUTicks?
+    public init() {}
+    public mutating func share() -> Double? {
+        guard let now = CPUTicks.now() else { return nil }
+        defer { last = now }
+        return last.flatMap { CPUTicks.share(from: $0, to: now) }
+    }
+}
+
 extension SystemScan {
     /// Some system apps give an empty name, or one of invisible characters only.
     static func shownName(_ given: String?, path: String?) -> String {

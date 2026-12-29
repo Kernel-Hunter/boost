@@ -140,7 +140,16 @@ public final class Look: ObservableObject {
     }
 
     /// Nil gives back the icon of the app itself.
-    func applyIcon() { NSApp.applicationIconImage = icon == .standard() ? nil : icon.picture }
+    func applyIcon() {
+        NSApp.applicationIconImage = icon == .standard() ? nil : icon.dockPicture
+        guard !followsIcons else { return }
+        followsIcons = true
+        let again: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { Look.shared.applyIcon() } }
+        DistributedNotificationCenter.default().addObserver(forName: .init("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main, using: again)
+        // The icon style has no message of its own.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main, using: again)
+    }
+    private var followsIcons = false
 
     func apply() {
         switch appearance {

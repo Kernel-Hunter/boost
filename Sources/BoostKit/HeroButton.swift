@@ -110,13 +110,15 @@ struct HeroGlow: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.move() }
                 }
             }
-            if window == nil { watchers.forEach(NotificationCenter.default.removeObserver); watchers = [] }
+            if window == nil { watchers.forEach(NotificationCenter.default.removeObserver); watchers = []; rest?.invalidate(); rest = nil }
             move()
         }
 
         /// While anything moves, macOS puts the whole window together again for
         /// every picture, and that costs far more than the button does. So it moves
         /// only in the window you are using, or while memory is being freed.
+        /// Even there it rests most of the time: a glow that never stops keeps
+        /// all the glass in the window drawing, and scrolling pays for it.
         nonisolated static func moves(still: Bool, busy: Bool, inUse: Bool) -> Bool { !still && (busy || inUse) }
         /// Slow light needs no 120 pictures a second.
         private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
@@ -126,16 +128,33 @@ struct HeroGlow: NSViewRepresentable {
             layer?.sublayers?.filter { $0.name == "ring" }.forEach { $0.removeFromSuperlayer() }
             guard let state, window != nil, bounds.width > 0 else { return }
             if state.busy { addRing(turning: !state.still) }
+            rest?.invalidate()
+            rest = nil
             guard Self.moves(still: state.still, busy: state.busy, inUse: window?.isKeyWindow == true) else { return }
+            shine(over: state.busy)
+            guard !state.busy else { return }
+            rest = Timer.scheduledTimer(withTimeInterval: Self.pause, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    if !Scrolling.shared.holds() { self?.shine(over: false) }
+                }
+            }
+            rest?.tolerance = 1
+        }
 
+        private var rest: Timer?
+        nonisolated static let pause = 7.0
+
+        /// The light runs across and the glow swells with it. Once, or for as
+        /// long as memory is being freed.
+        private func shine(over andOver: Bool) {
             let breath = CABasicAnimation(keyPath: "shadowOpacity")
-            breath.fromValue = 0.35
+            breath.fromValue = andOver ? 0.35 : 0.55   // from where it rests, so it does not jump
             breath.toValue = 0.95
-            breath.duration = state.busy ? 0.6 : 2
+            breath.duration = andOver ? 0.6 : 0.8
             breath.autoreverses = true
-            breath.repeatCount = .infinity
+            breath.repeatCount = andOver ? .infinity : 1
             breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            breath.isRemovedOnCompletion = false
+            breath.isRemovedOnCompletion = !andOver
             breath.preferredFrameRateRange = Self.calm
             halo.add(breath, forKey: "breath")
 
@@ -146,9 +165,9 @@ struct HeroGlow: NSViewRepresentable {
             run.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             let round = CAAnimationGroup()
             round.animations = [run]
-            round.duration = state.busy ? 1.2 : 4.5
-            round.repeatCount = .infinity
-            round.isRemovedOnCompletion = false
+            round.duration = andOver ? 1.2 : 1.1
+            round.repeatCount = andOver ? .infinity : 1
+            round.isRemovedOnCompletion = !andOver
             round.preferredFrameRateRange = Self.calm
             sheen.add(round, forKey: "run")
         }

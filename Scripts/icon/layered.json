@@ -1,0 +1,16 @@
+{
+  "fill-specializations" : [
+    { "value" : { "linear-gradient" : [ "srgb:0.965,0.970,0.975,1.0", "srgb:0.855,0.875,0.900,1.0" ] } },
+    { "appearance" : "dark", "value" : { "linear-gradient" : [ "srgb:DARK_TOP,1.0", "srgb:DARK_BOTTOM,1.0" ] } }
+  ],
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : false, "image-name" : "object.png", "name" : "object" }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.4 },
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

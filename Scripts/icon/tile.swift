@@ -1,6 +1,6 @@
 // Puts a square render on the macOS icon shape, or cuts the menu bar mark out
 // of a shape render. Usage: tile icon <render.png> <out.png> <light|dark>
-//                           tile mark|cutout <render.png> <out.png>
+//                           tile mark|cutout <render.png> <out.png> [size]
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
@@ -39,7 +39,7 @@ func trimmed(_ image: CGImage, to size: Int) -> CGImage {
 }
 
 if args[1] == "cutout" {
-    save(trimmed(render, to: 256))
+    save(trimmed(render, to: args.count > 4 ? Int(args[4])! : 256))
 } else if args[1] == "mark" {
     // Brightness becomes opacity.
     let side = render.width
