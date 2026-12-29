@@ -24,14 +24,23 @@ public enum Snapshot {
         // The render borrows a few settings. They are put back before exit so
         // running it on your own Mac does not change your preferences.
         let borrowed = ["firstRunDismissed", "projectCutoffDays", "historyRange", "selectedTab", "diskSection", "askedAboutLook"]
-        let original = borrowed.map { ($0, UserDefaults.standard.object(forKey: $0)) }
-        func restoreSettings() {
+        nonisolated(unsafe) let original = borrowed.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        @Sendable func restoreSettings() {
             for (key, value) in original {
                 if let value { UserDefaults.standard.set(value, forKey: key) }
                 else { UserDefaults.standard.removeObject(forKey: key) }
             }
             UserDefaults.standard.synchronize()
         }
+        // Also when it is stopped halfway.
+        let stops = [SIGTERM, SIGINT, SIGHUP].map { number in
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+            source.setEventHandler { restoreSettings(); _exit(1) }
+            source.resume()
+            return source
+        }
+        defer { withExtendedLifetime(stops) {} }
         // Screenshots show the app as it looks once the welcome card is gone.
         UserDefaults.standard.set(true, forKey: "firstRunDismissed")
         UserDefaults.standard.set(30, forKey: "projectCutoffDays")
@@ -71,6 +80,15 @@ public enum Snapshot {
                   size: nil, name: "star-card-\(label)", scheme: scheme, settle: 0.5, to: directory)
             // `--star-card-only` renders just the star card and Settings, without listing this Mac's apps or scanning it.
             if cardOnly { continue }
+
+            // `--only license` draws a single added screen.
+            let args = CommandLine.arguments
+            if let i = args.firstIndex(of: "--only"), args.indices.contains(i + 1) {
+                TabSelection.shared.addOn = args[i + 1]
+                write(ContentView(), size: CGSize(width: 1180, height: 800),
+                      name: "\(args[i + 1])-\(label)", scheme: scheme, settle: 2, to: directory)
+                continue
+            }
 
             // `--themes` draws the first screen once in each theme.
             if CommandLine.arguments.contains("--themes") {
