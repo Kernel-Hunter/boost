@@ -28,6 +28,27 @@ struct RowAndKeepTests {
     }
 }
 
+@Suite("What you unticked stays unticked")
+struct UntickedTests {
+    private func copy(_ pid: pid_t, id: String) -> Item {
+        Item(baseID: "/bin/node", id: id, name: "node", category: .agent, isAppleSoftware: false, pids: [pid],
+             rssBytes: 0, rssKnown: true, cpu: 0, isPaused: false, bundlePath: nil, runningAppPID: nil)
+    }
+
+    @Test("A second copy starting or ending renames the row, which does not tick it again")
+    func renamed() {
+        var unticked = Unticked()
+        let alone = copy(10, id: "/bin/node"), first = copy(10, id: "/bin/node#10"), second = copy(11, id: "/bin/node#11")
+        unticked.add(alone)
+        #expect(unticked.contains(first) && unticked.contains(second))
+        unticked.remove(second, among: [first, second])
+        #expect(unticked.contains(first) && !unticked.contains(second))
+        #expect(unticked.contains(alone))
+        unticked.remove(alone, among: [alone])
+        #expect(!unticked.contains(alone))
+    }
+}
+
 @Suite("Following up on a quit")
 struct QuitFollowUpTests {
     private func copy(_ pid: pid_t?) -> Item {

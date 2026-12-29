@@ -59,7 +59,7 @@ enum Diagnosis {
             out.append(Finding(
                 id: "heat", symbol: "thermometer.high",
                 title: "Your Mac is hot, so it is slowing itself down",
-                detail: culprit.map { "\($0.name) is working the hardest, at \(fmtCPU($0.cpu, cores: now.cores)) of the processor." }
+                detail: culprit.map { "\($0.name) is working hard, at \(fmtCPU($0.cpu, cores: now.cores)) of the processor." }
                     ?? "No single app is to blame. Give it air, and keep it out of the sun.",
                 fix: culprit.map { .pause(id: $0.id, name: $0.name) }, serious: true))
         }
@@ -71,8 +71,8 @@ enum Diagnosis {
                 id: "memory", symbol: "memorychip",
                 title: now.mem.level == .tight ? "Memory has run out" : "Memory is getting tight",
                 detail: culprit.map {
-                    "\($0.name) holds \(fmtBytes($0.bytes)) of your \(fmtBytes(now.mem.total)), more than anything else."
-                } ?? "No single app is to blame. Many are holding a little each.",
+                    "\($0.name) uses \(fmtBytes($0.bytes)), counting what is compressed or in swap."
+                } ?? "No app that Boost may close stands out.",
                 fix: culprit.map { .quit(id: $0.id, name: $0.name) } ?? .freeMemory, serious: true))
         }
 
@@ -102,7 +102,7 @@ enum Diagnosis {
             out.append(Finding(
                 id: "growth-\(app.id)", symbol: "chart.line.uptrend.xyaxis",
                 title: "\(app.name) keeps growing",
-                detail: "Up \(fmtBytes(app.growth)) since Boost started watching, and not giving it back. "
+                detail: "Up \(fmtBytes(app.growth)) recently, and not giving it back. "
                     + "Reopening it usually helps.",
                 fix: .quit(id: app.id, name: app.name)))
         }

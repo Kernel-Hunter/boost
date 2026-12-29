@@ -181,6 +181,9 @@ struct MemStats {
     }
 }
 
+/// One way of rounding everywhere, or the same share reads 69% here and 70% there.
+func percent(_ share: Double) -> Int { Int((share * 100).rounded()) }
+
 /// A size on disk, counted in thousands as Finder and System Settings do, so
 /// the figures match. Memory is counted in 1024s, see `fmtBytes`.
 public func fmtSize(_ bytes: UInt64) -> String {

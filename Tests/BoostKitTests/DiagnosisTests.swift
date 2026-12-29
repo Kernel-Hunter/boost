@@ -39,7 +39,7 @@ struct DiagnosisTests {
     func tightMemory() {
         let found = Diagnosis.findings(input(kernel: 4, used: 15, apps: [app("Mail"), app("Docker", gb: 6)]))
         #expect(found.first?.title == "Memory has run out")
-        #expect(found.first?.detail.contains("Docker holds 6.00 GB") == true)
+        #expect(found.first?.detail.contains("Docker uses 6.00 GB") == true)
         #expect(found.first?.fix == .quit(id: "Docker", name: "Docker"))
         #expect(found.first?.serious == true)
     }
@@ -116,9 +116,9 @@ struct HistoryGapTests {
         #expect(at([]).isEmpty)
     }
 
-    @Test("A bar is the average of its readings, and the newest reading is never dropped")
-    func averages() {
-        #expect(at([(0, 0.4), (1, 0.6)]).map(\.pressure) == [0.5])
+    @Test("A bar is as tall as its highest reading, and the newest reading is never dropped")
+    func highest() {
+        #expect(at([(0, 0.4), (1, 0.6)]).map(\.pressure) == [0.6])
         #expect(at([(120, 0.9)]).map(\.slot) == [23])
         #expect(at([(-5, 0.9)]).isEmpty)
     }

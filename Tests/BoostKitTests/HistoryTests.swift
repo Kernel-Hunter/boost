@@ -42,7 +42,7 @@ struct MemoryHistoryTests {
     @Test("Reports a genuine climb")
     func reportsGrowth() {
         var h = MemoryHistory()
-        for i in 0..<40 { h.record(sample(4 + Double(i) * 0.15, at: Double(i * 4))) }
+        for i in 0..<120 { h.record(sample(4 + Double(i) * 0.05, at: Double(i * 4))) }
         let t = h.trend()
         #expect(t?.hasPrefix("Up ") == true)
     }
@@ -50,7 +50,7 @@ struct MemoryHistoryTests {
     @Test("Reports a genuine fall")
     func reportsShrink() {
         var h = MemoryHistory()
-        for i in 0..<40 { h.record(sample(10 - Double(i) * 0.15, at: Double(i * 4))) }
+        for i in 0..<120 { h.record(sample(10 - Double(i) * 0.05, at: Double(i * 4))) }
         #expect(h.trend()?.hasPrefix("Down ") == true)
     }
 
@@ -59,17 +59,31 @@ struct MemoryHistoryTests {
     @Test("Small drift is steady, not a trend")
     func ignoresNoise() {
         var h = MemoryHistory()
-        for i in 0..<40 {
+        for i in 0..<120 {
             h.record(sample(8 + (i % 2 == 0 ? 0.01 : -0.01), at: Double(i * 4)))
         }
         #expect(h.trend()?.hasPrefix("Steady") == true)
+    }
+
+    @Test("One reading far from the rest changes nothing")
+    func oneSpike() {
+        var h = MemoryHistory()
+        for i in 0..<120 { h.record(sample(i == 119 ? 9 : 8, at: Double(i))) }
+        #expect(h.trend()?.hasPrefix("Steady") == true)
+    }
+
+    @Test("Hours are rounded, so 119 minutes is not one hour")
+    func hours() {
+        var h = MemoryHistory()
+        for i in 0..<120 { h.record(sample(8, at: Double(i) * 60)) }
+        #expect(h.trend() == "Steady over the last 2 hours.")
     }
 
     @Test("Swap appearing outranks everything else")
     func swapStartingWins() {
         var h = MemoryHistory()
         for i in 0..<20 { h.record(sample(8, swapGB: 0, at: Double(i * 4))) }
-        for i in 20..<40 { h.record(sample(8, swapGB: 1, at: Double(i * 4))) }
+        for i in 20..<120 { h.record(sample(8, swapGB: 1, at: Double(i * 4))) }
         #expect(h.swapStarted)
         #expect(h.trend() == "Swap started during this session.")
     }
@@ -77,7 +91,7 @@ struct MemoryHistoryTests {
     @Test("Swap that was already there is not an event")
     func preexistingSwapIsNotNews() {
         var h = MemoryHistory()
-        for i in 0..<40 { h.record(sample(8, swapGB: 2, at: Double(i * 4))) }
+        for i in 0..<120 { h.record(sample(8, swapGB: 2, at: Double(i * 4))) }
         #expect(!h.swapStarted)
     }
 
@@ -100,7 +114,7 @@ struct AppGrowthTests {
     @Test("Flags an app whose floor keeps rising")
     func flagsSteadyClimb() {
         var g = AppGrowth()
-        for i in 0..<40 { g.record([(id: "leaky", bytes: UInt64(500 + i * 40) * 1_048_576)]) }
+        for i in 0..<AppGrowth.window { g.record([(id: "leaky", bytes: UInt64(500 + i * 6) * 1_048_576)]) }
         #expect(g.growth(of: "leaky") != nil)
     }
 
@@ -109,14 +123,14 @@ struct AppGrowthTests {
     @Test("Leaves a large but stable app alone")
     func ignoresLargeButSteady() {
         var g = AppGrowth()
-        for _ in 0..<40 { g.record([(id: "browser", bytes: UInt64(4096) * 1_048_576)]) }
+        for _ in 0..<AppGrowth.window { g.record([(id: "browser", bytes: UInt64(4096) * 1_048_576)]) }
         #expect(g.growth(of: "browser") == nil)
     }
 
     @Test("Leaves an app that rises and falls alone")
     func ignoresSawtooth() {
         var g = AppGrowth()
-        for i in 0..<40 {
+        for i in 0..<AppGrowth.window {
             g.record([(id: "worker", bytes: UInt64(1000 + (i % 4) * 100) * 1_048_576)])
         }
         #expect(g.growth(of: "worker") == nil)
@@ -127,6 +141,15 @@ struct AppGrowthTests {
         var g = AppGrowth()
         for i in 0..<5 { g.record([(id: "x", bytes: UInt64(100 + i * 500) * 1_048_576)]) }
         #expect(g.growth(of: "x") == nil)
+    }
+
+    @Test("An app that is opening fills up, which is not a leak")
+    func opening() {
+        var g = AppGrowth()
+        for i in 0..<30 { g.record([(id: "new", bytes: UInt64(100 + i * 20) * 1_048_576)]) }
+        #expect(g.growth(of: "new") == nil)
+        for _ in 30..<AppGrowth.window { g.record([(id: "new", bytes: UInt64(700) * 1_048_576)]) }
+        #expect(g.growth(of: "new") == nil)
     }
 
     @Test("An app that exits stops being tracked")
@@ -160,7 +183,7 @@ struct AppGrowthFloorTests {
     @Test("A wide but repeating swing is not growth")
     func wideSawtoothIsNotGrowth() {
         var g = AppGrowth()
-        for i in 0..<60 {
+        for i in 0..<AppGrowth.window {
             // Swings 1 GB, returns to the same floor every cycle.
             let mb = 1000 + (i % 5) * 250
             g.record([(id: "swingy", bytes: UInt64(mb) * 1_048_576)])
@@ -173,7 +196,7 @@ struct AppGrowthFloorTests {
     @Test("A swing whose floor rises is growth")
     func risingFloorIsGrowth() {
         var g = AppGrowth()
-        for i in 0..<60 {
+        for i in 0..<AppGrowth.window {
             let mb = 1000 + (i % 5) * 250 + i * 20
             g.record([(id: "leaky", bytes: UInt64(mb) * 1_048_576)])
         }

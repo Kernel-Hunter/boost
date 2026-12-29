@@ -51,8 +51,11 @@ public struct MemoryHistory: Sendable {
 
     /// Change in bytes used across the window, negative when it fell.
     public var usedDelta: Int64 {
-        guard let first = samples.first, let last = samples.last else { return 0 }
-        return Int64(bitPattern: last.used) - Int64(bitPattern: first.used)
+        guard !samples.isEmpty else { return 0 }
+        // Single readings jump by a few hundred MB, so the ends are averaged.
+        let n = max(1, min(15, samples.count / 2))
+        func mean(_ part: ArraySlice<MemorySample>) -> Int64 { part.reduce(0) { $0 + Int64($1.used) } / Int64(n) }
+        return mean(samples.suffix(n)) - mean(samples.prefix(n))
     }
 
     /// Whether swap appeared during the window rather than being there all
@@ -66,7 +69,7 @@ public struct MemoryHistory: Sendable {
     /// A plain-language description of the direction of travel, or nil when
     /// there is not enough to say. Deliberately refuses to speak early: a
     /// trend drawn from four samples is a guess with a graph attached.
-    public func trend(minimumSamples: Int = 15) -> String? {
+    public func trend(minimumSamples: Int = 60) -> String? {
         guard samples.count >= minimumSamples,
               let first = samples.first, let last = samples.last else { return nil }
 
@@ -89,10 +92,9 @@ public struct MemoryHistory: Sendable {
 
     private func minutes(_ seconds: TimeInterval) -> String {
         let m = Int((seconds / 60).rounded())
-        if m < 1 { return "minute" }
-        if m == 1 { return "minute" }
+        if m <= 1 { return "minute" }
         if m < 60 { return "\(m) minutes" }
-        let h = m / 60
+        let h = Int((seconds / 3600).rounded())
         return h == 1 ? "hour" : "\(h) hours"
     }
 }
@@ -108,7 +110,7 @@ public struct AppGrowth: Sendable {
     /// than inheriting the old one's slope.
     private var series: [String: [UInt64]] = [:]
 
-    /// Roughly ten minutes at the foreground refresh rate.
+    /// Five minutes in front, where a reading is taken every second.
     public static let window = 300
 
     public init() {}
@@ -136,9 +138,13 @@ public struct AppGrowth: Sendable {
     /// every time it happens to be sampled near the top of a swing. An app that
     /// rises and falls is working; one that never returns to where it started
     /// is holding on to something, and only the floor distinguishes them.
-    public func growth(of id: String, minimumSamples: Int = 30,
+    ///
+    /// The first readings are left out: an app that is opening fills up, and
+    /// that is not a leak.
+    public func growth(of id: String, minimumSamples: Int = AppGrowth.window,
                        threshold: UInt64 = 300 * 1_048_576) -> UInt64? {
-        guard let history = series[id], history.count >= minimumSamples else { return nil }
+        guard let all = series[id], all.count >= minimumSamples else { return nil }
+        let history = Array(all.dropFirst(60))
         let mid = history.count / 2
         guard let earlyFloor = history.prefix(mid).min(),
               let lateFloor = history.suffix(from: mid).min(),

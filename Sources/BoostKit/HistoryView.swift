@@ -18,6 +18,9 @@ final class HistoryRangeSelection: ObservableObject {
 /// moment named and every stretch where the Mac started swapping marked.
 struct HistoryCard: View {
     let history: LongHistory
+    /// The figure of this second. The history has one a minute, so without it a
+    /// new high would be above its own peak.
+    var live: Double = 0
     @StateObject private var selection = HistoryRangeSelection()
     @StateObject private var login = LoginItemModel()
 
@@ -33,7 +36,7 @@ struct HistoryCard: View {
         let range = selection.range
         let points = history.points(for: range, now: now)
 
-        Panel(symbol: "waveform.path.ecg", title: "Trend", subtitle: history.peak(in: range, now: now).map { "Peak \(Int($0.pressure * 100))%" } ?? "How full it was", tint: .brand) {
+        Panel(symbol: "waveform.path.ecg", title: "Trend", subtitle: history.peak(in: range, now: now).map { "Peak \(percent(max($0.pressure, live)))%" } ?? "How full it was", tint: .brand) {
             HStack(spacing: 2) {
                 ForEach(HistoryRange.allCases) { r in
                     Button(r.title) { selection.range = r }
@@ -90,10 +93,10 @@ struct HistoryCard: View {
         var parts: [String] = []
         if let peak = history.peak(in: range, now: now) {
             let when = peak.at.formatted(date: range == .week ? .abbreviated : .omitted, time: .shortened)
-            parts.append("Peak \(Int(peak.pressure * 100))% at \(when)")
+            parts.append("Peak \(percent(peak.pressure))% at \(when)")
         }
         if let average = history.average(in: range, now: now) {
-            parts.append("Average \(Int(average * 100))%")
+            parts.append("Average \(percent(average))%")
         }
         let swaps = history.swapEpisodes(in: range, now: now)
         if swaps > 0 { parts.append("Swap appeared \(swaps) \(swaps == 1 ? "time" : "times")") }
@@ -114,17 +117,16 @@ struct HistoryChart: View {
     /// Room for the scale on the left.
     static let axis: CGFloat = 34
 
-    /// The average of each slice of the range that has readings.
+    /// The highest reading of each slice, so the tallest bar is the peak.
     nonisolated static func bars(_ points: [ChartPoint], start: Date, range: HistoryRange) -> [(slot: Int, pressure: Double)] {
         let slots = 24
-        var sums: [Int: (Double, Int)] = [:]
+        var top: [Int: Double] = [:]
         for p in points {
             let slot = Int(p.date.timeIntervalSince(start) / range.seconds * Double(slots))
             guard (0...slots).contains(slot) else { continue }
-            let old = sums[min(slot, slots - 1)] ?? (0, 0)
-            sums[min(slot, slots - 1)] = (old.0 + p.pressure, old.1 + 1)
+            top[min(slot, slots - 1), default: 0] = max(top[min(slot, slots - 1)] ?? 0, p.pressure)
         }
-        return sums.map { ($0.key, min(1, max(0, $0.value.0 / Double($0.value.1)))) }.sorted { $0.slot < $1.slot }
+        return top.map { ($0.key, min(1, max(0, $0.value))) }.sorted { $0.slot < $1.slot }
     }
 
     var body: some View {

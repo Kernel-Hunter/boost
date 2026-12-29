@@ -22,7 +22,7 @@ public final class StatusItemController: NSObject, NSPopoverDelegate {
         var label: String
 
         @MainActor init(mem: MemStats, paused: Int, always: Bool, processor: Double? = nil, heat: Double? = nil) {
-            let percent = Int(mem.pressure * 100)
+            let percent = BoostKit.percent(mem.pressure)
             symbol = paused == 0 ? Face.usual : "pause.circle.fill"
             // A number that is always there is one you stop seeing, so it shows
             // only when it matters, unless you asked for it.

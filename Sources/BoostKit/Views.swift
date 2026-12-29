@@ -305,7 +305,7 @@ struct Sidebar: View {
             HStack {
                 Text("Memory").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
-                Text("\(Int(engine.mem.pressure * 100))%")
+                Text("\(percent(engine.mem.pressure))%")
                     .font(.system(size: 11, weight: .bold))
                     .monospacedDigit()
             }
@@ -321,10 +321,10 @@ struct Sidebar: View {
         .padding(12)
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.medium - 2, style: .continuous))
         .padding(10)
-        .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
+        .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: percent(engine.mem.pressure))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Memory in use")
-        .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
+        .accessibilityValue("\(percent(engine.mem.pressure)) percent")
     }
 }
 
@@ -451,7 +451,7 @@ struct MemoryTop: View {
                     MiniMeter(share: engine.chip.gpuShare ?? 0)
                 }
                 .boostArrive(2)
-                StatCard(style: .accent, symbol: "gauge.with.needle", title: "Memory full", value: "\(Int(mem.pressure * 100))%", about: "of memory used",
+                StatCard(style: .accent, symbol: "gauge.with.needle", title: "Memory full", value: "\(percent(mem.pressure))%", about: "of memory used",
                          detail: mem.level == .easy ? "Normal" : mem.statusText) {
                     DotGrid(share: mem.pressure, color: .black)
                 }
@@ -463,7 +463,7 @@ struct MemoryTop: View {
             }
 
             HStack(alignment: .top, spacing: 12) {
-                HistoryCard(history: engine.longHistory).boostArrive(5)
+                HistoryCard(history: engine.longHistory, live: mem.pressure).boostArrive(5)
                 MemoryRing(mem: mem).frame(width: 246).boostArrive(6)
                 BiggestApps(engine: engine).frame(maxWidth: 330).boostArrive(7)
             }
@@ -689,7 +689,7 @@ struct SectionHeader: View {
 
                     Spacer()
 
-                    Text("\(items.count) · \(fmtBytes(totalBytes))")
+                    Text("\(items.count) · " + (items.allSatisfy { !$0.rssKnown } ? "not reported" : fmtBytes(totalBytes) + (items.contains { !$0.rssKnown } ? " and more" : "")))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -762,8 +762,7 @@ struct ItemRow: View, Equatable {
                     if let grown = growth {
                         Tag("+\(fmtBytes(grown))", .purple)
                             .help("Its lowest memory use has risen by \(fmtBytes(grown)) "
-                                + "since Boost started watching — it is not giving back "
-                                + "what it takes.")
+                                + "recently. It is not giving back what it takes.")
                     }
                 }
                 if item.processCount > 1 {

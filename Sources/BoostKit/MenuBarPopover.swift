@@ -53,14 +53,14 @@ public struct MenuBarContent: View {
             ZStack {
                 RadialGauge(progress: engine.mem.pressure, tint: engine.mem.level.color, lineWidth: 7)
                     .frame(width: 64, height: 64)
-                Text("\(Int(engine.mem.pressure * 100))%")
+                Text("\(percent(engine.mem.pressure))%")
                     .font(.system(size: 16, weight: .bold))
                     .monospacedDigit()
             }
-            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: Int(engine.mem.pressure * 100))
+            .boostAnimation(.spring(response: 0.5, dampingFraction: 1.0), value: percent(engine.mem.pressure))
             .accessibilityElement()
             .accessibilityLabel("Memory in use")
-            .accessibilityValue("\(Int(engine.mem.pressure * 100)) percent")
+            .accessibilityValue("\(percent(engine.mem.pressure)) percent")
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(engine.mem.statusText)
@@ -127,14 +127,15 @@ public struct MenuBarContent: View {
         .boostSurface()
     }
 
-    private var topItems: [Item] {
+    private var topItems: [Item] { Array(biggest(paused: false).prefix(MenuPanel.glance == nil ? 5 : 3)) }
+
+    private func biggest(paused: Bool) -> [Item] {
         // Real apps first: a command-line tool with no bundle, such as an npm
         // process, is not something you recognise or want to act on from here.
-        Array(engine.items
-            .filter { !$0.isProtected && $0.category != .system && !$0.isPaused
+        engine.items
+            .filter { !$0.isProtected && $0.category != .system && (paused || !$0.isPaused)
                 && $0.bundlePath?.hasSuffix(".app") == true }
             .sorted { $0.rssBytes > $1.rssBytes }
-            .prefix(MenuPanel.glance == nil ? 5 : 3))
     }
 
     private var hogs: some View {
@@ -211,7 +212,7 @@ public struct MenuBarContent: View {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
         let report = MemoryReport.text(
             version: version, machine: MemoryReport.currentMachine(), mem: engine.mem,
-            apps: topItems.map { MemoryReport.App(name: $0.name, bytes: $0.rssBytes) },
+            apps: biggest(paused: true).prefix(5).map { MemoryReport.App(name: $0.name, bytes: $0.rssBytes) },
             pausedCount: engine.pausedItems.count, history: engine.longHistory)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)

@@ -19,7 +19,7 @@ struct MemoryReportTests {
                                      pausedCount: 0, history: nil, now: now)
         #expect(text.contains("Boost 1.3.0 memory report"))
         #expect(text.contains("macOS 15.1, Mac15,3, Apple M3, 16.00 GB"))
-        #expect(text.contains("Pressure 68% (plenty of headroom)"))
+        #expect(text.contains("Memory 69% full, plenty of headroom"))
         #expect(text.contains("In use 11.00 GB of 16.00 GB"))
         #expect(text.contains("Cached 3.00 GB, compressed 4.00 GB, swap none"))
     }
@@ -31,7 +31,7 @@ struct MemoryReportTests {
         let text = MemoryReport.text(version: "1.3.0", machine: machine,
                                      mem: tight, apps: [],
                                      pausedCount: 0, history: nil, now: now)
-        #expect(text.contains("(under pressure)"))
+        #expect(text.contains(", under pressure"))
         #expect(text.contains("swap 2.00 GB"))
     }
 
@@ -71,6 +71,13 @@ struct MemoryReportTests {
         let summary = try #require(MemoryReport.historySummary(history, now: now))
         #expect(summary.hasPrefix("Last 24 hours: peak 90% at "))
         #expect(summary.contains("swap appeared 1 time"))
+    }
+
+    @Test("Swap that was there all day is not called none")
+    func standingSwap() throws {
+        var history = LongHistory()
+        for m in 0..<30 { history.record(at: now.addingTimeInterval(Double(m - 30) * 60), pressure: 0.6, swapBytes: 2_500_000_000) }
+        #expect(try #require(MemoryReport.historySummary(history, now: now)).hasSuffix("swap in use"))
     }
 
     @Test("Reads this machine without trouble")

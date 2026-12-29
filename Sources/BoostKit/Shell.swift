@@ -135,7 +135,7 @@ struct BiggestApps: View {
     var body: some View {
         let top = engine.items.filter { $0.category != .system && $0.rssKnown }.sorted { $0.rssBytes > $1.rssBytes }.prefix(5)
         let most = Double(max(1, top.first?.rssBytes ?? 1))
-        Panel(symbol: "square.stack.3d.up", title: "Biggest apps", subtitle: "Memory each one holds") { EmptyView() } content: {
+        Panel(symbol: "square.stack.3d.up", title: "Biggest apps", subtitle: "Compressed memory included") { EmptyView() } content: {
             VStack(spacing: 0) {
                 ForEach(Array(top.enumerated()), id: \.element.id) { i, item in
                     HStack(spacing: 9) {

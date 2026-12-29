@@ -12,6 +12,7 @@ struct SensorsTests {
     @Test("Each sensor is told apart by its name")
     func kinds() {
         #expect(Sensors.kind(of: "Tp0a", chip: "Apple M5") == \.cpuHeat)
+        #expect(Sensors.kind(of: "Tp0P", chip: "Intel(R) Core(TM) i7") == nil)   // the power supply
         #expect(Sensors.kind(of: "Tg05", chip: "Apple M5") == \.gpuHeat)
         #expect(Sensors.kind(of: "Tf04", chip: "Apple M3 Pro") == \.cpuHeat)
         #expect(Sensors.kind(of: "Tf04", chip: "Apple M5") == nil)

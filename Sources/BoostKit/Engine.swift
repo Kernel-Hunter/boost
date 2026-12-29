@@ -120,6 +120,7 @@ public final class Engine: ObservableObject {
 
     private var timer: Timer?
     private var ticks: CPUTicks?
+    private var ticksAt = Date.distantPast
     /// Share of all cores in use, by everything on the Mac.
     private(set) var processor: Double?
     /// Temperatures, and how busy the graphics are.
@@ -148,7 +149,7 @@ public final class Engine: ObservableObject {
     }
     /// Things the user has explicitly unticked. Without this, newly launched apps
     /// could never be auto-ticked without also re-ticking what you just cleared.
-    private var userDeselected: Set<String> = []
+    private var unticked = Unticked()
 
     static let supportDir = Edition.supportFolder
     private static let keepURL = supportDir.appendingPathComponent("keep.txt")
@@ -301,10 +302,13 @@ public final class Engine: ObservableObject {
         keepPace()
         defer { didRead.send() }
         if let now = CPUTicks.now() {
-            if let before = ticks, let share = CPUTicks.share(from: before, to: now) { processor = share }
+            // Over a few milliseconds the share is chance, so a refresh right
+            // after another one keeps the last figure.
+            let early = ticks != nil && Date().timeIntervalSince(ticksAt) < 0.4
+            if !early, let before = ticks, let share = CPUTicks.share(from: before, to: now) { processor = share }
             // It takes two readings to know, so the second follows at once.
             if ticks == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.refresh() } }
-            ticks = now
+            if !early { (ticks, ticksAt) = (now, Date()) }
         }
         if seen || menuBarHeat, Date().timeIntervalSince(lastChip) > 0.9 {
             lastChip = Date()
@@ -318,9 +322,13 @@ public final class Engine: ObservableObject {
         // seconds. That is ours, not the Mac's, so the last verdict stands.
         if busy != nil || Date() < settledAt { reading.kernelLevel = mem.kernelLevel }
         mem = reading
-        history.record(MemorySample(at: Date(), used: mem.used, cached: mem.cached,
-                                    swap: mem.swapUsed, pressure: mem.pressure))
-        if longHistory.record(at: Date(), pressure: mem.pressure, swapBytes: mem.swapUsed),
+        // For the same reason none of it goes into the history.
+        let own = busy != nil || Date() < settledAt
+        if !own {
+            history.record(MemorySample(at: Date(), used: mem.used, cached: mem.cached,
+                                        swap: mem.swapUsed, pressure: mem.pressure))
+        }
+        if !own, longHistory.record(at: Date(), pressure: mem.pressure, swapBytes: mem.swapUsed),
            Date().timeIntervalSince(lastHistorySave) > 300 {
             HistoryStore.save(longHistory)
             lastHistorySave = Date()
@@ -343,7 +351,7 @@ public final class Engine: ObservableObject {
         let live = Set(items.map(\.id))
         selection.formIntersection(live)           // forget things that have exited
         // Tick anything new that qualifies, unless you deliberately unticked it.
-        for item in defaultSelectable where !userDeselected.contains(item.id) {
+        for item in defaultSelectable where !unticked.contains(item) {
             selection.insert(item.id)
         }
     }
@@ -354,7 +362,7 @@ public final class Engine: ObservableObject {
     /// fine, because a badge that's always there stops meaning anything.
     private func updateDockBadge() {
         NSApplication.shared.dockTile.badgeLabel =
-            mem.level == .easy ? nil : "\(Int(mem.pressure * 100))%"
+            mem.level == .easy ? nil : "\(percent(mem.pressure))%"
     }
 
     /// What Boost targets unless you say otherwise: your software, not Apple's.
@@ -413,15 +421,16 @@ public final class Engine: ObservableObject {
     func isSelected(_ item: Item) -> Bool { selection.contains(item.id) }
     func toggle(_ item: Item) {
         if selection.contains(item.id) {
-            selection.remove(item.id); userDeselected.insert(item.id)
+            selection.remove(item.id); unticked.add(item)
         } else {
-            selection.insert(item.id); userDeselected.remove(item.id)
+            selection.insert(item.id); unticked.remove(item, among: items)
         }
     }
     func setSelection(_ on: Bool, for category: Category) {
-        let ids = items(in: category).filter { !$0.isProtected && !keepList.contains($0.baseID) }.map(\.id)
-        if on { selection.formUnion(ids); userDeselected.subtract(ids) }
-        else  { selection.subtract(ids); userDeselected.formUnion(ids) }
+        for item in items(in: category) where !item.isProtected && !keepList.contains(item.baseID) {
+            if on { selection.insert(item.id); unticked.remove(item, among: items) }
+            else { selection.remove(item.id); unticked.add(item) }
+        }
     }
 
     // MARK: - Keep list (shared with the shell script)
@@ -432,7 +441,7 @@ public final class Engine: ObservableObject {
             keepList.remove(item.baseID); keepNames[item.baseID] = nil
         } else {
             keepList.insert(item.baseID); keepNames[item.baseID] = item.name
-            selection.remove(item.id); userDeselected.insert(item.id)
+            selection.remove(item.id); unticked.add(item)
         }
         saveKeepList()
     }
@@ -593,8 +602,8 @@ public final class Engine: ObservableObject {
                 let fresh = self.items
                 let after = self.mem
                 let freed = Int64(after.free &+ after.cached) - Int64(before.free &+ before.cached)
-                let targetIDs = Set(targets.map(\.id))
-                let survivors = fresh.filter { targetIDs.contains($0.id) }
+                // By process: a row's id changes when another copy ends.
+                let survivors = fresh.filter { now in targets.contains { $0.baseID == now.baseID && $0.pids.first == now.pids.first } }
                 var msg = "Closed \(targets.count - survivors.count) of \(targets.count)."
                 if freed > 0 { msg += " Reclaimed \(fmtBytes(UInt64(freed)))." }
                 if !survivors.isEmpty {
@@ -727,3 +736,22 @@ extension Engine {
     }
 }
 #endif
+
+/// What you unticked. A row's id gains or loses its process number when a
+/// second copy of the program starts or ends, so both forms are remembered:
+/// by id alone, an unticked row ticked itself again.
+struct Unticked {
+    private var names: Set<String> = []
+
+    private static func own(_ item: Item) -> String { "\(item.baseID)#\(item.pids.first ?? 0)" }
+
+    func contains(_ item: Item) -> Bool { names.contains(item.id) || names.contains(Self.own(item)) || names.contains(item.baseID) }
+
+    mutating func add(_ item: Item) { names.formUnion([item.id, Self.own(item)]) }
+
+    mutating func remove(_ item: Item, among items: [Item]) {
+        // Unticked while it was the only copy: the other copies stay as they are.
+        if names.contains(item.baseID) { names.formUnion(items.filter { $0.baseID == item.baseID }.map(Self.own)) }
+        names.subtract([item.id, Self.own(item), item.baseID])
+    }
+}

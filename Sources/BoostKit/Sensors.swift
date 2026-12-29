@@ -94,7 +94,7 @@ public actor Sensors {
     /// cores (also Tf on M3), Tg for the graphics.
     static func kind(of name: String, chip: String) -> WritableKeyPath<ChipReading, Double?>? {
         if name.hasPrefix("Tg") { return \.gpuHeat }
-        if name.hasPrefix("Tp") || name.hasPrefix("Te") { return \.cpuHeat }
+        if chip.hasPrefix("Apple"), name.hasPrefix("Tp") || name.hasPrefix("Te") { return \.cpuHeat }
         if name.hasPrefix("Tf"), chip.hasPrefix("Apple M3") { return \.cpuHeat }
         // Intel: TC and a number for the processor and its cores, TG and a
         // number for a graphics chip.

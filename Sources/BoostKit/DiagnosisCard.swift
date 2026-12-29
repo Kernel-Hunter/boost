@@ -48,7 +48,7 @@ struct DiagnosisCard: View {
                 Spacer(minLength: 0)
             }
 
-            ForEach(Array(found.prefix(3).enumerated()), id: \.element.id) { index, finding in
+            ForEach(Array(found.enumerated()), id: \.element.id) { index, finding in
                 row(finding, leads: index == 0 && finding.serious)
             }
         }

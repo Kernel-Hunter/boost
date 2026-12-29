@@ -26,7 +26,7 @@ enum MemoryReport {
         lines.append([machine.os, machine.model, machine.chip, fmtBytes(mem.total)]
             .filter { !$0.isEmpty }.joined(separator: ", "))
         lines.append("")
-        lines.append("Pressure \(Int(mem.pressure * 100))% (\(label(for: mem.level)))")
+        lines.append("Memory \(percent(mem.pressure))% full, \(mem.statusText.lowercased())")
         lines.append("In use \(fmtBytes(mem.used)) of \(fmtBytes(mem.total))")
         lines.append("Cached \(fmtBytes(mem.cached)), compressed \(fmtBytes(mem.compressed)), "
             + "swap \(mem.swapUsed == 0 ? "none" : fmtBytes(mem.swapUsed))")
@@ -45,24 +45,17 @@ enum MemoryReport {
         return lines.joined(separator: "\n")
     }
 
-    static func label(for level: MemStats.Level) -> String {
-        switch level {
-        case .easy:     return "plenty of headroom"
-        case .moderate: return "getting busy"
-        case .tight:    return "under pressure"
-        }
-    }
-
     /// Nil until there is enough to say something true about the last day.
     static func historySummary(_ history: LongHistory, now: Date) -> String? {
         guard history.points(for: .day, now: now).count >= 3,
               let peak = history.peak(in: .day, now: now),
               let average = history.average(in: .day, now: now) else { return nil }
-        var parts = ["Last 24 hours: peak \(Int(peak.pressure * 100))% at "
+        var parts = ["Last 24 hours: peak \(percent(peak.pressure))% at "
                      + peak.at.formatted(date: .omitted, time: .shortened),
-                     "average \(Int(average * 100))%"]
+                     "average \(percent(average))%"]
         let swaps = history.swapEpisodes(in: .day, now: now)
-        parts.append(swaps == 0 ? "no swap" : "swap appeared \(swaps) \(swaps == 1 ? "time" : "times")")
+        let used = history.window(.day, now: now).contains { $0.swapMB > 0 }
+        parts.append(swaps == 0 ? (used ? "swap in use" : "no swap") : "swap appeared \(swaps) \(swaps == 1 ? "time" : "times")")
         return parts.joined(separator: ", ")
     }
 

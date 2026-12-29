@@ -34,6 +34,7 @@ enum SystemScan {
         private var pathCache: [pid_t: (start: Int, path: String)] = [:]
         private var prevCPU: [pid_t: UInt64] = [:]
         private var prevStamp = Date()
+        private var lastPercent: [pid_t: Double] = [:]
 
         private func allProcesses() -> [kinfo_proc] {
             var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
@@ -55,7 +56,9 @@ enum SystemScan {
             let procs = allProcesses()
             let now = Date()
             let elapsed = max(now.timeIntervalSince(prevStamp), 0.001)
-            prevStamp = now
+            // Over a few milliseconds the figures are chance: keep the last ones.
+            let early = elapsed < 0.4 && !prevCPU.isEmpty
+            if !early { prevStamp = now }
 
             var out: [pid_t: ProcSample] = [:]
             out.reserveCapacity(procs.count)
@@ -103,7 +106,9 @@ enum SystemScan {
                     known = true
                     let total = ri.ri_user_time &+ ri.ri_system_time      // Mach units, cumulative
                     cpuNow[pid] = total
-                    if let was = prevCPU[pid], total >= was {
+                    if early {
+                        cpuPct = lastPercent[pid] ?? 0
+                    } else if let was = prevCPU[pid], total >= was {
                         cpuPct = Double(total - was) * nanosPerTick / (elapsed * 1_000_000_000) * 100
                     }
                 }
@@ -119,7 +124,10 @@ enum SystemScan {
                 )
             }
 
-            prevCPU = cpuNow                                  // dead pids drop out on their own
+            if !early {
+                prevCPU = cpuNow                              // dead pids drop out on their own
+                lastPercent = out.mapValues(\.cpu)
+            }
             if pathCache.count > procs.count * 2 {            // keep the cache from growing forever
                 pathCache = pathCache.filter { out[$0.key] != nil }
             }
