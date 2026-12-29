@@ -175,7 +175,7 @@ enum DiskSpaceScan {
 // MARK: - Overview
 
 struct DiskOverviewView: View {
-    @ObservedObject private var engine = Engine.shared
+    @ObservedObject private var drive = DiskSpaceWatch.shared
     @ObservedObject private var caches = DiskEngine.shared
     @ObservedObject private var projects = ProjectEngine.shared
     @ObservedObject private var files = LargeFileEngine.shared
@@ -278,7 +278,7 @@ struct DiskOverviewView: View {
     // MARK: Header
 
     private var header: some View {
-        let disk = engine.diskSpace ?? (free: 0, total: 0)
+        let disk = drive.space ?? (free: 0, total: 0)
         let safe = caches.safeBytes, held = caches.safeHeld
         let groups = groups
         return VStack(alignment: .leading, spacing: 12) {

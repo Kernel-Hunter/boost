@@ -7,7 +7,7 @@ import SwiftUI
 struct TopBar: View {
     let title: String
     let searches: Bool
-    @ObservedObject var engine: Engine
+    let engine: Engine
     @ObservedObject private var look = Look.shared
     @StateObject private var palette = Flag()
     @Environment(\.colorScheme) private var scheme
@@ -29,7 +29,7 @@ struct TopBar: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 12)
             BoostGlassContainer(spacing: 10) { HStack(spacing: 10) {
-            if searches { search }
+            if searches { SearchField(engine: engine) }
             HStack(spacing: 4) {
             Button { look.appearance = scheme == .dark ? .light : .dark } label: {
                 Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 13, weight: .medium)).frame(width: 22, height: 22)
@@ -65,24 +65,37 @@ struct TopBar: View {
             }
             .padding(.horizontal, 8).frame(height: 34)
             .modifier(ControlGlass(shape: Capsule()))
-            Button { if engine.busy == nil { engine.freeMemory() } } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill").boostPulse(active: engine.busy != nil)
-                    Text(engine.busy ?? "Free Memory").lineLimit(1)
-                }
-            }
-            .buttonStyle(HeroButtonStyle(busy: engine.busy != nil))
-            .keyboardShortcut(.return, modifiers: .command)
-            .allowsHitTesting(engine.busy == nil)
-            .accessibilityLabel("Free memory without closing anything")
-            .help("Reclaims idle memory without closing apps. Stops on its own if your Mac starts paging to disk.")
+            FreeMemoryButton(engine: engine)
             } }
         }
         .padding(.horizontal, 18).frame(height: 56)
         .background(DragStrip())
     }
+}
 
-    private var search: some View {
+// The two pieces of the bar that follow the engine.
+private struct FreeMemoryButton: View {
+    @ObservedObject var engine: Engine
+
+    var body: some View {
+        Button { if engine.busy == nil { engine.freeMemory() } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "bolt.fill").boostPulse(active: engine.busy != nil)
+                Text(engine.busy ?? "Free Memory").lineLimit(1)
+            }
+        }
+        .buttonStyle(HeroButtonStyle(busy: engine.busy != nil))
+        .keyboardShortcut(.return, modifiers: .command)
+        .allowsHitTesting(engine.busy == nil)
+        .accessibilityLabel("Free memory without closing anything")
+        .help("Reclaims idle memory without closing apps. Stops on its own if your Mac starts paging to disk.")
+    }
+}
+
+private struct SearchField: View {
+    @ObservedObject var engine: Engine
+
+    var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium))
             TextField("Search apps", text: $engine.search).textFieldStyle(.plain).font(.system(size: 12.5)).frame(width: 110)

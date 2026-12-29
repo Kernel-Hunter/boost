@@ -13,12 +13,10 @@ enum SystemScan {
     /// so memory for root-owned daemons is unreadable and reported as unknown
     /// rather than as zero. Those are all processes you could not signal anyway.
     ///
-    /// Main-actor confined: it carries mutable state across calls (the path
-    /// cache and the previous CPU counters that make a percentage possible),
-    /// and every caller is already on the main actor. Saying so lets the
-    /// compiler prove there is no race, rather than us assuming it.
-    @MainActor
-    final class Sampler {
+    /// It carries state across calls (the path cache and the previous CPU
+    /// counters that make a percentage possible) and is read from the main
+    /// thread as well as the background, so a lock lets one in at a time.
+    final class Sampler: @unchecked Sendable {
         static let shared = Sampler()
         /// The stray finder's own, so its scans do not shorten the interval
         /// the CPU figures on the Memory tab are measured over.
@@ -35,6 +33,7 @@ enum SystemScan {
         private var prevCPU: [pid_t: UInt64] = [:]
         private var prevStamp = Date()
         private var lastPercent: [pid_t: Double] = [:]
+        private let lock = NSLock()
 
         private func allProcesses() -> [kinfo_proc] {
             var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
@@ -53,6 +52,8 @@ enum SystemScan {
         }
 
         func sample() -> [pid_t: ProcSample] {
+            lock.lock()
+            defer { lock.unlock() }
             let procs = allProcesses()
             let now = Date()
             let elapsed = max(now.timeIntervalSince(prevStamp), 0.001)
@@ -135,7 +136,6 @@ enum SystemScan {
         }
     }
 
-    @MainActor
     static func sampleProcesses() -> [pid_t: ProcSample] { Sampler.shared.sample() }
 
     /// Every descendant of `root`, so an Electron app's dozen helpers count as one thing.
@@ -167,8 +167,34 @@ enum SystemScan {
 
     // MARK: - Building the item list
 
+    /// What AppKit knows about a running app, copied so the list can be put
+    /// together away from the main thread.
+    struct RunningApp: Sendable {
+        let pid: pid_t
+        let name: String?
+        let bundleID: String?
+        let bundle: String?
+        let executable: String?
+        let hasWindows: Bool
+    }
+
+    /// Asking each app can take a while, and NSRunningApplication may be asked
+    /// from any thread. Only the list itself comes from the main one.
+    static func describe(_ apps: [NSRunningApplication]) -> [RunningApp] {
+        apps.compactMap { app in
+            guard app.processIdentifier > 0, !app.isTerminated else { return nil }
+            return RunningApp(pid: app.processIdentifier, name: app.localizedName, bundleID: app.bundleIdentifier,
+                              bundle: app.bundleURL?.path, executable: app.executableURL?.path,
+                              hasWindows: app.activationPolicy == .regular)
+        }
+    }
+
     @MainActor
-    static func buildItems(procs: [pid_t: ProcSample] = sampleProcesses()) -> [Item] {
+    static func buildItems() -> [Item] { buildItems(running: describe(NSWorkspace.shared.runningApplications)) }
+
+    /// Takes longer than a frame lasts, so while figures only tick on it runs
+    /// in the background. See `Engine.refreshQuietly`.
+    static func buildItems(running: [RunningApp], procs: [pid_t: ProcSample] = sampleProcesses()) -> [Item] {
         var children: [pid_t: [pid_t]] = [:]
         for (pid, s) in procs { children[s.ppid, default: []].append(pid) }
 
@@ -178,33 +204,29 @@ enum SystemScan {
         // --- 1. Real applications and agents, via NSWorkspace (gives us icons + polite quit)
         var byName: [String: Int] = [:]   // localizedName -> index in `items`
 
-        let running = NSWorkspace.shared.runningApplications.filter {
-            $0.processIdentifier > 0 && !$0.isTerminated
-        }
-
         // WebKit farms out rendering to XPC processes parented to launchd, named
         // "<App> Web Content" / "Networking" / "Graphics and Media". Fold them into
         // their owner instead of listing them as mystery entries.
         let helperSuffixes = [" Web Content", " Networking", " Graphics and Media"]
-        var deferredHelpers: [(owner: String, app: NSRunningApplication)] = []
-        let ownRows = Set(running.map(\.processIdentifier))
+        var deferredHelpers: [(owner: String, app: RunningApp)] = []
+        let ownRows = Set(running.map(\.pid))
 
         for app in running {
-            let name = shownName(app.localizedName, path: (app.bundleURL ?? app.executableURL)?.path)
+            let name = shownName(app.name, path: app.bundle ?? app.executable)
             if let suffix = helperSuffixes.first(where: { name.hasSuffix($0) }) {
                 deferredHelpers.append((String(name.dropLast(suffix.count)), app))
                 continue
             }
 
-            let pid = app.processIdentifier
-            let bundleID = app.bundleIdentifier
-            let path = app.bundleURL?.path ?? procs[pid]?.path ?? ""
+            let pid = app.pid
+            let bundleID = app.bundleID
+            let path = app.bundle ?? procs[pid]?.path ?? ""
             let isApple = Guard.isSystemPath(path)
 
             let category: Category
             if Guard.isProtected(id: bundleID ?? path, name: name) {
                 category = .system
-            } else if app.activationPolicy == .regular {
+            } else if app.hasWindows {
                 category = .app          // it has windows; you opened it, you can close it
             } else {
                 category = isApple ? .system : .agent
@@ -232,8 +254,8 @@ enum SystemScan {
         }
 
         for (owner, helper) in deferredHelpers {
-            let hpids = ([helper.processIdentifier]
-                + descendants(of: helper.processIdentifier, children: children))
+            let hpids = ([helper.pid]
+                + descendants(of: helper.pid, children: children))
                 .filter { procs[$0] != nil }
             claimed.formUnion(hpids)
             let bytes = hpids.reduce(0) { $0 + (procs[$1]?.rssBytes ?? 0) }
@@ -245,16 +267,16 @@ enum SystemScan {
                 items[idx].cpu += cpu
             } else if !hpids.isEmpty {
                 // Owner has gone; show it rather than hide the memory.
-                let bid = helper.bundleIdentifier ?? (helper.localizedName ?? "helper")
+                let bid = helper.bundleID ?? (helper.name ?? "helper")
                 items.append(Item(
                     baseID: bid, id: bid,
-                    name: shownName(helper.localizedName, path: helper.bundleURL?.path ?? owner),
+                    name: shownName(helper.name, path: helper.bundle ?? owner),
                     category: .system,
                     isAppleSoftware: true,
                     pids: hpids, rssBytes: bytes,
                     rssKnown: hpids.contains { procs[$0]?.rssKnown ?? false }, cpu: cpu,
                     isPaused: hpids.allSatisfy { procs[$0]?.stopped ?? false },
-                    bundlePath: helper.bundleURL?.path, runningAppPID: helper.processIdentifier))
+                    bundlePath: helper.bundle, runningAppPID: helper.pid))
             }
         }
 

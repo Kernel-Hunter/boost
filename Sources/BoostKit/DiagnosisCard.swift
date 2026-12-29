@@ -55,7 +55,9 @@ struct DiagnosisCard: View {
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .boostSurface(cornerRadius: Radius.large)
-        .boostAnimation(.spring(duration: 0.35, bounce: 0), value: found)
+        // For a cause that comes or goes. The figures in the text change at every
+        // reading, and moving for those kept the whole window drawing.
+        .boostAnimation(.spring(duration: 0.35, bounce: 0), value: found.map(\.id))
     }
 
     /// The headline already says what the leading cause is, so its row only

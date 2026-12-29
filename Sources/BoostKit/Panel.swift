@@ -67,13 +67,13 @@ struct PanelStrip: View {
 // MARK: - Disk
 
 private struct PanelDisk: View {
-    @ObservedObject private var engine = Engine.shared
+    @ObservedObject private var drive = DiskSpaceWatch.shared
     @ObservedObject private var disk = DiskEngine.shared
     @StateObject private var asking = Flag()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let space = engine.diskSpace {
+            if let space = drive.space {
                 HStack(alignment: .firstTextBaseline) {
                     Text(fmtDisk(diskUsed(free: space.free, total: space.total))).font(.boostValue).monospacedDigit()
                     Text("used of \(fmtDisk(space.total)), \(fmtDisk(space.free)) free").font(.system(size: 12)).foregroundStyle(.secondary)

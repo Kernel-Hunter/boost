@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import AppKit
 
@@ -97,11 +98,11 @@ final class TabSelection: ObservableObject {
 }
 
 public struct ContentView: View {
-    @ObservedObject private var engine = Engine.shared
+    // Not observed: a reading would draw the whole window again, whatever is on it.
+    private let engine = Engine.shared
     @ObservedObject private var disk = DiskEngine.shared
     @ObservedObject private var tabs = TabSelection.shared
     @Environment(\.openWindow) private var openWindow
-    @StateObject private var firstRun = FirstRun()
     @ObservedObject private var look = Look.shared
     @AppStorage("hidePro") private var hidePro = false
     @ObservedObject private var feedback = Feedback.shared
@@ -120,7 +121,7 @@ public struct ContentView: View {
                     addOn.content()
                 } else {
                     switch tabs.tab {
-                    case .memory: memoryTab
+                    case .memory: MemoryScreen(engine: engine)
                     case .disk:   DiskSpaceView()
                     case .strays: StrayView(engine: StrayEngine.shared)
                     }
@@ -154,7 +155,14 @@ public struct ContentView: View {
         return [Tab.memory: 40, .strays: 10, .disk: -30][tabs.tab] ?? 0
     }
 
-    private var memoryTab: some View {
+}
+
+/// The Memory screen.
+struct MemoryScreen: View {
+    @ObservedObject var engine: Engine
+    @StateObject private var firstRun = FirstRun()
+
+    var body: some View {
         VStack(spacing: 0) {
             processList
         }
@@ -247,7 +255,7 @@ public struct ContentView: View {
 /// lost just because you switched to the Disk tab.
 struct Sidebar: View {
     @ObservedObject var tabs: TabSelection
-    @ObservedObject var engine: Engine
+    let engine: Engine
     @ObservedObject private var strays = StrayEngine.shared
     @Namespace private var slide
 
@@ -266,8 +274,11 @@ struct Sidebar: View {
             BoostGlassContainer(spacing: 6) {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Tab.allCases) { t in
-                        SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
-                                    selected: tabs.addOn == nil && tabs.tab == t, count: count(t), slide: slide) { tabs.tab = t }
+                        AppCount(engine: t == .memory ? engine : nil) { apps in
+                            SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
+                                        selected: tabs.addOn == nil && tabs.tab == t,
+                                        count: t == .strays && !strays.items.isEmpty ? strays.items.count : apps, slide: slide) { tabs.tab = t }
+                        }
                     }
                     if !AddOns.at(.sidebar).isEmpty {
                         Text("Pro").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
@@ -282,7 +293,7 @@ struct Sidebar: View {
 
             Spacer(minLength: 0)
 
-            memoryCard
+            SidebarMemory(engine: engine)
         }
         .frame(width: 190)
         .frame(maxHeight: .infinity)
@@ -291,16 +302,41 @@ struct Sidebar: View {
         .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: tabs.addOn ?? tabs.tab.rawValue)
     }
 
-    private func count(_ tab: Tab) -> Int? {
-        switch tab {
-        case .memory:  return engine.items(in: .app).count
-        case .strays:  return strays.items.isEmpty ? nil : strays.items.count
-        case .disk:    return nil
-        }
-    }
+}
 
-    /// The pressure readout that stays put whichever tab is open.
-    private var memoryCard: some View {
+/// How many apps are open. Reads the engine by itself, so that a reading does
+/// not draw the whole sidebar again.
+private struct AppCount<Content: View>: View {
+    let engine: Engine?
+    @ViewBuilder let content: (Int?) -> Content
+    @StateObject private var open = OpenApps()
+
+    var body: some View {
+        content(engine == nil ? nil : open.count).onAppear { open.follow(engine) }
+    }
+}
+
+@MainActor
+private final class OpenApps: ObservableObject {
+    @Published var count = 0
+    private var watch: AnyCancellable?
+
+    func follow(_ engine: Engine?) {
+        guard let engine, watch == nil else { return }
+        let look = { [weak self] in
+            let now = engine.visibleItems.count { $0.category == .app }
+            if self?.count != now { self?.count = now }
+        }
+        look()
+        watch = engine.didRead.sink { look() }
+    }
+}
+
+/// The pressure readout that stays put whichever tab is open.
+private struct SidebarMemory: View {
+    @ObservedObject var engine: Engine
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text("Memory").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
@@ -321,7 +357,6 @@ struct Sidebar: View {
         .padding(12)
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.medium - 2, style: .continuous))
         .padding(10)
-        .boostAnimation(.spring(response: 0.4, dampingFraction: 1.0), value: percent(engine.mem.pressure))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Memory in use")
         .accessibilityValue("\(percent(engine.mem.pressure)) percent")

@@ -2,7 +2,7 @@ import AppKit
 
 // MARK: - Raw process sample
 
-struct ProcSample {
+struct ProcSample: Sendable {
     let pid: pid_t
     let ppid: pid_t
     let rssBytes: UInt64
@@ -70,7 +70,7 @@ enum SortOption: String, CaseIterable, Identifiable {
 
 // MARK: - A thing the user can act on
 
-struct Item: Identifiable, Equatable {
+struct Item: Identifiable, Equatable, Sendable {
     /// Stable across launches — bundle id, or executable path. Used for the keep list.
     let baseID: String
     /// Unique per row. Equals baseID unless several live processes share it

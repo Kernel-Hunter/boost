@@ -4,12 +4,23 @@ import SwiftUI
 import Combine
 import Darwin
 
+/// Free space by itself, for a screen that shows nothing else of the engine and
+/// would otherwise be drawn again at every reading.
+@MainActor
+final class DiskSpaceWatch: ObservableObject {
+    static let shared = DiskSpaceWatch()
+    @Published fileprivate(set) var space: (free: UInt64, total: UInt64)?
+}
+
 @MainActor
 public final class Engine: ObservableObject {
 
     // Changed by every reading, so these speak up only while someone can see it.
     // Drawing the whole window for nobody cost more than the reading itself.
-    var items: [Item] = [] { willSet { tell() } }
+    var items: [Item] = [] {
+        willSet { tell() }
+        didSet { listed = nil }
+    }
     var mem = MemStats() { willSet { tell() } }
     var selection: Set<String> = [] { willSet { tell() } }
     @Published var keepList: Set<String> = []       // user-protected, shared with boost.sh
@@ -20,6 +31,7 @@ public final class Engine: ObservableObject {
     @Published var showSystem: Bool = UserDefaults.standard.bool(forKey: "showSystem") {
         didSet {
             UserDefaults.standard.set(showSystem, forKey: "showSystem")
+            listed = nil
             // Switching this on is the one moment its whole point is to see
             // the result. Left collapsed, turning it on reveals a single
             // header row with a count and nothing else — indistinguishable,
@@ -43,7 +55,7 @@ public final class Engine: ObservableObject {
     @Published var sortAscending: Bool = UserDefaults.standard.bool(forKey: "sortAscending") {
         didSet { UserDefaults.standard.set(sortAscending, forKey: "sortAscending") }
     }
-    @Published var search = ""
+    @Published var search = "" { didSet { listed = nil } }
     @Published var lastReport: String?
     @Published var busy: String?
     @Published var confirmForce = false
@@ -56,7 +68,10 @@ public final class Engine: ObservableObject {
     @Published private(set) var findings: [Diagnosis.Finding] = []
     /// Free space on the startup disk, read once a minute: asking is slow enough
     /// to be felt when a view does it on every redraw.
-    private(set) var diskSpace: (free: UInt64, total: UInt64)? { willSet { tell() } }
+    private(set) var diskSpace: (free: UInt64, total: UInt64)? {
+        willSet { tell() }
+        didSet { DiskSpaceWatch.shared.space = diskSpace }
+    }
     private var lastDiskCheck = Date.distantPast
     private var streaks = BusyStreaks()
     /// The pressure Free Memory causes takes a moment to clear after it ends.
@@ -119,6 +134,9 @@ public final class Engine: ObservableObject {
     @AppStorage("aggressiveReclaim") var aggressiveReclaim = true
 
     private var timer: Timer?
+    private var isReading = false
+    /// How many readings were taken over.
+    private(set) var readings = 0
     private var ticks: CPUTicks?
     private var ticksAt = Date.distantPast
     /// Share of all cores in use, by everything on the Mac.
@@ -213,7 +231,7 @@ public final class Engine: ObservableObject {
     /// Apps the diagnosis may name and offer to act on.
     static func suggestible(_ items: [Item], keepList: Set<String>) -> [Item] {
         items.filter {
-            !$0.isProtected && $0.category != .system && !$0.isPaused && !keepList.contains($0.baseID)
+            $0.category != .system && !$0.isProtected && !$0.isPaused && !keepList.contains($0.baseID)
         }
     }
 
@@ -261,7 +279,7 @@ public final class Engine: ObservableObject {
     private func startTimer(every interval: TimeInterval) {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.refresh() }
+            Task { @MainActor in self?.refreshQuietly() }
         }
     }
 
@@ -302,6 +320,25 @@ public final class Engine: ObservableObject {
 
     public func refresh() {
         guard !RenderMode.sample else { return }
+        take(SystemScan.buildItems())
+    }
+
+    /// The same reading with its slow part in the background, for figures that
+    /// only tick on. On the main thread it dropped frames once a second.
+    func refreshQuietly() {
+        guard !RenderMode.sample, !isReading, !Scrolling.shared.holds() else { return }
+        isReading = true
+        let before = readings, running = NSWorkspace.shared.runningApplications
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { SystemScan.buildItems(running: SystemScan.describe(running)) }.value
+            isReading = false
+            // Something was paused or closed meanwhile, and read after that.
+            if readings == before { take(found) }
+        }
+    }
+
+    private func take(_ found: [Item]) {
+        readings += 1
         // The first figures are drawn even behind another window, so it never
         // comes up empty.
         seen = look() || processor == nil || chip == ChipReading()
@@ -344,12 +381,12 @@ public final class Engine: ObservableObject {
             let granted = WindowWatcher.hasPermission
             if needsAccessibility == granted { applyAutoQuit(requesting: false) }
         }
-        items = SystemScan.buildItems()            // ~4 ms; cheap enough to stay on main
+        items = found
         growth.record(items.map { (id: $0.id, bytes: $0.rssBytes) })
         if busy == nil { diagnose() }
         Rules.shared.evaluate(swapBytes: mem.swapUsed,
                               pause: { [weak self] in self?.pauseSelected(hidden: true) })
-        let biggest = items.filter { !$0.isProtected && $0.category != .system }
+        let biggest = items.filter { $0.category != .system && !$0.isProtected }
             .max { $0.rssBytes < $1.rssBytes }
         Rules.shared.evaluateSustained(tight: mem.level != .easy,
                                        culprit: biggest.map { ($0.name, $0.rssBytes) })
@@ -374,23 +411,28 @@ public final class Engine: ObservableObject {
     /// What Boost targets unless you say otherwise: your software, not Apple's.
     var defaultSelectable: [Item] {
         items.filter { item in
-            guard !item.isProtected, !keepList.contains(item.baseID) else { return false }
             switch item.category {
-            case .app:    return true               // anything with a window
-            case .agent:  return !item.isAppleSoftware
+            case .app:    break                     // anything with a window
+            case .agent:  if item.isAppleSoftware { return false }
             case .widget: return false              // cheap, and macOS respawns them
             case .system: return false
             }
+            return !item.isProtected && !keepList.contains(item.baseID)
         }
     }
 
+    /// Asked for a dozen times in every redraw, so worked out once.
+    private var listed: [Item]?
     var visibleItems: [Item] {
-        items.filter { item in
+        if let listed { return listed }
+        let found = items.filter { item in
             if item.category == .system && !showSystem { return false }
             if item.isProtected && !showSystem { return false }
             if search.isEmpty { return true }
             return item.name.localizedCaseInsensitiveContains(search)
         }
+        listed = found
+        return found
     }
 
     func items(in category: Category) -> [Item] {
