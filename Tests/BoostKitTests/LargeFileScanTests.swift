@@ -237,6 +237,17 @@ struct LargeFileOrderingTests {
         #expect(LargeFileScan.sorted(items, by: .age).map(\.name) == ["old", "mid", "new", "none"])
     }
 
+    @Test("A copy that shares its space, and a second name, are counted once")
+    func copies() throws {
+        let root = try makeRoot(); defer { try? fm.removeItem(at: root) }
+        let file = try makeFile(root.appending(path: "film.mov"))
+        #expect(clonefile(file.path, root.appending(path: "film copy.mov").path, 0) == 0)
+        try fm.linkItem(at: try makeFile(root.appending(path: "b.mov")), to: root.appending(path: "b again.mov"))
+        let items = LargeFileScan.scan(roots: LargeFileRoots(deep: [root]), minBytes: 1).items
+        #expect(items.count == 4)
+        #expect(LargeFileScan.bytes(of: items) == items.reduce(0) { $0 + $1.bytes } / 2)
+    }
+
     @Test("Name order is natural, not byte order")
     func nameOrder() {
         let items = [item("file10.bin"), item("File2.bin"), item("alpha.bin")]
@@ -251,22 +262,22 @@ struct LargeFileOrderingTests {
 
     @Test("Age text says opened when an access date is known, modified when it is not")
     func ageText() {
-        // An hour of slack, because the items are dated a moment after this line.
-        let now = Date().addingTimeInterval(3600)
+        let now = Date()
         #expect(LargeFileScan.ageText(for: item("a", used: 240), now: now) == "Not opened for 8 months")
         #expect(LargeFileScan.ageText(for: item("a", used: 12), now: now) == "Not opened for 12 days")
         #expect(LargeFileScan.ageText(for: item("a", used: 1), now: now) == "Not opened for 1 day")
         #expect(LargeFileScan.ageText(for: item("a", used: 800), now: now) == "Not opened for 2 years")
         #expect(LargeFileScan.ageText(for: item("a", used: 240, accessed: false), now: now) == "Modified 8 months ago")
         #expect(LargeFileScan.ageText(for: item("a", used: 0, accessed: false), now: now) == "Modified today")
+        #expect(LargeFileScan.ageText(for: item("a", used: 1, accessed: false), now: now) == "Modified yesterday")
         #expect(LargeFileScan.ageText(for: item("a"), now: now) == "Date unknown")
     }
 
-    @Test("A recent edit counts as use even when the access date is old")
+    @Test("A change after it was last opened is called a change")
     func modifiedCountsAsUse() {
         let i = LargeFileItem(url: URL(fileURLWithPath: "/x/a"), bytes: 1,
                               lastAccessed: daysAgo(400), lastModified: daysAgo(3))
-        #expect(LargeFileScan.ageText(for: i) == "Not opened for 3 days")
+        #expect(LargeFileScan.ageText(for: i) == "Modified 3 days ago")
     }
 }
 

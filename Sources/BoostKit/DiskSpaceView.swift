@@ -408,7 +408,7 @@ struct DiskOverviewView: View {
 
     private static func when(_ entry: CleanLog.Entry) -> String {
         var text: String = entry.date.formatted(.relative(presentation: .named))
-        if entry.trashed { text += ", in the Trash" }
+        if entry.trashed { text += ", moved to the Trash" }
         if entry.scheduled { text += ", scheduled" }
         return text
     }

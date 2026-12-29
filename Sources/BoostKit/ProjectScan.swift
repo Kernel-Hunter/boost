@@ -264,24 +264,34 @@ public enum ProjectScan {
         var newest = ageFiles.compactMap(modified).max()
         // Source you are still editing counts too: a project with no git
         // history and a stale manifest is not abandoned if its files change.
-        let skip = target?.standardizedFileURL.path
-        if let children = try? fm.contentsOfDirectory(
-            at: project, includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            for child in children.prefix(2000) where child.standardizedFileURL.path != skip {
-                if let d = modified(child) { newest = max(newest ?? d, d) }
-            }
-        }
+        if let d = newestChange(in: project, except: target) { newest = max(newest ?? d, d) }
+        // Up to the home folder and not only to the folder being scanned, which
+        // may be one package of a larger repository.
+        let home = fm.homeDirectoryForCurrentUser.standardizedFileURL.path
         var dir = project.standardizedFileURL
-        let top = root.standardizedFileURL
-        while dir.path == top.path || isInside(dir, of: top) {
+        while dir.path != "/", dir.path != home {
             if let d = modified(dir.appending(path: ".git/index")) {
                 newest = max(newest ?? d, d)
                 break
             }
-            if dir.path == top.path { break }
             dir = dir.deletingLastPathComponent()
+        }
+        return newest
+    }
+
+    /// The newest change to a file of the project, at any depth. What tools make
+    /// there, hidden folders and links are left out.
+    private static func newestChange(in project: URL, except target: URL?, cap: Int = 20_000) -> Date? {
+        let skip = target?.standardizedFileURL.path
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .isDirectoryKey, .isSymbolicLinkKey]
+        guard let walk = fm.enumerator(at: project, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]) else { return nil }
+        var newest: Date?, seen = 0
+        for case let url as URL in walk {
+            seen += 1
+            if seen > cap { break }
+            guard let v = try? url.resourceValues(forKeys: keys), v.isSymbolicLink != true else { continue }
+            if v.isDirectory == true, url.standardizedFileURL.path == skip || match(url) != nil { walk.skipDescendants(); continue }
+            if let d = v.contentModificationDate { newest = max(newest ?? d, d) }
         }
         return newest
     }
@@ -394,7 +404,7 @@ public enum ProjectScan {
     }
 
     static func idleDays(since date: Date, now: Date) -> Int {
-        max(0, Int(now.timeIntervalSince(date) / 86_400))
+        calendarDays(from: date, to: now)
     }
 
     // MARK: - Moving to the Trash
@@ -431,7 +441,7 @@ public enum ProjectScan {
             return .refused("its manifest is gone")
         }
 
-        if let active = lastActivity(ageFiles: m.ageFiles, project: resolved.deletingLastPathComponent(), root: root),
+        if let active = lastActivity(ageFiles: m.ageFiles, project: resolved.deletingLastPathComponent(), root: root, excluding: resolved),
            idleDays(since: active, now: now) < olderThanDays {
             return .tooRecent
         }

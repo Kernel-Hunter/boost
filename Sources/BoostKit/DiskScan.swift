@@ -153,7 +153,7 @@ public enum DiskScan {
                 detail: "Something was written here after the download, or it never finished. AI tools "
                       + "can keep their notes in these folders, and those do not come back.",
                 paths: [h.appending(path: ".npm/_npx")],
-                regenerates: true),
+                regenerates: false, userData: true),
 
             CleanupTarget(
                 id: "python", name: "pip and uv caches",
@@ -896,6 +896,10 @@ public enum DiskScan {
     public static func size(of url: URL) -> UInt64 {
         FolderSize.bytes(of: url)
     }
+
+    /// The size of a thing in itself. A browser that is open keeps a clone of
+    /// its app elsewhere, and by what removing would free it counted as nothing.
+    static func wholeSize(of url: URL) -> UInt64 { FolderSize.bytes(of: url, links: .init(once: true)) }
 
     /// Measures every target. Slow enough (seconds, on a large cache) that it
     /// must not be called on the main thread.

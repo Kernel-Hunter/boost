@@ -628,6 +628,47 @@ struct HuggingFaceModelTests {
         #expect(a.totalBytes == a.bytes)
     }
 
+    /// The layout Hugging Face uses now: `hub/blobs` holds the files and each
+    /// model links to them.
+    private func shareFile(_ home: URL, _ name: String, _ size: Int, with folders: [String]) throws -> URL {
+        let hub = home.appending(path: ".cache/huggingface/hub")
+        let file = try makeFile(hub.appending(path: "blobs/\(name.prefix(2))/\(name)"), kbSize: size)
+        try backdate(hub.appending(path: "blobs"))
+        for folder in folders {
+            let dir = hub.appending(path: folder)
+            try fm.createDirectory(at: dir.appending(path: "blobs"), withIntermediateDirectories: true)
+            try fm.createSymbolicLink(atPath: dir.appending(path: "blobs/\(name)").path, withDestinationPath: "../../blobs/\(name.prefix(2))/\(name)")
+            try backdate(dir)
+        }
+        return file
+    }
+
+    @Test("Files kept beside the models count for the models that link to them")
+    func sharedStore() throws {
+        let home = try makeHome(); defer { try? fm.removeItem(at: home) }
+        _ = try shareFile(home, "aaa1", 400, with: ["models--org--a"])
+        _ = try shareFile(home, "bbb2", 200, with: ["models--org--a", "models--org--b"])
+        let items = scan(home).items
+        let a = try #require(items.first { $0.name == "org/a" }), b = try #require(items.first { $0.name == "org/b" })
+        #expect(a.bytes == 400 * UInt64(kb) && a.totalBytes == 600 * UInt64(kb))
+        #expect(b.bytes == 0 && b.totalBytes == 200 * UInt64(kb))
+        #expect(ModelScan.freedBytes(items) == 600 * UInt64(kb))
+        #expect(ModelScan.freedBytes([b]) == 0)
+    }
+
+    @Test("Moving a model takes its own files along and leaves the ones another model uses")
+    func movesOwnFiles() throws {
+        let home = try makeHome(); defer { try? fm.removeItem(at: home) }
+        let own = try shareFile(home, "aaa1", 400, with: ["models--org--a"])
+        let both = try shareFile(home, "bbb2", 200, with: ["models--org--a", "models--org--b"])
+        let stranger = try shareFile(home, "ccc3", 100, with: [])
+        let items = scan(home).items
+        let r = ModelScan.moveToTrash(items.filter { $0.name == "org/a" }, roots: ModelScan.roots(home: home), trash: { try fm.removeItem(at: $0) })
+        #expect(r.moved == 1 && r.bytes == 400 * UInt64(kb))
+        #expect(!fm.fileExists(atPath: own.path))
+        #expect(fm.fileExists(atPath: both.path) && fm.fileExists(atPath: stranger.path))
+    }
+
     @Test("A symlinked model folder is ignored")
     func symlinkedFolderIgnored() throws {
         let home = try makeHome(); defer { try? fm.removeItem(at: home) }
@@ -780,7 +821,7 @@ struct ModelVerifyTests {
                       root: URL, modified: Date? = nil) -> ModelItem {
         ModelItem(source: source, kind: kind, name: "x", url: url, root: root,
                   bytes: 1, totalBytes: 1, sizeCapped: false, manifestBytes: 0, blobs: [],
-                  lastAccessed: nil, lastModified: modified)
+                  lastModified: modified)
     }
 
     @Test("A listed folder passes")
@@ -963,11 +1004,11 @@ struct ModelVerifyTests {
 @Suite("AI models: ordering and wording")
 struct ModelWordingTests {
 
-    private func make(_ name: String, bytes: UInt64, accessed: Date? = nil, modified: Date? = nil) -> ModelItem {
+    private func make(_ name: String, bytes: UInt64, modified: Date? = nil) -> ModelItem {
         ModelItem(source: .lmStudio, kind: .model, name: name,
                   url: URL(fileURLWithPath: "/tmp/\(name)"), root: URL(fileURLWithPath: "/tmp"),
                   bytes: bytes, totalBytes: bytes, sizeCapped: false, manifestBytes: 0, blobs: [],
-                  lastAccessed: accessed, lastModified: modified)
+                  lastModified: modified)
     }
 
     @Test("Sorted by size, largest first, ties by name")
@@ -976,21 +1017,12 @@ struct ModelWordingTests {
         #expect(ModelScan.sorted(list).map(\.name) == ["c", "a", "b"])
     }
 
-    @Test("Last used says opened when there is an access date and modified when there is not")
+    @Test("The age is the download's, and never claims to know when a model was used")
     func ageWording() {
         let now = Date()
-        let old = now.addingTimeInterval(-90 * 86_400)
-        #expect(ModelScan.ageText(for: make("a", bytes: 1, accessed: old, modified: old), now: now) == "Not opened for 3 months")
-        #expect(ModelScan.ageText(for: make("a", bytes: 1, accessed: now, modified: old), now: now) == "Opened today")
-        #expect(ModelScan.ageText(for: make("a", bytes: 1, modified: old), now: now) == "Modified 3 months ago")
+        #expect(ModelScan.ageText(for: make("a", bytes: 1, modified: now.addingTimeInterval(-90 * 86_400)), now: now) == "Downloaded or changed 3 months ago")
+        #expect(ModelScan.ageText(for: make("a", bytes: 1, modified: now), now: now) == "Downloaded or changed today")
         #expect(ModelScan.ageText(for: make("a", bytes: 1), now: now) == "Date unknown")
-    }
-
-    @Test("A recent change wins over an old access date")
-    func newestWins() {
-        let now = Date()
-        let it = make("a", bytes: 1, accessed: now.addingTimeInterval(-400 * 86_400), modified: now)
-        #expect(ModelScan.ageText(for: it, now: now) == "Opened today")
     }
 
     @Test("Total freed for folder models is the sum of their sizes")

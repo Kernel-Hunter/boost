@@ -181,6 +181,12 @@ struct MemStats {
     }
 }
 
+/// Days on the calendar: last night is yesterday, however few hours ago.
+func calendarDays(from date: Date, to now: Date) -> Int {
+    let c = Calendar.current
+    return max(0, c.dateComponents([.day], from: c.startOfDay(for: date), to: c.startOfDay(for: now)).day ?? 0)
+}
+
 /// One way of rounding everywhere, or the same share reads 69% here and 70% there.
 func percent(_ share: Double) -> Int { Int((share * 100).rounded()) }
 

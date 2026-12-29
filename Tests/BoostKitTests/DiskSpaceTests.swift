@@ -453,7 +453,6 @@ struct FolderMeasureTests {
         try FileManager.default.setAttributes([.modificationDate: later], ofItemAtPath: dir.appending(path: "a/b/f").path)
         let m = FolderSize.measure(dir)
         #expect(abs(try #require(m.newestModified).timeIntervalSince(later)) < 1)
-        #expect(m.newestAccessed != nil)
         #expect(!m.cancelled)
         #expect(FolderSize.measure(dir, isCancelled: { true }).cancelled)
     }

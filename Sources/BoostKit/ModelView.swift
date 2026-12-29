@@ -10,7 +10,7 @@ struct ModelView: View {
                 if !engine.items.isEmpty {
                     BoardBar(chosen: engine.selection.isEmpty ? nil : "\(engine.selectedItems.count) chosen, \(fmtSize(engine.selectedBytes))",
                              hint: "Click what you want to move", action: engine.trashing ? "Moving…" : "Move to Trash",
-                             busy: engine.trashing, go: { engine.confirming = true }) {
+                             busy: engine.trashing || engine.scanning, go: { engine.confirming = true }) {
                         let all = engine.selection.count == engine.items.count
                         Button(all ? "Choose None" : "Choose All") { engine.setAll(!all) }.boostButton()
                     }

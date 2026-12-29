@@ -94,11 +94,11 @@ public final class UninstallEngine: ObservableObject {
             a.bytes = sizeCache[app.id]
             return a
         }
-        loading = false
-
-        for app in apps where app.bytes == nil {
+        // Measured again each time, with the last size shown until then.
+        defer { if generation == loadGeneration { loading = false } }
+        for app in apps {
             let url = app.url
-            let bytes = await Task.detached(priority: .utility) { DiskScan.size(of: url) }.value
+            let bytes = await Task.detached(priority: .utility) { DiskScan.wholeSize(of: url) }.value
             guard generation == loadGeneration else { return }
             sizeCache[app.id] = bytes
             if let i = apps.firstIndex(where: { $0.id == app.id }) { apps[i].bytes = bytes }
@@ -130,13 +130,13 @@ public final class UninstallEngine: ObservableObject {
         let lib = library
         let others = allBundleIDs
         let needsSize = app.bytes == nil
-        let sharedNames = Set(apps.filter { $0.id != app.id }.flatMap(\.matchNames))
+        let installed = apps
         // A `let` copy: capturing the mutable local would not be Sendable.
         let snapshot = app
         Task {
             let (scan, bytes) = await Task.detached(priority: .userInitiated) { () -> (LeftoverScan, UInt64?) in
                 let scan = AppScan.leftovers(for: snapshot, library: lib, otherBundleIDs: others)
-                return (scan, needsSize ? DiskScan.size(of: snapshot.url) : nil)
+                return (scan, needsSize ? DiskScan.wholeSize(of: snapshot.url) : nil)
             }.value
             guard selectionToken == token else { return }
             if let bytes {
@@ -145,12 +145,20 @@ public final class UninstallEngine: ObservableObject {
             }
             leftovers = scan.found.sorted { $0.bytes > $1.bytes }
             ignoredCount = scan.ignored.count
-            // A folder named after another installed app's name, such as a
-            // generic "Electron", may be shared. It is shown, but left for the
-            // person to tick.
-            ticked.formUnion(scan.found.filter { !sharedNames.contains($0.name) }.map(\.id))
+            ticked.formUnion(Self.ownLeftovers(scan.found, of: snapshot, among: installed))
             scanningLeftovers = false
         }
+    }
+
+    /// The leftovers that can only belong to this app, ticked for you. What
+    /// another installed app may use as well is shown and left to the person: a
+    /// folder with a shared name such as "Electron", and everything when a
+    /// second copy with the same bundle id is installed.
+    nonisolated static func ownLeftovers(_ found: [Leftover], of app: InstalledApp, among apps: [InstalledApp]) -> [String] {
+        let others = apps.filter { $0.id != app.id }
+        if let id = app.bundleID, others.contains(where: { $0.bundleID == id }) { return [] }
+        let shared = Set(others.flatMap(\.matchNames))
+        return found.filter { !shared.contains($0.name) }.map(\.id)
     }
 
     /// Looks at the app again, for after the user has quit it.

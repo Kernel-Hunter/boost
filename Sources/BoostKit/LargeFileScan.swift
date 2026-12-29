@@ -29,8 +29,12 @@ public struct LargeFileItem: Identifiable, Sendable, Equatable {
     public let url: URL
     /// Allocated size on disk, which is the space the Trash gives back.
     public let bytes: UInt64
+    /// When you last opened it, as Finder shows it. macOS moves the file's own
+    /// access date only now and then, so that one is not used.
     public let lastAccessed: Date?
     public let lastModified: Date?
+    /// The same for copies that share their space, see `FolderSize.sharedKey`.
+    public var shared: String?
 
     public var name: String { url.lastPathComponent }
     public var folder: URL { url.deletingLastPathComponent() }
@@ -268,13 +272,25 @@ public enum LargeFileScan {
                 }
                 guard seen.insert(url.path).inserted else { continue }
                 found.append(LargeFileItem(url: url, bytes: bytes,
-                                           lastAccessed: v.contentAccessDate, lastModified: modified))
+                                           lastAccessed: nil, lastModified: modified))
             }
         }
         result.visited = visited
         result.matches = found.count
-        result.items = Array(sorted(found, by: .size).prefix(max(0, limit)))
+        result.items = sorted(found, by: .size).prefix(max(0, limit)).map {
+            LargeFileItem(url: $0.url, bytes: $0.bytes, lastAccessed: opened($0.url), lastModified: $0.lastModified, shared: FolderSize.sharedKey($0.url))
+        }
         return result
+    }
+
+    private static func opened(_ url: URL) -> Date? {
+        MDItemCreateWithURL(nil, url as CFURL).flatMap { MDItemCopyAttribute($0, kMDItemLastUsedDate) as? Date }
+    }
+
+    /// What the files hold together. Copies that share their space count once.
+    static func bytes(of items: [LargeFileItem]) -> UInt64 {
+        var met = Set<String>()
+        return items.reduce(0) { $0 + ($1.shared.map { met.insert($0).inserted } ?? true ? $1.bytes : 0) }
     }
 
     // MARK: - Ordering and wording
@@ -302,19 +318,18 @@ public enum LargeFileScan {
         }
     }
 
-    /// "Not opened for 8 months", or "Modified 8 months ago" when there is no
-    /// access date to go on. The access date is only a hint (a backup or an
-    /// indexer can touch it), so the wording stays plain.
+    /// "Not opened for 8 months", or "Modified 8 months ago" when a change is
+    /// the last thing known of it.
     public static func ageText(for item: LargeFileItem, now: Date = Date()) -> String {
         guard let used = item.lastUsed else { return "Date unknown" }
-        let days = max(0, Int(now.timeIntervalSince(used) / 86_400))
-        if item.lastAccessed != nil {
-            if days < 1 { return "Opened today" }
-            return "Not opened for " + span(days: days)
+        let days = calendarDays(from: used, to: now)
+        if let opened = item.lastAccessed, opened >= item.lastModified ?? .distantPast {
+            return days == 0 ? "Opened today" : "Not opened for " + span(days: days)
         }
-        if days < 1 { return "Modified today" }
-        return "Modified " + span(days: days) + " ago"
+        return "Modified " + ago(days: days)
     }
+
+    static func ago(days: Int) -> String { days == 0 ? "today" : days == 1 ? "yesterday" : span(days: days) + " ago" }
 
     static func span(days: Int) -> String {
         func unit(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
@@ -392,7 +407,7 @@ public enum LargeFileScan {
         _ items: [LargeFileItem], roots: LargeFileRoots, now: Date = Date(),
         trash: (URL) throws -> Void = LargeFileScan.trashItem
     ) -> LargeFileTrashResult {
-        var out = LargeFileTrashResult()
+        var out = LargeFileTrashResult(), moved: [LargeFileItem] = []
         for item in items {
             switch verify(item, roots: roots, now: now) {
             case .refused:
@@ -403,13 +418,14 @@ public enum LargeFileScan {
                 do {
                     try trash(item.url)
                     out.moved += 1
-                    out.bytes += item.bytes
+                    moved.append(item)
                     out.movedPaths.append(item.url.path)
                 } catch {
                     out.failed.append(item.url.path)
                 }
             }
         }
+        out.bytes = bytes(of: moved)
         return out
     }
 }

@@ -10,7 +10,7 @@ struct DiskView: View {
                 if !engine.targets.isEmpty {
                     BoardBar(chosen: engine.selection.isEmpty ? nil : "\(engine.selectedTargets.count) chosen, \(fmtSize(engine.selectedBytes))",
                              hint: "Click what you want to remove", action: engine.cleaning ? "Cleaning…" : "Remove…",
-                             busy: engine.cleaning, go: { engine.confirming = true }) {
+                             busy: engine.cleaning || engine.scanning, go: { engine.confirming = true }) {
                         Button("Choose Safe") { engine.selection = DiskScan.safeIDs(engine.targets) }
                             .boostButton().disabled(engine.safeBytes == 0).help("Only what comes back by itself")
                         Button(engine.allSafeSelected ? "Choose None" : "Choose All") { engine.setAll(!engine.allSafeSelected) }.boostButton()
@@ -40,7 +40,11 @@ struct DiskView: View {
             parts.append("Delete also empties your Trash, and those files can not be brought back.")
             if chosen.count > 1 { parts.append("Move to Trash leaves what is in it alone.") }
         }
-        if chosen.contains(where: \.userData) {
+        if chosen.contains(where: { $0.id == "npx" }) {
+            parts.append("AI tools may keep their notes in the npx folders, and nothing makes those again. "
+                + "The folders go to the Trash, so you can put them back until you empty it.")
+        }
+        if chosen.contains(where: { $0.id == "xcode-archives" }) {
             parts.append("This includes Xcode Archives, which are your own builds and their debug symbols. "
                 + "Nothing rebuilds them. They go to the Trash, so you can put them back until you empty it. "
                 + "Without the symbols, crash reports from those releases can not be read.")
@@ -82,7 +86,7 @@ struct DiskView: View {
         } else if engine.targets.isEmpty {
             EmptyStateView(symbol: "internaldrive", title: "Nothing to clean", detail: "No caches large enough to bother with.")
         } else {
-            Board(title: "\(fmtSize(engine.targets.reduce(0) { $0 + $1.bytes })) in caches", subtitle: subtitle, items: items,
+            Board(title: "\(fmtSize(engine.targets.reduce(0) { $0 + $1.bytes })) to look through", subtitle: subtitle, items: items,
                   selection: engine.selection, color: DiskSection.caches.color,
                   click: { id in engine.targets.first { $0.id == id }.map(engine.toggle) }) {
                 RescanButton(busy: engine.scanning || engine.cleaning) { DiskSpaceScan.run() }

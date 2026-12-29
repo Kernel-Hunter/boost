@@ -103,7 +103,7 @@ enum Sample {
         ModelEngine.shared.sample(models.map { name, source, g, days in
             let root = home.appending(path: source == .ollama ? ".ollama/models" : ".cache/huggingface/hub")
             return ModelItem(source: source, kind: .model, name: name, url: root.appending(path: name), root: root, bytes: size(g), totalBytes: size(g),
-                             sizeCapped: false, manifestBytes: 0, blobs: [ModelBlob(digest: name, bytes: size(g), owners: [root.appending(path: name).path])], lastAccessed: ago(days), lastModified: ago(days))
+                             sizeCapped: false, manifestBytes: 0, blobs: [ModelBlob(digest: name, bytes: size(g), owners: [root.appending(path: name).path])], lastModified: ago(days))
         })
 
         let apps: [(String, Double, Double)] = [

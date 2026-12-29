@@ -144,8 +144,8 @@ public final class DiskEngine: ObservableObject {
         Task {
             let gone = await Task.detached(priority: .userInitiated) { SimulatorRuntime.remove(runtime) }.value
             if gone { CleanHistory.shared.add("\(runtime.name) Simulator", bytes: runtime.bytes, trashed: false, scheduled: false) }
-            report = gone ? "Removed the \(runtime.name) Simulator, \(fmtSize(runtime.bytes))."
-                : "The \(runtime.name) Simulator is still there. A simulator may use it now, or Xcode refused."
+            say(gone ? "Removed the \(runtime.name) Simulator, \(fmtSize(runtime.bytes))."
+                : "The \(runtime.name) Simulator is still there. A simulator may use it now, or Xcode refused.")
             cleaning = false
             scan(keepingTicks: true)
         }
@@ -156,7 +156,7 @@ public final class DiskEngine: ObservableObject {
     }
 
     private func clean(_ chosen: [CleanupTarget], toTrash: Bool) {
-        guard !chosen.isEmpty, !cleaning else { return }
+        guard !chosen.isEmpty, !cleaning, !scanning else { return }
         cleaning = true
         Task {
             let result = await Task.detached(priority: .userInitiated) {
@@ -183,14 +183,18 @@ public final class DiskEngine: ObservableObject {
                 // same guard by a test. If it ever fires, something changed.
                 lines.append("\(result.refused.count) refused by the safety check.")
             }
-            let text = lines.joined(separator: " ")
-            self.report = text
-            Task {
-                try? await Task.sleep(for: .seconds(20))
-                if self.report == text { self.report = nil }
-            }
+            self.say(lines.joined(separator: " "))
             self.cleaning = false
             self.scan()          // re-measure rather than assume it all went
+        }
+    }
+
+    /// Shows a message, then clears it.
+    private func say(_ text: String) {
+        report = text
+        Task {
+            try? await Task.sleep(for: .seconds(20))
+            if self.report == text { self.report = nil }
         }
     }
 

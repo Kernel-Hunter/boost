@@ -57,12 +57,12 @@ public final class LargeFileEngine: ObservableObject {
     nonisolated static let askedKey = "diskScanAll"
 
     public var hasScanned: Bool { lastScan != nil }
-    public var minBytes: UInt64 { UInt64(minMB) * 1_048_576 }
+    public var minBytes: UInt64 { UInt64(minMB == 1024 ? 1000 : minMB) * 1_000_000 }
 
     public var sortedItems: [LargeFileItem] { LargeFileScan.sorted(items, by: sort) }
     public var selectedItems: [LargeFileItem] { items.filter { selection.contains($0.id) } }
-    public var selectedBytes: UInt64 { selectedItems.reduce(0) { $0 + $1.bytes } }
-    public var totalBytes: UInt64 { items.reduce(0) { $0 + $1.bytes } }
+    public var selectedBytes: UInt64 { LargeFileScan.bytes(of: selectedItems) }
+    public var totalBytes: UInt64 { LargeFileScan.bytes(of: items) }
 
     // MARK: - Scanning
 

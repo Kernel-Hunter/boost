@@ -217,6 +217,12 @@ public final class Engine: ObservableObject {
         }
     }
 
+    /// Something was just removed, so free space is read again and not in a minute.
+    func diskChanged() {
+        lastDiskCheck = .distantPast
+        diagnose()
+    }
+
     private func diagnose() {
         if Date().timeIntervalSince(lastDiskCheck) > 60 {
             diskSpace = StartupVolume.space()

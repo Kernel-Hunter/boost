@@ -91,16 +91,11 @@ public struct ModelItem: Identifiable, Sendable, Equatable {
     public let manifestBytes: UInt64
     /// Ollama only: the blobs the manifest names that exist on disk.
     public let blobs: [ModelBlob]
-    public let lastAccessed: Date?
     /// For Ollama the manifest's date, for a folder the newest change inside it.
     public let lastModified: Date?
 
     public var folder: URL { url.deletingLastPathComponent() }
     public var sharedBytes: UInt64 { totalBytes > bytes ? totalBytes - bytes : 0 }
-
-    /// The newest sign the model was used. A pull or an update counts as use,
-    /// so a recent change wins over an old access date.
-    public var lastUsed: Date? { [lastAccessed, lastModified].compactMap { $0 }.max() }
 }
 
 public struct ModelScanResult: Sendable {
@@ -258,12 +253,41 @@ public enum ModelScan {
         _ root: ModelRoot, now: Date, maxEntries: Int,
         isCancelled: @Sendable () -> Bool, into result: inout ModelScanResult
     ) {
+        let shared = sharedFiles(in: root.url)
         for entry in directories(in: root.url) {
             if isCancelled() { result.cancelled = true; return }
             guard let (name, kind) = huggingFaceName(entry.lastPathComponent) else { continue }
-            appendFolder(entry, name: name, kind: kind, root: root, now: now,
+            let blobs = shared.files.filter { $0.value.contains(entry.path) }.compactMap { file, owners in
+                sharedBlob(root: root.url, file: file).map { (ModelBlob(digest: file, bytes: $0.bytes, owners: owners), $0.modified) }
+            }.sorted { $0.0.digest < $1.0.digest }
+            appendFolder(entry, name: name, kind: kind, root: root, blobs: blobs, now: now,
                          maxEntries: maxEntries, isCancelled: isCancelled, into: &result)
         }
+    }
+
+    /// Newer versions of Hugging Face keep large files once, in `blobs` beside
+    /// the models, and only link to them from each model's folder. For every
+    /// such file, the folders that link to it. `complete` is false when a folder
+    /// could not be read, so nobody can say that a file is unused.
+    static func sharedFiles(in root: URL) -> (files: [String: [String]], complete: Bool) {
+        let store = ProjectScan.canonical(root.appending(path: "blobs"))
+        guard (try? fm.contentsOfDirectory(atPath: root.appending(path: "blobs").path)) != nil else { return ([:], true) }
+        var files: [String: Set<String>] = [:], complete = true
+        for folder in directories(in: root) where huggingFaceName(folder.lastPathComponent) != nil {
+            guard let walk = fm.enumerator(at: folder, includingPropertiesForKeys: [.isSymbolicLinkKey], options: [],
+                                           errorHandler: { _, _ in complete = false; return true }) else { complete = false; continue }
+            for case let url as URL in walk where (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true {
+                let target = ProjectScan.canonical(url)
+                guard ProjectScan.isInside(target, of: store) else { continue }
+                let below = target.pathComponents.dropFirst(store.pathComponents.count).joined(separator: "/")
+                files[below, default: []].insert(folder.path)
+            }
+        }
+        return (files.mapValues { $0.sorted() }, complete)
+    }
+
+    private static func sharedBlob(root: URL, file: String) -> BlobInfo? {
+        plainFile(root.appending(path: "blobs").appending(path: file))
     }
 
     // MARK: LM Studio
@@ -283,24 +307,25 @@ public enum ModelScan {
     }
 
     private static func appendFolder(
-        _ folder: URL, name: String, kind: ModelKind, root: ModelRoot, now: Date,
+        _ folder: URL, name: String, kind: ModelKind, root: ModelRoot, blobs: [(ModelBlob, Date?)] = [], now: Date,
         maxEntries: Int, isCancelled: @Sendable () -> Bool, into result: inout ModelScanResult
     ) {
         let m = FolderSize.measure(folder, isCancelled: isCancelled)
         if m.cancelled { result.cancelled = true; return }
+        let total = m.bytes + blobs.reduce(0) { $0 + $1.0.bytes }
         // Nothing on disk, so nothing to free.
-        guard m.bytes > 0 else { return }
+        guard total > 0 else { return }
         // A date in the future counts as recent: a wrong clock is a reason to
         // leave it alone.
-        if let newest = m.newestModified, now.timeIntervalSince(newest) < recentWindow {
+        if let newest = (blobs.map(\.1) + [m.newestModified]).compactMap({ $0 }).max(), now.timeIntervalSince(newest) < recentWindow {
             result.skippedRecent += 1
             return
         }
+        let own = blobs.filter { $0.0.owners == [folder.path] }.reduce(0) { $0 + $1.0.bytes }
         result.items.append(ModelItem(
             source: root.source, kind: kind, name: name, url: folder, root: root.url,
-            bytes: m.bytes, totalBytes: m.bytes, sizeCapped: false,
-            manifestBytes: 0, blobs: [],
-            lastAccessed: m.newestAccessed, lastModified: m.newestModified))
+            bytes: m.bytes + own, totalBytes: total, sizeCapped: false,
+            manifestBytes: m.bytes, blobs: blobs.map(\.0), lastModified: m.newestModified))
     }
 
     // MARK: Ollama
@@ -317,7 +342,6 @@ public enum ModelScan {
         let valid: Bool
         let bytes: UInt64
         let modified: Date?
-        let accessed: Date?
     }
 
     private static let manifestSizeCap = 1_048_576
@@ -373,7 +397,7 @@ public enum ModelScan {
     static func readOllamaManifests(root: URL) -> [OllamaManifest] {
         let keys: Set<URLResourceKey> = [
             .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
-            .contentModificationDateKey, .contentAccessDateKey,
+            .contentModificationDateKey,
         ]
         var out: [OllamaManifest] = []
         for host in directories(in: root.appending(path: "manifests")) {
@@ -392,7 +416,7 @@ public enum ModelScan {
                             name: ollamaName(host: host.lastPathComponent, namespace: ns.lastPathComponent,
                                              model: model.lastPathComponent, tag: file.lastPathComponent),
                             digests: parsed.digests, valid: parsed.valid, bytes: bytes,
-                            modified: v?.contentModificationDate, accessed: v?.contentAccessDate))
+                            modified: v?.contentModificationDate))
                     }
                 }
             }
@@ -412,7 +436,6 @@ public enum ModelScan {
     struct BlobInfo {
         let bytes: UInt64
         let modified: Date?
-        let accessed: Date?
     }
 
     static func blobURL(root: URL, digest: String) -> URL {
@@ -422,13 +445,16 @@ public enum ModelScan {
     /// A blob that is a plain file. A missing blob, a symlink or anything else
     /// is `nil` and is neither counted nor touched.
     private static func blobInfo(root: URL, digest: String) -> BlobInfo? {
-        let url = blobURL(root: root, digest: digest)
+        plainFile(blobURL(root: root, digest: digest))
+    }
+
+    private static func plainFile(_ url: URL) -> BlobInfo? {
         guard let v = try? url.resourceValues(forKeys: [
             .isSymbolicLinkKey, .isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
-            .contentModificationDateKey, .contentAccessDateKey,
+            .contentModificationDateKey,
         ]), v.isSymbolicLink != true, v.isRegularFile == true else { return nil }
         return BlobInfo(bytes: UInt64(v.totalFileAllocatedSize ?? v.fileAllocatedSize ?? 0),
-                        modified: v.contentModificationDate, accessed: v.contentAccessDate)
+                        modified: v.contentModificationDate)
     }
 
     /// Ollama writes a download to `sha256-<hex>-partial` until it is whole. A
@@ -464,14 +490,12 @@ public enum ModelScan {
             guard m.valid else { result.skippedMalformed += 1; continue }
 
             var blobs: [ModelBlob] = []
-            var accessed = m.accessed
             var recent = false
             // A date in the future counts as recent, as everywhere else.
             if let d = m.modified, now.timeIntervalSince(d) < recentWindow { recent = true }
             for digest in m.digests {
                 guard let i = info(digest) else { continue }
                 blobs.append(ModelBlob(digest: digest, bytes: i.bytes, owners: table[digest] ?? [m.url.path]))
-                if let a = i.accessed { accessed = max(accessed ?? a, a) }
                 if let d = i.modified, now.timeIntervalSince(d) < recentWindow { recent = true }
             }
             if recent { result.skippedRecent += 1; continue }
@@ -483,7 +507,7 @@ public enum ModelScan {
                 source: .ollama, kind: .model, name: m.name, url: m.url, root: root.url,
                 bytes: m.bytes + exclusive, totalBytes: m.bytes + total, sizeCapped: false,
                 manifestBytes: m.bytes, blobs: blobs,
-                lastAccessed: accessed, lastModified: m.modified))
+                lastModified: m.modified))
         }
     }
 
@@ -531,7 +555,7 @@ public enum ModelScan {
         var counted = Set<String>()
         var total: UInt64 = 0
         for item in selected {
-            guard item.source == .ollama else { total += item.bytes; continue }
+            guard !item.blobs.isEmpty else { total += item.bytes; continue }
             total += item.manifestBytes
             for blob in item.blobs where blob.owners.allSatisfy(ids.contains) {
                 if counted.insert(item.root.path + "|" + blob.digest).inserted { total += blob.bytes }
@@ -540,23 +564,17 @@ public enum ModelScan {
         return total
     }
 
-    /// "Not opened for 8 months", or "Modified 8 months ago" when there is no
-    /// access date to go on. Same wording and same caveat as Large Files: the
-    /// access date is only a hint, since a backup or an indexer can touch it.
+    /// "Downloaded or changed 8 months ago". Tools that run models leave no date
+    /// behind, and macOS moves a file's own access date only now and then, so
+    /// nothing is said about when it was last used.
     public static func ageText(for item: ModelItem, now: Date = Date()) -> String {
-        guard let used = item.lastUsed else { return "Date unknown" }
-        let days = max(0, Int(now.timeIntervalSince(used) / 86_400))
-        if item.lastAccessed != nil {
-            if days < 1 { return "Opened today" }
-            return "Not opened for " + LargeFileScan.span(days: days)
-        }
-        if days < 1 { return "Modified today" }
-        return "Modified " + LargeFileScan.span(days: days) + " ago"
+        guard let date = item.lastModified else { return "Date unknown" }
+        return "Downloaded or changed " + LargeFileScan.ago(days: calendarDays(from: date, to: now))
     }
 
-    /// The line under an Ollama model's path when it shares files with others.
+    /// The line under a model's path when it shares files with others.
     public static func sharedText(for item: ModelItem) -> String? {
-        guard item.source == .ollama, item.sharedBytes > 0 else { return nil }
+        guard item.sharedBytes > 0 else { return nil }
         return "\(fmtSize(item.totalBytes)) in all, \(fmtSize(item.sharedBytes)) shared with other models"
     }
 
@@ -681,13 +699,14 @@ public enum ModelScan {
                 do {
                     try trash(item.url)
                     out.moved += 1
-                    out.bytes += item.bytes
+                    out.bytes += item.blobs.isEmpty ? item.bytes : item.manifestBytes
                     out.movedPaths.append(item.id)
                 } catch {
                     out.failed.append(item.id)
                 }
             }
         }
+        moveShared(of: items.filter { $0.source == .huggingFace && out.movedPaths.contains($0.id) }, now: now, trash: trash, into: &out)
 
         // Ollama items are handled one model folder at a time, because blob
         // sharing is only meaningful inside one.
@@ -707,6 +726,22 @@ public enum ModelScan {
             moveOllama(group.items, in: group.root, now: now, trash: trash, into: &out)
         }
         return out
+    }
+
+    /// The files only the models that just went used. What links to them is read
+    /// again now, so one that another model started to use stays.
+    private static func moveShared(of moved: [ModelItem], now: Date, trash: (URL) throws -> Void, into out: inout ModelTrashResult) {
+        for (path, items) in Dictionary(grouping: moved, by: \.root.path) {
+            let root = URL(fileURLWithPath: path), left = sharedFiles(in: root)
+            guard left.complete else { continue }
+            for blob in Set(items.flatMap(\.blobs).map(\.digest)).sorted() where left.files[blob] == nil {
+                let store = root.appending(path: "blobs"), url = store.appending(path: blob)
+                let check = checkPath(url, wantDirectory: false, base: store, depth: blob.split(separator: "/").count)
+                guard check.refusal == nil, let changed = check.modified, now.timeIntervalSince(changed) >= recentWindow,
+                      let info = plainFile(url) else { continue }
+                do { try trash(url); out.bytes += info.bytes } catch { out.failed.append(url.path) }
+            }
+        }
     }
 
     private enum BlobState {

@@ -20,12 +20,18 @@ struct CleanLog: Codable, Equatable {
     private(set) var entries: [Entry] = []
     private static let limit = 400
 
-    var total: UInt64 { entries.reduce(0) { $0 + $1.bytes } }
+    /// What the entries that no longer fit in the list removed.
+    private var older: UInt64?
+
+    var total: UInt64 { entries.reduce(older ?? 0) { $0 + $1.bytes } }
 
     mutating func add(_ entry: Entry) {
         guard entry.bytes > 0 else { return }
         entries.insert(entry, at: 0)
-        if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
+        if entries.count > Self.limit {
+            older = entries.dropFirst(Self.limit).reduce(older ?? 0) { $0 + $1.bytes }
+            entries.removeLast(entries.count - Self.limit)
+        }
     }
 
     mutating func remove(_ id: UUID) { entries.removeAll { $0.id == id } }
@@ -56,6 +62,7 @@ final class CleanHistory: ObservableObject {
         let entry = CleanLog.Entry(date: Date(), what: what, bytes: bytes, trashed: trashed, scheduled: scheduled)
         log.add(entry)
         log.save()
+        Engine.shared.diskChanged()
         return entry.id
     }
 
