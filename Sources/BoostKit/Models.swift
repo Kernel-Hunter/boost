@@ -201,7 +201,7 @@ public func fmtDisk(_ bytes: UInt64) -> String {
     return gb >= 1000 ? String(format: "%.1f TB", gb / 1000) : "\(Int(gb.rounded())) GB"
 }
 
-func fmtBytes(_ b: UInt64) -> String {
+public func fmtBytes(_ b: UInt64) -> String {
     let gb = Double(b) / 1_073_741_824
     if gb >= 1 { return String(format: "%.2f GB", gb) }
     let mb = Double(b) / 1_048_576
