@@ -178,13 +178,17 @@ public struct ContentView: View {
         // Not a List: with the cards on top as one tall row, List builds hundreds of
         // rows nobody can see, and Boost took twice the memory for it.
         return ScrollView { LazyVStack(spacing: 0) {
-            VStack(spacing: 12) {
-                MemoryTop(engine: engine)
-                FeedbackCard()
-                if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
-                if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
+            // The list is far below these. While you search it comes to the top,
+            // or typing seems to do nothing.
+            if engine.search.isEmpty {
+                VStack(spacing: 12) {
+                    MemoryTop(engine: engine)
+                    FeedbackCard()
+                    if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
+                    if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
+                }
+                .padding(.bottom, 12)
             }
-            .padding(.bottom, 12)
             FilterBar(engine: engine).background(CardSlice(top: true))
             ForEach(Category.allCases) { category in
                 let rows = engine.items(in: category)
@@ -450,7 +454,7 @@ struct MemoryTop: View {
                     MiniMeter(share: engine.chip.gpuShare ?? 0)
                 }
                 .boostArrive(2)
-                StatCard(style: .accent, symbol: "gauge.with.needle", title: "Share in use", value: "\(Int(mem.pressure * 100))%",
+                StatCard(style: .accent, symbol: "gauge.with.needle", title: "Memory full", value: "\(Int(mem.pressure * 100))%", about: "of memory used",
                          detail: mem.level == .easy ? "Normal" : mem.statusText) {
                     DotGrid(share: mem.pressure, color: .black)
                 }

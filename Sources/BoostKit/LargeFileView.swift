@@ -64,7 +64,7 @@ struct LargeFileView: View {
             .fixedSize().disabled(engine.trashing)
             Picker("Sort by", selection: $engine.sort) { ForEach(LargeFileSort.allCases) { Text($0.title).tag($0) } }
                 .labelsHidden().fixedSize().help("Order of the list")
-            RescanButton(busy: engine.scanning || engine.trashing) { engine.scan() }
+            RescanButton(busy: engine.scanning || engine.trashing) { DiskSpaceScan.run() }
         }
     }
 
@@ -112,7 +112,7 @@ struct LargeFileView: View {
             .padding(.top, 6)
 
             Button {
-                engine.scan()
+                DiskSpaceScan.run()
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")

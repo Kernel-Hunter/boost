@@ -486,6 +486,8 @@ struct StatCard<Picture: View>: View {
     let symbol: String
     let title: String
     let value: String
+    /// What the figure means, when the title alone does not say it.
+    var about: String?
     let detail: String
     @ViewBuilder var picture: Picture
 
@@ -501,8 +503,11 @@ struct StatCard<Picture: View>: View {
             Text(value).font(.system(size: 21, weight: .bold, design: .monospaced)).kerning(-0.3).lineLimit(1).fixedSize()
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 6) {
-                Text(detail).font(.system(size: 10.5, design: .monospaced)).kerning(-0.3).opacity(style == .frost ? 0.65 : 0.75)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                VStack(alignment: .leading, spacing: 1) {
+                    if let about { Text(about).font(.system(size: 10.5, weight: .medium)).lineLimit(1).fixedSize() }
+                    Text(detail).font(.system(size: 10.5, design: .monospaced)).kerning(-0.3).opacity(style == .frost ? 0.65 : 0.75)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
                 Spacer(minLength: 0)
                 picture.accessibilityHidden(true)
             }

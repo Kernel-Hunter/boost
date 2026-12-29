@@ -52,6 +52,10 @@ public struct CleanupTarget: Identifiable, Sendable {
         case "logs":           return "Useful if you are chasing a problem"
         case "test-browsers":  return "Tests fail until you install them again"
         case "device-support": return "Xcode copies it again from the device"
+        case "go-modules":     return "Every Go project downloads what it needs again"
+        case "hooks":          return "The next commit in each project sets them up again"
+        case "dart":           return "Dart and Flutter projects need \"pub get\" before they build"
+        case "aerials":        return "macOS downloads the ones you use again"
         default:               return userData || !regenerates ? "Check what is in it first" : nil
         }
     }
@@ -118,9 +122,14 @@ public enum DiskScan {
 
             CleanupTarget(
                 id: "js", name: "npm, Yarn, pnpm and Bun caches",
-                detail: "Packages kept for reinstalls. All of them download again on demand. "
-                      + "Does not touch any project's node_modules.",
+                detail: "Packages kept for reinstalls, and the ones npx ran once. All of them "
+                      + "download again on demand. Does not touch any project's node_modules, or "
+                      + "a package something is running from.",
                 paths: [h.appending(path: ".npm/_cacache"),
+                        h.appending(path: ".npm/_npx"),
+                        h.appending(path: ".npm/_logs"),
+                        h.appending(path: ".cache/node/corepack"),
+                        h.appending(path: ".yarn/berry/cache"),
                         h.appending(path: ".bun/install/cache"),
                         h.appending(path: "Library/Caches/Yarn"),
                         h.appending(path: "Library/Caches/pnpm")],
@@ -137,9 +146,10 @@ public enum DiskScan {
 
             CleanupTarget(
                 id: "rust", name: "Cargo registry cache",
-                detail: "Downloaded crate sources and archives. Cargo re-fetches what a build "
-                      + "needs.",
-                paths: [h.appending(path: ".cargo/registry/cache"),
+                detail: "Downloaded crate sources, archives and Git copies. Cargo re-fetches what "
+                      + "a build needs. Your installed tools stay.",
+                paths: [h.appending(path: ".cargo/git"),
+                        h.appending(path: ".cargo/registry/cache"),
                         h.appending(path: ".cargo/registry/src")],
                 regenerates: true),
 
@@ -148,6 +158,42 @@ public enum DiskScan {
                 detail: "Compiled packages from earlier builds. The next build of each project "
                       + "compiles them again.",
                 paths: [h.appending(path: "Library/Caches/go-build")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "go-modules", name: "Go modules",
+                detail: "The source of every package your Go projects ever used, all versions. "
+                      + "The next build downloads what it needs, so it takes a connection.",
+                paths: [h.appending(path: "go/pkg/mod")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "modules", name: "Compiled Clang modules",
+                detail: "Headers that clang and swiftc keep ready for builds in the Terminal. The "
+                      + "next one makes them again.",
+                paths: [moduleCache(home: overrideHome)],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "hooks", name: "Commit hook tools",
+                detail: "What pre-commit and prek set up to check your commits. Changes they put "
+                      + "aside for you stay.",
+                paths: [h.appending(path: ".cache/pre-commit")]
+                    + ["repos", "hooks", "tools", "cache"].map { h.appending(path: ".cache/prek/\($0)") },
+                regenerates: true),
+
+            CleanupTarget(
+                id: "dart", name: "Dart and Flutter packages",
+                detail: "The packages your Dart projects point at. Each project fetches its own "
+                      + "again with pub get. Tools you installed with Dart stay.",
+                paths: [h.appending(path: ".pub-cache/hosted"), h.appending(path: ".pub-cache/git")],
+                regenerates: true),
+
+            CleanupTarget(
+                id: "other-tools", name: "Other developer tools",
+                detail: "Downloads kept by Composer, Bundler, pyenv, rbenv, nvm, opam, Expo, "
+                      + "Prisma, Firebase and Android's tools. Each fetches what it needs again.",
+                paths: otherTools.map { h.appending(path: $0) },
                 regenerates: true),
 
             CleanupTarget(
@@ -182,6 +228,21 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
+                id: "inside-apps", name: "Caches inside apps",
+                detail: "Browsers and apps built like one (Slack, Discord, VS Code) keep web pages, "
+                      + "scripts and shaders among their own files. Apps that are open now are left "
+                      + "alone. Logins, chats and settings are never part of it.",
+                paths: appCaches(home: h),
+                regenerates: true),
+
+            CleanupTarget(
+                id: "aerials", name: "Aerial wallpaper videos",
+                detail: "The moving wallpapers and screen savers macOS downloaded, often a few "
+                      + "hundred megabytes each. The one in use stays.",
+                paths: [h.appending(path: aerials.joined(separator: "/"))],
+                regenerates: true),
+
+            CleanupTarget(
                 id: "logs", name: "Logs",
                 detail: "Diagnostic logs written by apps. Worth keeping if you are in the "
                       + "middle of debugging something.",
@@ -203,6 +264,93 @@ public enum DiskScan {
             all[i].besides = Set(all.flatMap(\.paths).map(\.path).filter { $0.hasPrefix(root) })
         }
         return all
+    }
+
+    private static let aerials = ["Library", "Application Support", "com.apple.wallpaper", "aerials", "videos"]
+
+    /// Folders inside tools' own ones, never the parent: next to them are
+    /// installed programs, signing keys and settings.
+    private static let otherTools = [
+        ".dartServer/.analysis-driver", ".composer/cache", ".bundle/cache",
+        ".pyenv/cache", ".rbenv/cache", ".nvm/.cache", ".opam/download-cache", ".expo/android-apk-cache", ".expo/ios-simulator-app-cache",
+        ".cache/prisma", ".cache/firebase/emulators", ".cache/giget", ".android/cache", ".android/build-cache",
+    ]
+
+    /// Where clang keeps compiled modules: in the user's part of /var/folders,
+    /// not in the home folder.
+    static func moduleCache(home overrideHome: URL?) -> URL {
+        let base: URL
+        if let overrideHome {
+            base = overrideHome.appending(path: "DarwinCache")
+        } else {
+            var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+            guard confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count) > 1 else { return home.appending(path: ".no-module-cache") }
+            base = URL(fileURLWithPath: String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
+        }
+        return base.appending(path: "clang/ModuleCache")
+    }
+
+    // MARK: - Caches inside apps
+
+    /// The names Chromium gives its caches. Apps built on it are recognised by
+    /// these and by the files that always sit beside them, not by a list.
+    private static let shapes: Set<String> = [
+        "Cache", "Code Cache", "GPUCache", "ShaderCache", "GrShaderCache", "DawnCache", "DawnWebGPUCache",
+        "DawnGraphiteCache", "GraphiteDawnCache", "CachedData", "component_crx_cache",
+    ]
+
+    /// Folders of macOS and of people's own things. Opening some of them makes
+    /// macOS ask about contacts or calls.
+    private static func isPrivate(_ app: String) -> Bool {
+        app.hasPrefix("com.apple.") || app.hasPrefix(".") || ["AddressBook", "CallHistoryDB", "CallHistoryTransactions", "MobileSync",
+            "SyncServices", "Knowledge", "CloudDocs", "iCloud", "FileProvider", "JetBrains", "Dock"].contains(app)
+    }
+
+    private static func appCaches(home: URL) -> [URL] {
+        let fm = FileManager.default
+        func folders(in url: URL) -> [URL] {
+            ((try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? []).filter {
+                let v = try? $0.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                return v?.isDirectory == true && v?.isSymbolicLink != true
+            }
+        }
+        func has(_ name: String, _ url: URL) -> Bool { fm.fileExists(atPath: url.path + "/" + name) }
+        func look(_ url: URL, _ depth: Int, _ found: inout [URL]) {
+            let inside = folders(in: url)
+            if isChromium(url.path) {
+                found += inside.filter {
+                    guard shapes.contains($0.lastPathComponent) else { return false }
+                    // A plain name, so it takes proof: an app of another kind may
+                    // keep your only copy in a folder called Cache.
+                    return $0.lastPathComponent != "Cache" || has("Cache_Data", $0) || (has("index", $0) && has("data_0", $0))
+                }
+            }
+            guard depth > 0 else { return }
+            for folder in inside where !shapes.contains(folder.lastPathComponent) && folder.lastPathComponent != "Service Worker" {
+                look(folder, depth - 1, &found)
+            }
+        }
+        var found: [URL] = []
+        for app in folders(in: home.appending(path: "Library/Application Support")) where !isPrivate(app.lastPathComponent) {
+            look(app, 2, &found)
+        }
+        return found.sorted { $0.path < $1.path }
+    }
+
+    private static func isChromium(_ folder: String) -> Bool {
+        ["Local State", "Network Persistent State"].contains { FileManager.default.fileExists(atPath: folder + "/" + $0) }
+    }
+
+    /// What Chromium itself puts in a folder called Cache. An app may keep its
+    /// own files beside these.
+    private static func isCacheFile(_ name: String) -> Bool {
+        name == "Cache_Data" || name == "index" || name.range(of: #"^(data_[0-9]+|f_[0-9a-f]+)$"#, options: .regularExpression) != nil
+    }
+
+    /// The app a path in Application Support belongs to.
+    private static func appName(_ path: String) -> String? {
+        let parts = path.components(separatedBy: "/Library/Application Support/")
+        return parts.count == 2 ? parts[1].split(separator: "/").first.map(String.init) : nil
     }
 
     /// What "Select all" ticks: every row that is a cache, and never user data.
@@ -237,6 +385,10 @@ public enum DiskScan {
         let homeParts = h.pathComponents
         let parts = target.pathComponents
 
+        // The one place outside it, and only that folder.
+        let modules = moduleCache(home: overrideHome).standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        if parts.starts(with: modules), modules.suffix(2) == ["clang", "ModuleCache"], !parts.contains("..") { return true }
+
         // Must be strictly inside the home directory.
         guard parts.count > homeParts.count, Array(parts.prefix(homeParts.count)) == homeParts else {
             return false
@@ -265,12 +417,32 @@ public enum DiskScan {
             ["Library", "Developer", "Xcode", "Archives"],
             [".swiftpm", "cache"],
             [".npm", "_cacache"],
+            [".npm", "_npx"],
+            [".npm", "_logs"],
+            [".cache", "node", "corepack"],
+            [".yarn", "berry", "cache"],
             [".cache", "uv"],
             [".cache", "puppeteer"],
             [".bun", "install", "cache"],
             [".cargo", "registry"],
+            [".cargo", "git"],
             [".gradle", "caches"],
-        ]
+            ["go", "pkg", "mod"],
+            [".pub-cache", "hosted"],
+            [".pub-cache", "git"],
+            [".cache", "pre-commit"],
+            [".cache", "prek", "repos"],
+            [".cache", "prek", "hooks"],
+            [".cache", "prek", "tools"],
+            [".cache", "prek", "cache"],
+            aerials,
+        ] + otherTools.map { $0.components(separatedBy: "/") }
+        // Inside an app's own folder, only below one of the known cache names.
+        if rest.starts(with: ["Library", "Application Support"]), rest.count >= 4, !isPrivate(rest[2]) {
+            // The name alone proves nothing, so the files beside it are looked at.
+            guard !rest.contains("Service Worker"), let at = rest.dropFirst(3).firstIndex(where: shapes.contains) else { return false }
+            return isChromium(h.path + "/" + rest[..<at].joined(separator: "/"))
+        }
         return allowedRoots.contains { root in
             rest.count >= root.count && Array(rest.prefix(root.count)) == root
         }
@@ -304,7 +476,19 @@ public enum DiskScan {
         "com.apple.Photos",
         "com.apple.Safari",          // Full Disk Access territory
         "CloudKit",                  // may hold synced personal data
+        "FamilyCircle",
+        "huggingface",               // models, which have their own screen
     ]
+
+    /// Accounts, sign-ins, iCloud and passwords. Clearing one signs you out or
+    /// starts a long sync, and gives back next to nothing. The Dock and Finder
+    /// lose their icons until you log in again.
+    private static let skippedPrefixes = [
+        "com.apple.appleaccount", "com.apple.amsaccounts", "com.apple.akd", "com.apple.AuthKit", "com.apple.accounts", "com.apple.icloud",
+        "com.apple.bird", "com.apple.cloudd", "com.apple.security", "com.apple.keychain", "com.apple.Passwords", "com.apple.dock",
+        "com.apple.finder", "com.apple.inputmethod", "com.1password", "com.agilebits", "com.bitwarden", "com.lastpass", "com.dashlane",
+        "org.keepassxc", "me.proton.pass", "in.sinew.enpass",
+    ].map { $0.lowercased() }
 
     /// True for a path we will not open. Checked before enumerating, because
     /// the prompt is triggered by the first access, not by a failure.
@@ -318,7 +502,8 @@ public enum DiskScan {
         if parts.starts(with: reports) { return true }
         guard parts.count > cachesParts.count,
               Array(parts.prefix(cachesParts.count)) == cachesParts else { return false }
-        return skippedCacheDirectories.contains(parts[cachesParts.count])
+        let name = parts[cachesParts.count], plain = name.lowercased()
+        return skippedCacheDirectories.contains(name) || skippedPrefixes.contains(where: plain.hasPrefix)
     }
 
     /// True for a cache folder that also holds work. JetBrains IDEs and Android
@@ -354,7 +539,7 @@ public enum DiskScan {
     /// The one answer to "may this item inside a target go?", asked both when
     /// measuring and when removing, so a row never promises what it will not do.
     private static func verdict(_ name: String, in root: String, of target: CleanupTarget,
-                                home: URL?, running: Set<String>) -> Verdict {
+                                home: URL?, running: Set<String>, open: OpenFiles) -> Verdict {
         let path = root + "/" + name
         if target.besides.contains(path) || isSkipped(URL(fileURLWithPath: path), home: home) { return .leave }
         switch target.id {
@@ -363,7 +548,39 @@ public enum DiskScan {
             // Poetry keeps its virtual environments here, and projects stop
             // working without them.
             if name == "pypoetry" { return .leave }
+            // Music downloaded for offline listening counts on this folder.
+            if name == "com.spotify.client" {
+                let kept = root.replacingOccurrences(of: "/Library/Caches", with: "/Library/Application Support/Spotify/PersistentCache/offline.bnk")
+                let size = (try? FileManager.default.attributesOfItem(atPath: kept))?[.size] as? Int ?? 0
+                if size > 1024 { return .leave }
+            }
             return belongsToOpenApp(name, running: running) ? .inUse : .remove
+        case "inside-apps":
+            if root.hasSuffix("/Cache"), !isCacheFile(name) { return .leave }
+            guard let app = appName(path), let end = path.range(of: "/Library/Application Support/")?.upperBound else { return .leave }
+            // Some apps go by another name than their folder. One that is open
+            // always has something of its own open in there.
+            return belongsToOpenApp(app, running: running) || open.isUsed(path[..<end] + app) ? .inUse : .remove
+        case "aerials":
+            // The chosen ones are named in macOS's own settings. If those can
+            // not be read, nothing goes.
+            let store = URL(fileURLWithPath: root).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Store/Index.plist")
+            guard let settings = try? Data(contentsOf: store) else { return .leave }
+            let id = (name as NSString).deletingPathExtension
+            return settings.range(of: Data(id.utf8)) == nil ? .remove : .leave
+        case "go-modules":
+            // Go always makes this one, so without it the folder is someone's own.
+            return FileManager.default.fileExists(atPath: root + "/cache/download") ? .remove : .leave
+        case "hooks":
+            // Edits a hook took out of the way and may not have put back.
+            return name.hasPrefix("patch") ? .leave : .remove
+        case "js" where root.hasSuffix("/_npx"):
+            // Many of these servers rename themselves, and then nothing says which
+            // folder they run from. So while Node runs, all of them stay.
+            if open.programs.contains("node") { return .inUse }
+            // npx fills a new folder without holding it open all the time.
+            let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+            return made.map { $0.timeIntervalSinceNow > -600 } ?? true ? .inUse : .remove
         case "go":
             // Inputs that fuzzing found. No build brings them back.
             return name == "fuzz" ? .leave : .remove
@@ -397,7 +614,10 @@ public enum DiskScan {
 
     /// The builder at work in this cache, if there is one.
     private static func builder(of target: CleanupTarget, in open: OpenFiles) -> String? {
-        let names = ["go": ["go"], "rust": ["cargo"], "swiftpm": ["swift-build", "swift-test", "swift-run", "swift-package"]]
+        let names = ["go": ["go"], "go-modules": ["go", "gopls", "staticcheck", "golangci-lint"], "dart": ["dart", "flutter", "dartvm", "dartaotruntime"], "rust": ["cargo"], "hooks": ["pre-commit", "prek"],
+                     "modules": ["clang", "swiftc", "swift-frontend", "swift-build", "swift-test", "swift-run", "swift-package", "xcodebuild",
+                                 "swift-driver", "sourcekit-lsp", "SourceKitService", "make", "ninja", "cmake"],
+                     "swiftpm": ["swift-build", "swift-test", "swift-run", "swift-package"]]
         return names[target.id]?.first(where: open.programs.contains)
     }
 
@@ -417,9 +637,9 @@ public enum DiskScan {
         }
         for child in contents(root) {
             let name = child.lastPathComponent
-            switch verdict(name, in: root.path, of: target, home: home, running: running) {
+            switch verdict(name, in: root.path, of: target, home: home, running: running, open: openFiles) {
             case .leave: continue
-            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? "an open app"))
+            case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? (target.id == "js" ? (openFiles.programs.contains("node") ? "node" : "npx") : appName(child.path) ?? "an open app")))
             case .remove:
                 if let tool = builder(of: target, in: openFiles) {
                     plan.held.append((child, tool))
@@ -448,6 +668,12 @@ public enum DiskScan {
                 if !idle.isEmpty { plan.parts.append(.init(items: idle, inside: child)) }
             }
         }
+        // Go's own download folder is what proves the rest is Go's, so it goes
+        // last, and only with everything else.
+        if target.id == "go-modules", let i = whole.firstIndex(where: { $0.lastPathComponent == "cache" }) {
+            let proof = whole.remove(at: i)
+            if plan.held.isEmpty { whole.append(proof) }
+        }
         whole = allowed(whole)
         if !whole.isEmpty { plan.parts.append(.init(items: whole)) }
         return plan
@@ -459,6 +685,22 @@ public enum DiskScan {
             .map { by, items in .init(bytes: items.reduce(0) { $0 + FolderSize.bytes(of: $1.url, links: links) }, by: by) }
             .filter { $0.bytes > 0 }
             .sorted { ($0.bytes, $1.by) > ($1.bytes, $0.by) }
+    }
+
+    /// Lets folders inside `item` be changed, and says which could not be before.
+    private static func unlock(_ item: URL) -> [(String, mode_t)] {
+        var changed: [(String, mode_t)] = []
+        func open(_ path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, info.st_mode & S_IWUSR == 0 else { return }
+            let mode = info.st_mode & 0o7777
+            if fchmodat(AT_FDCWD, path, mode | S_IRWXU, AT_SYMLINK_NOFOLLOW) == 0 { changed.append((path, mode)) }
+        }
+        open(item.path)
+        // Never goes through a link.
+        guard let all = FileManager.default.enumerator(atPath: item.path) else { return changed }
+        while let inside = all.nextObject() as? String { open(item.path + "/" + inside) }
+        return changed
     }
 
     /// Moves items to the Trash in one folder. One that can not be moved stays
@@ -512,6 +754,9 @@ public enum DiskScan {
                 }
                 t.held += held(plan, links: heldLinks)
             }
+            // Several folders of one app are one app.
+            t.held = Dictionary(t.held.map { ($0.by, $0.bytes) }, uniquingKeysWith: +)
+                .map { .init(bytes: $0.value, by: $0.key) }.sorted { ($0.bytes, $1.by) > ($1.bytes, $0.by) }
             return t
         }
         .filter { !$0.isEmpty }
@@ -593,7 +838,7 @@ public enum DiskScan {
     /// from under a running app can crash it or lose what it was writing.
     static func clean(_ targets: [CleanupTarget], dryRun: Bool = false,
                              home overrideHome: URL? = nil,
-                             running: Set<String> = [],
+                             running: @autoclosure () -> Set<String> = [],
                              openFiles: @autoclosure () -> OpenFiles = .none, toTrash: Bool = false,
                              trash: (URL) throws -> Void = {
                                  try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
@@ -612,7 +857,7 @@ public enum DiskScan {
                     result.refused.append(root.path)
                     continue
                 }
-                let plan = plan(target, in: root, home: overrideHome, running: running, openFiles: openFiles())
+                let plan = plan(target, in: root, home: overrideHome, running: running(), openFiles: openFiles())
                 result.inUse += plan.held.map { $0.url.lastPathComponent }
                 result.held += held(plan, links: heldLinks)
                 result.refused += plan.refused
@@ -625,28 +870,42 @@ public enum DiskScan {
                         continue
                     }
                     // Measuring took a while, so something may have started since.
+                    var taken: Set<URL> = []
                     if target.id != "trash", Date().timeIntervalSince(started) > 0.5 {
-                        let now = openFiles(), tool = builder(of: target, in: now)
+                        let now = openFiles(), tool = builder(of: target, in: now), apps = running()
                         for item in going {
-                            guard let by = tool ?? now.holder(of: item.url.path) else { continue }
+                            let opened = part.inside == nil
+                                && verdict(item.url.lastPathComponent, in: root.path, of: target, home: overrideHome, running: apps, open: now) == .inUse
+                            guard let by = tool ?? now.holder(of: item.url.path) ?? (opened ? appName(item.url.path) ?? "an open app" : nil) else { continue }
+                            taken.insert(item.url)
                             result.inUse.append(item.url.lastPathComponent)
                             result.held.append(.init(bytes: item.bytes, by: by))
                         }
-                        going.removeAll { tool != nil || now.isUsed($0.url.path) }
+                        going.removeAll { taken.contains($0.url) }
                     }
                     // Your own work always goes to the Trash. Caches do when
                     // asked. The Trash itself can only be emptied.
                     let trashing = target.userData || toTrash
+                    // And a folder on the way may have become a link by now.
+                    func stillSafe(_ url: URL) -> Bool {
+                        if isSafeToDelete(url, home: overrideHome) { return true }
+                        result.refused.append(url.path)
+                        return false
+                    }
                     if trashing, let folder = part.inside {
                         // Thousands of packages would bury everything else in
                         // the Trash, so they go in together.
-                        let (moved, failed) = moveTogether(going.map(\.url), from: folder, trash: trash)
+                        let (moved, failed) = moveTogether(going.map(\.url).filter(stillSafe), from: folder, trash: trash)
                         result.trashed += going.filter { moved.contains($0.url) }.reduce(0) { $0 + $1.bytes }
                         result.removed += moved.count
                         result.failed += failed
                         continue
                     }
                     for (item, bytes) in going {
+                        guard stillSafe(item) else { continue }
+                        if target.id == "go-modules", item.lastPathComponent == "cache", !result.failed.isEmpty { continue }
+                        // Go locks its folders, and a locked one cannot be moved or emptied.
+                        let locked = ["go-modules", "trash"].contains(target.id) ? unlock(item) : []
                         do {
                             if trashing {
                                 try trash(item)
@@ -660,6 +919,7 @@ public enum DiskScan {
                         } catch {
                             // Owned by another user, or just gone. Not worth
                             // failing the whole run over: report and carry on.
+                            for (path, mode) in locked { fchmodat(AT_FDCWD, path, mode, AT_SYMLINK_NOFOLLOW) }
                             result.failed.append(item.lastPathComponent)
                         }
                     }

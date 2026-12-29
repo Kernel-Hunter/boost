@@ -77,12 +77,12 @@ struct ModelView: View {
         } else if engine.items.isEmpty {
             EmptyStateView(symbol: "cpu", title: "No AI models found",
                            detail: "Boost looks where Ollama, Hugging Face and LM Studio keep theirs.") {
-                RescanButton(busy: engine.scanning) { engine.scan() }
+                RescanButton(busy: engine.scanning) { DiskSpaceScan.run() }
             }
         } else {
             Board(title: "\(fmtSize(engine.totalBytes)) in AI models", subtitle: subtitle, items: items, selection: engine.selection,
                   color: DiskSection.aiModels.color, click: { id in engine.items.first { $0.id == id }.map(engine.toggle) }) {
-                RescanButton(busy: engine.scanning || engine.trashing) { engine.scan(keeping: engine.selection) }
+                RescanButton(busy: engine.scanning || engine.trashing) { DiskSpaceScan.run() }
             }
         }
     }
@@ -104,7 +104,7 @@ struct ModelView: View {
                 .frame(maxWidth: 440)
 
             Button {
-                engine.scan()
+                DiskSpaceScan.run()
             } label: {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")

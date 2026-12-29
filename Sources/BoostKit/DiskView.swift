@@ -55,7 +55,7 @@ struct DiskView: View {
 
     private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
                                   "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "python": "shippingbox",
-                                  "rust": "gearshape.2", "go": "hare", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
+                                  "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
                                   "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 
     private var items: [BoardItem] {
@@ -85,7 +85,7 @@ struct DiskView: View {
             Board(title: "\(fmtSize(engine.targets.reduce(0) { $0 + $1.bytes })) in caches", subtitle: subtitle, items: items,
                   selection: engine.selection, color: DiskSection.caches.color,
                   click: { id in engine.targets.first { $0.id == id }.map(engine.toggle) }) {
-                RescanButton(busy: engine.scanning || engine.cleaning) { engine.scan() }
+                RescanButton(busy: engine.scanning || engine.cleaning) { DiskSpaceScan.run() }
             } notice: {
                 if let docker = engine.dockerImage { DockerInfoRow(image: docker) }
             }

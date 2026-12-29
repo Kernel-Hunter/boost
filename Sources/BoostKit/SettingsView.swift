@@ -36,7 +36,7 @@ final class SettingsSelection: ObservableObject {
 
 /// A switch or picker with its explanation under it, in view. These used to be
 /// tooltips, which nobody finds.
-private struct Explained: View {
+struct Explained: View {
     let title: String
     let detail: String
 
@@ -264,7 +264,7 @@ public struct BoostSettingsView: View {
         if updates.isAvailable {
             Section {
                 Toggle(isOn: $updates.automaticallyChecks) {
-                    Explained("Check for updates", "When Boost opens and about once an hour, by asking GitHub.")
+                    Explained("Check for updates", "When Boost opens and every five minutes, by asking GitHub.")
                 }
                 Toggle(isOn: $updates.automaticallyInstalls) {
                     Explained("Install updates by itself", "Downloads and installs new versions without asking.")
@@ -277,10 +277,12 @@ public struct BoostSettingsView: View {
                 }
             }
         }
+        if Reports.shared.address != nil { ReportsSetting() }
         Section {
             HStack {
                 Text("Boost is free software.").foregroundStyle(.secondary)
                 Spacer()
+                ShareLink(item: ShareAsk.link, message: Text(ShareAsk.message)) { Text("Share Boost") }.help("Tell a friend about Boost")
                 Button(StarText.star) { StarLinks.open() }.help(StarText.settingsHelp)
             }
         }

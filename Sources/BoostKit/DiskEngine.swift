@@ -93,7 +93,7 @@ public final class DiskEngine: ObservableObject {
             let result = await Task.detached(priority: .utility) {
                 let open = OpenFiles.now()
                 let safe = DiskScan.scan(running: running, openFiles: open).filter { $0.caution == nil }
-                return DiskScan.clean(safe, running: running, openFiles: .now(), toTrash: true)
+                return DiskScan.clean(safe, running: Self.openApps(), openFiles: .now(), toTrash: true)
             }.value
             CleanHistory.shared.add("Safe caches", bytes: result.trashed, trashed: true, scheduled: true)
             self.cleaning = false
@@ -101,7 +101,7 @@ public final class DiskEngine: ObservableObject {
         }
     }
 
-    public func scan() {
+    public func scan(keeping kept: Set<String> = []) {
         guard !scanning else { return }
         scanning = true
         let running = Self.openApps()
@@ -116,7 +116,8 @@ public final class DiskEngine: ObservableObject {
             self.dockerImage = docker
             // Nothing is ticked for you. This deletes files; opting in should be
             // a decision rather than the default that happens to be on screen.
-            self.selection = []
+            // What you ticked before scanning again stays ticked.
+            self.selection = kept.intersection(found.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }
@@ -130,9 +131,8 @@ public final class DiskEngine: ObservableObject {
         guard !chosen.isEmpty, !cleaning else { return }
         cleaning = true
         Task {
-            let running = Self.openApps()
             let result = await Task.detached(priority: .userInitiated) {
-                DiskScan.clean(chosen, running: running, openFiles: .now(), toTrash: toTrash)
+                DiskScan.clean(chosen, running: Self.openApps(), openFiles: .now(), toTrash: toTrash)
             }.value
 
             var lines: [String] = []
@@ -191,7 +191,7 @@ public final class DiskEngine: ObservableObject {
     }
 
     /// Bundle ids and names of everything open.
-    private static func openApps() -> Set<String> {
+    nonisolated private static func openApps() -> Set<String> {
         Set(NSWorkspace.shared.runningApplications
             .flatMap { [$0.bundleIdentifier, $0.localizedName].compactMap { $0 } })
     }

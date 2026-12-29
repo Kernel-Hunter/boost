@@ -69,7 +69,7 @@ struct ProjectView: View {
                 }
             } label: { Image(systemName: "folder.badge.plus") }
                 .fixedSize().help("Look in more folders").accessibilityLabel("Folders to look in")
-            RescanButton(busy: engine.scanning || engine.trashing) { engine.scan() }
+            RescanButton(busy: engine.scanning || engine.trashing) { DiskSpaceScan.run() }
         }
     }
 

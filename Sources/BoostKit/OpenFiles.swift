@@ -31,6 +31,18 @@ struct OpenFiles: Sendable {
         return files
     }
 
+    static func holding(_ files: [String: String]) -> OpenFiles {
+        OpenFiles(paths: files.keys.sorted(), holders: files)
+    }
+
+    /// The same files, as if every tool had been running for a while. For tests,
+    /// which must not depend on what this Mac started ten minutes ago.
+    var settled: OpenFiles {
+        var files = self
+        files.recent = []
+        return files
+    }
+
     static func justStarted(_ names: Set<String>) -> OpenFiles {
         var files = OpenFiles.none
         files.recent = names
@@ -89,8 +101,10 @@ struct OpenFiles: Sendable {
     /// What a program was told to run. A Python or Node tool reads its files
     /// as it needs them and holds none open, so its folder shows only here. The
     /// environment is left out: a setting that names a cache is not use of it.
-    private static func start(_ pid: pid_t) -> [String] {
+    private static func start(_ pid: pid_t, scripts: inout Set<String>) -> [String] {
         let buffer = StrayScan.startRecord(of: pid)
+        // "python /…/pre-commit run" is pre-commit, whatever the process is called.
+        for word in StrayScan.parseArguments(buffer).prefix(2) { scripts.insert((word as NSString).lastPathComponent) }
         // The path it was found at comes first. A virtualenv's python is started
         // by its bare name, and its real file is far away.
         return paths(in: [StrayScan.executable(in: buffer)] + StrayScan.parseArguments(buffer)).flatMap { [$0, spelledOut($0)] }
@@ -157,7 +171,7 @@ struct OpenFiles: Sendable {
             programs.insert(name)
             if let started = StrayScan.startSec(of: pid), started > justNow { recent.insert(name) }
             add(mapped(pid), of: name, to: &found)
-            add(start(pid), of: name, to: &found)
+            add(start(pid, scripts: &programs), of: name, to: &found)
             let size = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
             guard size > 0 else { continue }
             // Room for a few opened since the size was asked for.

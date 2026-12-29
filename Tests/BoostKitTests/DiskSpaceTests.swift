@@ -104,7 +104,7 @@ struct CleaningTests {
         _ = try put(home, ".cache/uv/archive-v0/idle/lib.so")
         _ = try put(home, ".cache/uv/archive-v0/idle2/lib.so")
         let handle = try FileHandle(forReadingFrom: used)
-        let open = OpenFiles.now()
+        let open = OpenFiles.now().settled
         let row = try #require(DiskScan.scan(home: home, openFiles: open).first { $0.id == "python" })
         return (row, open, used, handle)
     }

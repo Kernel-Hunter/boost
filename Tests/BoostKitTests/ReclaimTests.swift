@@ -284,3 +284,17 @@ struct ReclaimReportTests {
         #expect(text.contains("Disk cache purged."))
     }
 }
+
+@Suite("Free Memory's default")
+@MainActor
+struct ReclaimDefaultTests {
+    @Test("Asks harder unless it was turned off")
+    func stronger() throws {
+        let key = "aggressiveReclaim", before = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(before, forKey: key) }
+        UserDefaults.standard.removeObject(forKey: key)
+        #expect(Engine().aggressiveReclaim)
+        UserDefaults.standard.set(false, forKey: key)
+        #expect(!Engine().aggressiveReclaim)
+    }
+}

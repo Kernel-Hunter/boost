@@ -404,7 +404,8 @@ public final class Engine: ObservableObject {
     }
     var selectedBytes: UInt64 { selectedItems.reduce(0) { $0 + $1.rssBytes } }
 
-    func isExpanded(_ c: Category) -> Bool { expanded.contains(c.rawValue) }
+    /// A match in a closed group must not stay hidden.
+    func isExpanded(_ c: Category) -> Bool { !search.isEmpty || expanded.contains(c.rawValue) }
     func toggleExpanded(_ c: Category) {
         if expanded.contains(c.rawValue) { expanded.remove(c.rawValue) } else { expanded.insert(c.rawValue) }
     }

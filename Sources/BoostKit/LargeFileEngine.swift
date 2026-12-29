@@ -67,7 +67,7 @@ public final class LargeFileEngine: ObservableObject {
     // MARK: - Scanning
 
     /// Only ever called from a button, or from a size change after a scan.
-    public func scan() {
+    public func scan(keeping kept: Set<String> = []) {
         // A new scan supersedes the running one (the size changed). The old
         // task is told to stop and its late result ignored.
         UserDefaults.standard.set(true, forKey: Self.askedKey)
@@ -95,7 +95,7 @@ public final class LargeFileEngine: ObservableObject {
             self.skippedRecent = result.skippedRecent
             // Nothing is ticked for you. These are your own files; opting in
             // should be a decision, not the default.
-            self.selection = []
+            self.selection = kept.intersection(result.items.map(\.id))
             self.lastScan = Date()
             self.scanning = false
         }

@@ -146,10 +146,9 @@ enum Reclaim {
         return total
     }
 
-    /// `warn` asks for reclaim; `critical` pushes hard enough that the
-    /// kernel can decide to start killing something on its own. `critical`
-    /// only ever runs when the person using this app opted into it by hand
-    /// in Settings — never a default this picks for them.
+    /// `warn` asks for reclaim. `critical` asks harder, and at that level macOS
+    /// may end idle background helpers by itself. Which one runs is
+    /// `Engine.aggressiveReclaim`, on by default since 1.7.
     static func defaultLaunch(level: String = "warn") -> Process? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/memory_pressure")

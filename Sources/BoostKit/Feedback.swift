@@ -149,10 +149,18 @@ struct FeedbackSheet: View {
 /// look changed. Both go away for good with one click.
 struct FeedbackCard: View {
     @ObservedObject private var problems = Problems.shared
+    @ObservedObject private var reports = Reports.shared
+    @ObservedObject private var share = ShareAsk.shared
     @AppStorage("askedAboutLook") private var asked = false
 
     var body: some View {
-        if problems.fresh != nil {
+        if reports.mustTell {
+            line("ladybug", "\(Edition.name) reports its own faults", "When it crashes or freezes, it sends what broke, its version and your Mac's model. No name, files or apps.") {
+                Button("Turn Off") { reports.on = false; reports.told = true }.boostButton()
+                Button("OK") { reports.told = true }.boostProminentButton()
+            }
+            .onDisappear { reports.told = true }
+        } else if problems.fresh != nil, !reports.working {
             line("exclamationmark.bubble", "\(Edition.name) closed unexpectedly last time",
                  "What macOS wrote down about it is ready to send, if you want.") {
                 Button("Not Now") { problems.fresh = nil }.boostButton()
@@ -163,6 +171,13 @@ struct FeedbackCard: View {
                 Button("Something Is Off") { asked = true; Feedback.shared.show(.problem, about: "The new look") }.boostButton()
                 Button("I Like It") { asked = true; Feedback.shared.show(.praise, about: "The new look") }.boostButton()
                 Button { asked = true } label: { Image(systemName: "xmark") }.buttonStyle(QuietButtonStyle()).accessibilityLabel("Dismiss")
+            }
+        } else if share.due {
+            line("heart", ShareAsk.title, ShareAsk.body) {
+                Button("Maybe Later") { share.later() }.boostButton()
+                ShareLink(item: ShareAsk.link, message: Text(ShareAsk.message)) { Text("Share Boost") }
+                    .boostProminentButton()
+                    .simultaneousGesture(TapGesture().onEnded { share.shared() })
             }
         }
     }

@@ -116,12 +116,18 @@ public final class Rules: ObservableObject {
         lastSustained = nil
     }
 
+    /// nil outside an app. There the system aborts the whole process, and a
+    /// test on a Mac that is short on memory would end that way.
+    private static var center: UNUserNotificationCenter? {
+        Bundle.main.bundleURL.pathExtension == "app" ? .current() : nil
+    }
+
     private func postSustained(_ body: String) {
         let content = UNMutableNotificationContent()
         content.title = "Your Mac is short on memory"
         content.body = body
         content.sound = .default
-        UNUserNotificationCenter.current()
+        Self.center?
             .add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
@@ -168,7 +174,7 @@ public final class Rules: ObservableObject {
 
     /// Called by the UI when the rule is switched on, never from a setter.
     public func requestPermission() {
-        UNUserNotificationCenter.current()
+        Self.center?
             .requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
@@ -183,6 +189,6 @@ public final class Rules: ObservableObject {
 
         let request = UNNotificationRequest(identifier: UUID().uuidString,
                                             content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
+        Self.center?.add(request)
     }
 }

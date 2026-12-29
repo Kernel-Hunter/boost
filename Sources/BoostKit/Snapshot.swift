@@ -155,6 +155,17 @@ public enum Snapshot {
         return true
     }
 
+    /// `--sharp` draws three pixels for each point, for film and print.
+    @MainActor
+    private static func bitmap(for host: NSView) -> NSBitmapImageRep? {
+        guard CommandLine.arguments.contains("--sharp") else { return host.bitmapImageRepForCachingDisplay(in: host.bounds) }
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * 3), pixelsHigh: Int(host.bounds.height * 3),
+                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+        rep?.size = host.bounds.size
+        return rep
+    }
+
     @MainActor
     static func write<V: View>(_ view: V, size: CGSize?, name: String, scheme: ColorScheme,
                                        settle: TimeInterval, to directory: URL) {
@@ -179,7 +190,7 @@ public enum Snapshot {
         RunLoop.main.run(until: Date().addingTimeInterval(settle))
         host.layoutSubtreeIfNeeded()
 
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+        guard let rep = bitmap(for: host) else {
             FileHandle.standardError.write(Data("snapshot failed: \(name)\n".utf8))
             return
         }

@@ -105,7 +105,7 @@ private struct PanelDisk: View {
                     HStack(spacing: 6) {
                         Button("Clean Safe Items…") { asking.on = true }.boostProminentButton()
                             .disabled(disk.safeBytes == 0 || disk.scanning || disk.cleaning)
-                        Button("Scan Again") { disk.scan() }.boostButton().disabled(disk.scanning || disk.cleaning)
+                        Button("Scan Again") { DiskSpaceScan.run() }.boostButton().disabled(disk.scanning || disk.cleaning)
                     }
                 }
                 if let report = disk.report { Text(report).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }

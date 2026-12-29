@@ -1,7 +1,7 @@
 import AppKit
 
-// What went wrong, noted on this Mac by itself. Nothing here sends anything:
-// Boost promises that, and Feedback.swift only acts when someone presses Send.
+// What went wrong, noted on this Mac by itself. Reports.swift may send crashes
+// and freezes on; nothing leaves the Mac from here.
 
 struct Problem: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable { case crash, freeze, feedback }
@@ -48,6 +48,7 @@ final class Problems: ObservableObject {
         Task.detached(priority: .utility) {
             let found = Self.crashes(of: app, since: last)
             for crash in found { Self.list.add(crash) }
+            await Reports.shared.send()
             if let newest = found.last { await MainActor.run { Problems.shared.fresh = newest } }
         }
         // Asks the main thread to answer every few seconds. The clock used here

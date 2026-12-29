@@ -71,6 +71,14 @@ extension Engine {
     public var processorUse: Double? { processor }
     public var batteryHeat: Double? { chip.batteryHeat }
 
+    /// Which app each process belongs to, so a browser's twenty helpers count as
+    /// one browser.
+    public var owners: [Int32: (name: String, path: String?)] {
+        items.reduce(into: [:]) { out, item in
+            for pid in item.pids { out[pid] = (item.name, item.bundlePath) }
+        }
+    }
+
     public var reading: Reading {
         Reading(used: mem.used, total: mem.total, swap: mem.swapUsed,
                 level: mem.level == .easy ? 0 : mem.level == .moderate ? 1 : 2,
@@ -137,6 +145,7 @@ public final class BoostDelegate: NSObject, NSApplicationDelegate {
         StatusItemController.shared.start()
         Updates.shared.start()
         Problems.shared.start()
+        ShareAsk.shared.opened()
         DiskEngine.shared.startSchedule()
         if AddOns.all.isEmpty { StarPromptController.shared.start() }
         if CommandLine.arguments.contains("--popover") {

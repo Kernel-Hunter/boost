@@ -141,6 +141,37 @@ private struct SectionButton: View {
     }
 }
 
+// MARK: - Scanning
+
+/// What every Scan button on Disk Space and in the menu bar does. They used to
+/// measure only the page they were on, so the others kept old figures.
+@MainActor
+enum DiskSpaceScan {
+    nonisolated static func parts(busy: Set<DiskSection>) -> [DiskSection] {
+        DiskOverviewView.measured(filesAllowed: true).filter { !busy.contains($0) }
+    }
+
+    static func run() {
+        let caches = DiskEngine.shared, projects = ProjectEngine.shared, files = LargeFileEngine.shared, models = ModelEngine.shared
+        var busy: Set<DiskSection> = []
+        if caches.cleaning { busy.insert(.caches) }
+        if projects.trashing { busy.insert(.projects) }
+        if files.trashing { busy.insert(.largeFiles) }
+        if models.trashing { busy.insert(.aiModels) }
+        if UninstallEngine.shared.trashing { busy.insert(.apps) }
+        for part in parts(busy: busy) {
+            switch part {
+            case .overview:   break
+            case .caches:     caches.scan(keeping: caches.selection)
+            case .projects:   projects.scan(keeping: projects.selection)
+            case .largeFiles: files.scan(keeping: files.selection)
+            case .aiModels:   models.scan(keeping: models.selection)
+            case .apps:       UninstallEngine.shared.load()
+            }
+        }
+    }
+}
+
 // MARK: - Overview
 
 struct DiskOverviewView: View {
@@ -204,13 +235,6 @@ struct DiskOverviewView: View {
         }
     }
 
-    private func scanEverything() {
-        caches.scan()
-        projects.scan()
-        models.scan()
-        files.scan()
-        apps.load()
-    }
 
     private var scanning: Bool {
         caches.scanning || projects.scanning || files.scanning || models.scanning || apps.loading
@@ -262,7 +286,7 @@ struct DiskOverviewView: View {
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                Button { scanEverything() } label: {
+                Button { DiskSpaceScan.run() } label: {
                     HStack(spacing: 6) {
                         if scanning { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
                         Text(scanAll ? "Scan Again" : "Scan Everything")
@@ -401,7 +425,7 @@ struct DiskOverviewView: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Button("Measure Large Files") { files.scan() }.boostButton()
+            Button("Scan Everything") { DiskSpaceScan.run() }.boostButton()
         }
         .padding(12)
         .boostSurface(cornerRadius: Radius.large)

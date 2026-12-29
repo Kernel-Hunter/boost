@@ -71,7 +71,8 @@ enum Sample {
 
     static func disk() {
         let sizes: [(String, Double)] = [("xcode-derived", 18.4), ("homebrew", 3.1), ("js", 6.7), ("simulator-caches", 4.2), ("python", 2.4),
-                                         ("rust", 1.9), ("app-caches", 5.3), ("test-browsers", 1.6), ("logs", 0.35), ("trash", 2.8)]
+                                         ("rust", 1.9), ("app-caches", 5.3), ("test-browsers", 1.6), ("logs", 0.35), ("trash", 2.8),
+                                         ("go-modules", 7.2), ("inside-apps", 1.4), ("aerials", 1.1), ("hooks", 0.52), ("modules", 0.45)]
         let known = Dictionary(DiskScan.targets(home: home).map { ($0.id, $0) }) { a, _ in a }
         DiskEngine.shared.sample(sizes.compactMap { id, g in
             guard var target = known[id] else { return nil }
@@ -134,6 +135,10 @@ enum Sample {
 
     static func write(to directory: URL) {
         RenderMode.sample = true
+        // The same look every time, whatever this Mac is set to.
+        let mine = (Look.shared.theme, Look.shared.accent)
+        defer { (Look.shared.theme, Look.shared.accent) = mine }
+        Look.shared.choose(.silk)
         UserDefaults.standard.set(true, forKey: "askedAboutLook")
         disk()
         strays()

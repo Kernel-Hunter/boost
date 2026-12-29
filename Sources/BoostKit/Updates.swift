@@ -10,8 +10,9 @@ import Sparkle
 /// version it shows the release and an Install button.
 ///
 /// How it behaves:
-/// - It checks when Boost opens, when you switch back to it, and about once
-///   an hour (`SUScheduledCheckInterval`, Sparkle's minimum). Boost lives in the
+/// - It checks when Boost opens, when you switch back to it, and every
+///   five minutes. Sparkle's own schedule cannot go below an hour, so the timer
+///   here does it. Boost lives in the
 ///   menu bar for days, so a check only at launch would miss every release made
 ///   after it started.
 ///   (`SUEnableAutomaticChecks` is on in Info.plist). If a newer version
@@ -85,6 +86,7 @@ public final class Updates: ObservableObject {
     private let controller: SPUStandardUpdaterController
     private var isRunning = false
     private var watchers: Set<AnyCancellable> = []
+    private var timer: Timer?
 
     private var updater: SPUUpdater { controller.updater }
 
@@ -121,6 +123,10 @@ public final class Updates: ObservableObject {
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in self?.checkIfStale() }
             .store(in: &watchers)
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            MainActor.assumeIsolated { Updates.shared.checkIfStale() }
+        }
+        timer?.tolerance = 15
         updater.publisher(for: \.automaticallyChecksForUpdates)
             .receive(on: RunLoop.main)
             .sink { [weak self] value in
@@ -141,12 +147,20 @@ public final class Updates: ObservableObject {
         controller.checkForUpdates(nil)
     }
 
-    /// Switching back to Boost counts as opening it. If the last check was over
-    /// an hour ago, look again, so a release made while Boost was running shows
-    /// up now and not at the next scheduled check.
+    /// Seconds between two checks.
+    nonisolated static let interval: TimeInterval = 300
+
+    nonisolated static func isDue(last: Date?, now: Date = Date()) -> Bool {
+        guard let last else { return true }
+        // A clock set back must not stop the checks until it catches up.
+        return abs(now.timeIntervalSince(last)) >= interval
+    }
+
+    /// Runs on the timer and when you switch back to Boost. Never while a check,
+    /// a download or Sparkle's window is already busy.
     private func checkIfStale() {
-        guard isRunning, updater.automaticallyChecksForUpdates else { return }
-        if let last = updater.lastUpdateCheckDate, Date().timeIntervalSince(last) < 3600 { return }
+        guard isRunning, updater.automaticallyChecksForUpdates, !updater.sessionInProgress,
+              Self.isDue(last: updater.lastUpdateCheckDate) else { return }
         updater.checkForUpdatesInBackground()
     }
 

@@ -52,7 +52,7 @@ builds with the Command Line Tools, so Xcode is not required.
 ### Updating
 
 From 1.5.0 on, Boost updates itself. Choose Check for Updates… in the Boost
-menu, or let it check when Boost opens and about once an hour. When a new version
+menu, or let it check when Boost opens and every five minutes. When a new version
 is out you see what changed and click Install. There is nothing to
 delete or download by hand, and this works the same if you installed with
 Homebrew.
@@ -93,7 +93,9 @@ Disk Space shows what fills your disk as a map, where a bigger tile is a bigger 
 
 | | |
 | --- | --- |
-| **Caches** | What the owning tool rebuilds: Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright, Xcode DerivedData and device support, simulators, app caches, logs. Whatever an open app is using is left alone. Choose Safe picks only what comes back by itself. |
+| **Caches** | What the owning tool rebuilds: Homebrew, npm, npx, Yarn, pnpm, Bun, pip, uv, Cargo, Go builds and modules, Clang modules, CocoaPods, Gradle, Playwright, pre-commit, Xcode DerivedData and device support, simulators, app caches, logs. It also finds the caches that browsers and apps like Slack or VS Code keep among their own files, and the wallpaper videos macOS downloaded. |
+| **What is in use stays** | Whatever a running app or tool is using is left alone, package by package for npx and uv, and the screen says how much was kept and for which app. Choose Safe picks only what comes back by itself. |
+| **One scan for everything** | Every Scan button measures caches, projects, large files, AI models and apps together, so no page shows old figures. |
 | **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
 | **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
 | **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
@@ -192,7 +194,7 @@ the gentler way.
 | --- | --- | --- |
 | None | Reading the process table and memory stats, and signalling your own apps | Always |
 | Accessibility | Counting an app's open windows | Only for "close button quits the app" |
-| Your folders | Finding large files in Desktop, Documents and Downloads | macOS may ask when you press Measure Large Files or scan everything |
+| Your folders | Finding large files in Desktop, Documents and Downloads | macOS may ask the first time you press Scan |
 | Notifications | The swap and pressure alerts | Only if you turn them on |
 | Login item | Starting Boost at login | Only if you turn it on |
 | Admin password | `/usr/sbin/purge` | Only if you turn on the optional disk cache purge |
@@ -209,7 +211,8 @@ Boost in front), a small card asks for a GitHub star. It never takes focus,
 stays about nine seconds and makes no network request: the button opens the
 repository in your browser. Remind me later brings it back once, after three
 more launches or three days. Not now ends it for good. The only record is a
-counter in Boost's own preferences. **Star on GitHub** stays in the Boost menu
+counter in Boost's own preferences. After a week of use, a line on the first screen asks if you
+would tell a friend. Maybe Later brings it back once, two months on, and then it is gone. **Star on GitHub** stays in the Boost menu
 and in Settings.
 
 </details>
@@ -293,5 +296,6 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 <div align="center">
 <br>
-Built by <a href="https://github.com/Kernel-Hunter">Karim Masmoudi</a>. If Boost is useful to you, a star helps other people find it.
+Built by <a href="https://github.com/Kernel-Hunter">Karim Masmoudi</a>. If Boost is useful to you, please tell a friend who could use it.<br>
+A star helps other people find it too. Thank you.
 </div>
