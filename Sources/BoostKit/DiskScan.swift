@@ -54,6 +54,7 @@ public struct CleanupTarget: Identifiable, Sendable {
         case "xcode-archives": return "Your own builds, nothing rebuilds them"
         case "app-caches":     return "A few apps may ask you to sign in again"
         case "logs":           return "Useful if you are chasing a problem"
+        case "yarn-berry":     return "Some projects need \"yarn install\" before they run"
         case "test-browsers":  return "Tests fail until you install them again"
         case "device-support": return "Xcode copies it again from the device"
         case "go-modules":     return "Every Go project downloads what it needs again"
@@ -134,10 +135,16 @@ public enum DiskScan {
                 paths: [h.appending(path: ".npm/_cacache"),
                         h.appending(path: ".npm/_logs"),
                         h.appending(path: ".cache/node/corepack"),
-                        h.appending(path: ".yarn/berry/cache"),
                         h.appending(path: ".bun/install/cache"),
                         h.appending(path: "Library/Caches/Yarn"),
                         h.appending(path: "Library/Caches/pnpm")],
+                regenerates: true),
+
+            // Its own row: with Plug'n'Play a project runs straight from here.
+            CleanupTarget(
+                id: "yarn-berry", name: "Yarn 2 and later packages",
+                detail: "Packages shared by projects that use a newer Yarn. Yarn downloads them again.",
+                paths: [h.appending(path: ".yarn/berry/cache")],
                 regenerates: true),
 
             // Its own row: a server can keep its data beside its code, as the
@@ -233,12 +240,13 @@ public enum DiskScan {
                 regenerates: true),
 
             CleanupTarget(
-                id: "test-browsers", name: "Playwright and Puppeteer browsers",
-                detail: "Whole copies of Chromium, Firefox and WebKit used for automated tests. "
+                id: "test-browsers", name: "Test browsers",
+                detail: "Whole browsers that Playwright, Puppeteer and Cypress downloaded for automated tests. "
                       + "Tests fail until you install them again, for example with "
                       + "npx playwright install.",
                 paths: [h.appending(path: "Library/Caches/ms-playwright"),
-                        h.appending(path: ".cache/puppeteer")],
+                        h.appending(path: ".cache/puppeteer"),
+                        h.appending(path: "Library/Caches/Cypress")],
                 regenerates: true),
 
             CleanupTarget(

@@ -62,7 +62,7 @@ struct DiskView: View {
 
     private static let symbols = ["trash": "trash", "homebrew": "mug", "xcode-derived": "hammer", "simulator-caches": "iphone",
                                   "device-support": "cable.connector", "swiftpm": "swift", "js": "shippingbox", "npx": "terminal", "npx-tools": "terminal", "browsers": "safari", "rust-versions": "gearshape.2", "python": "shippingbox",
-                                  "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "system-caches": "apple.logo", "worktrees": "arrow.triangle.branch", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
+                                  "rust": "gearshape.2", "go": "hare", "go-modules": "hare.fill", "modules": "puzzlepiece", "hooks": "checkmark.shield", "other-tools": "wrench.and.screwdriver", "inside-apps": "macwindow", "aerials": "mountain.2", "system-caches": "apple.logo", "yarn-berry": "shippingbox", "worktrees": "arrow.triangle.branch", "cocoapods": "cube", "test-browsers": "globe", "gradle": "square.stack.3d.up",
                                   "app-caches": "square.grid.2x2", "logs": "doc.plaintext", "xcode-archives": "archivebox"]
 
     private var items: [BoardItem] {

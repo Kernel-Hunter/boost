@@ -155,6 +155,19 @@ struct SafeCleanTests {
         #expect(Set(engine.selectedItems(hidden: true).map(\.name)) == ["alpha", "beta"])
     }
 
+    @Test("Cypress is a test browser, and packages a project runs from are not called safe")
+    func ownRows() throws {
+        try home { h in
+            try write(h.appending(path: "Library/Caches/Cypress/16.4.0/a"))
+            try write(h.appending(path: ".yarn/berry/cache/a.zip"))
+            let rows = DiskScan.scan(home: h)
+            #expect(rows.first { $0.id == "app-caches" } == nil)
+            #expect(try #require(rows.first { $0.id == "test-browsers" }).bytes >= 20_000_000)
+            #expect(try #require(rows.first { $0.id == "yarn-berry" }).caution != nil)
+            #expect(rows.first { $0.id == "js" } == nil)
+        }
+    }
+
     @Test("Used and free add up to the total as written")
     func used() {
         #expect(fmtDisk(diskUsed(free: 163_600_000_000, total: 494_380_000_000)) == "330 GB")
