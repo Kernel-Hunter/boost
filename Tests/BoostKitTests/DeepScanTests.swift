@@ -26,7 +26,7 @@ struct DeepScanTests {
 
     @Test("npx packages go one by one: what a server runs from stays")
     func npx() throws {
-        let h = try home([".npm/_npx/aaa/node_modules/x.js", ".npm/_npx/bbb/node_modules/y.js", ".npm/_npx/new/z.js"])
+        let h = try home([".npm/_npx/aaa/node_modules/x.js", ".npm/_npx/bbb/node_modules/y.js", ".npm/_npx/aaa/package.json", ".npm/_npx/bbb/package.json", ".npm/_npx/new/z.js"])
         defer { try? fm.removeItem(at: h) }
         let old = Date(timeIntervalSinceNow: -7200)
         for name in ["aaa", "bbb"] { try fm.setAttributes([.modificationDate: old], ofItemAtPath: h.appending(path: ".npm/_npx/\(name)").path) }
@@ -45,7 +45,7 @@ struct DeepScanTests {
 
     @Test("Tools run with npx may hold an AI tool's memory, so nobody loses them by Choose Safe")
     func npxMemory() throws {
-        let h = try home([".npm/_npx/abc/node_modules/server-memory/dist/memory.jsonl", ".npm/_cacache/x"])
+        let h = try home([".npm/_npx/abc/node_modules/server-memory/dist/memory.jsonl", ".npm/_npx/abc/package.json", ".npm/_cacache/x"])
         defer { try? fm.removeItem(at: h) }
         try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-90_000)], ofItemAtPath: h.appending(path: ".npm/_npx/abc").path)
         let all = DiskScan.scan(home: h, openFiles: .none)
@@ -139,33 +139,17 @@ struct DeepScanTests {
         #expect(exists(h, "Library/Application Support/Other/Cache/my-only-copy.txt"))
     }
 
-    @Test("The caches of an open app stay, and it is named")
+    @Test("The web caches of an open app may go, and what is beside them stays")
     func openApp() throws {
-        let h = try home(["\(app)/Local State", "\(app)/GPUCache/d"])
-        defer { try? fm.removeItem(at: h) }
-        let apps = try #require(DiskScan.scan(home: h, running: ["Acme", "com.acme.app"], openFiles: .none).first { $0.id == "inside-apps" } ?? CleanupTarget(id: "none", name: "", detail: "", paths: [], regenerates: true))
-        #expect(apps.bytes == 0)
-        _ = DiskScan.clean(DiskScan.targets(home: h).filter { $0.id == "inside-apps" }, home: h, running: ["Acme"])
-        #expect(exists(h, "\(app)/GPUCache/d"))
-    }
-
-    @Test("An app whose folder has another name is still seen as open")
-    func otherName() throws {
         let h = try home(["\(app)/Local State", "\(app)/GPUCache/d", "\(app)/Local Storage/lock"])
         defer { try? fm.removeItem(at: h) }
-        let open = OpenFiles.holding(["\(OpenFiles.none.real(h.path))/\(app)/Local Storage/lock": "Totally Different"])
-        _ = DiskScan.clean(DiskScan.targets(home: h).filter { $0.id == "inside-apps" }, home: h, running: ["Totally Different"], openFiles: open)
-        #expect(exists(h, "\(app)/GPUCache/d"))
-    }
-
-    @Test("An app opened while others were being cleaned is noticed")
-    func openedMeanwhile() throws {
-        let h = try home(["\(app)/Local State", "\(app)/GPUCache/d", "Library/Application Support/Zed App/Local State", "Library/Application Support/Zed App/GPUCache/d"])
-        defer { try? fm.removeItem(at: h) }
-        var asked = 0
-        func apps() -> Set<String> { asked += 1; return asked > 1 ? ["Zed App"] : [] }
-        _ = DiskScan.clean(DiskScan.targets(home: h).filter { $0.id == "inside-apps" }, home: h, running: apps())
-        #expect(!exists(h, "\(app)/GPUCache/d") && exists(h, "Library/Application Support/Zed App/GPUCache/d"))
+        let real = OpenFiles.none.real(h.path)
+        let open = OpenFiles.holding(["\(real)/\(app)/Local Storage/lock": "Acme", "\(real)/\(app)/GPUCache/d": "Acme"])
+        let apps = try #require(DiskScan.scan(home: h, running: ["Acme"], openFiles: open).first { $0.id == "inside-apps" })
+        #expect(apps.bytes > 0 && apps.held.isEmpty)
+        let result = DiskScan.clean([apps], home: h, running: ["Acme"], openFiles: open)
+        #expect(result.freed > 0 && result.held.isEmpty)
+        #expect(!exists(h, "\(app)/GPUCache/d") && exists(h, "\(app)/Local Storage/lock") && exists(h, "\(app)/Local State"))
     }
 
     @Test("Your own file inside an app's Cache folder stays")

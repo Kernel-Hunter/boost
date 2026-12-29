@@ -64,19 +64,8 @@ public final class DiskEngine: ObservableObject {
     /// Safe as well, once the program that has it open is closed.
     var safeHeld: UInt64 { safeRows.reduce(0) { $0 + $1.heldBytes } }
 
-    /// Open apps that keep a good part of it, and can be asked to quit.
-    var blockers: [(name: String, bytes: UInt64)] {
-        let open = Set(NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0 != .current && !Guard.isProtected(id: $0.bundleIdentifier ?? "", name: $0.localizedName ?? "")
-        }.compactMap(\.localizedName))
-        return Self.blockers(in: safeRows, open: open)
-    }
-
-    nonisolated static func blockers(in rows: [CleanupTarget], open: Set<String>) -> [(name: String, bytes: UInt64)] {
-        Dictionary(rows.flatMap(\.held).map { ($0.by, $0.bytes) }, uniquingKeysWith: +)
-            .filter { open.contains($0.key) && $0.value >= 50_000_000 }
-            .sorted { $0.value > $1.value }.map { ($0.key, $0.value) }
-    }
+    /// Safe, and only kept back because a program runs from it. You may decide.
+    var safeInUse: UInt64 { safeRows.filter(\.canGoInUse).reduce(0) { $0 + $1.heldBytes } }
 
     /// One line for each row, for the question before a clean.
     nonisolated static func list(_ rows: [CleanupTarget]) -> String {
@@ -90,23 +79,14 @@ public final class DiskEngine: ObservableObject {
         }.joined(separator: "\n")
     }
 
-    /// `quitting`: apps to close first, the normal way, so they can still ask
-    /// about unsaved work. One that stays open keeps its cache.
-    func cleanSafe(toTrash: Bool, quitting names: [String] = []) {
-        // Without quitting anything, only what the question gave a size for.
-        let rows = names.isEmpty ? safeTargets : safeRows
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && names.contains($0.localizedName ?? "") }
-        guard !apps.isEmpty, !cleaning, !scanning else { clean(rows, toTrash: toTrash); return }
-        cleaning = true
-        report = "Waiting for \(names.joined(separator: " and ")) to quit…"
-        Task {
-            for app in apps { app.terminate() }
-            for _ in 0..<60 where apps.contains(where: { !$0.isTerminated }) { try? await Task.sleep(for: .milliseconds(250)) }
-            // Its helpers close their files a moment later.
-            try? await Task.sleep(for: .seconds(1))
-            cleaning = false
-            clean(rows, toTrash: toTrash)
-        }
+    /// `inUse`: also the tools a program runs from now, to the Trash.
+    func cleanSafe(toTrash: Bool, inUse: Bool = false) {
+        guard inUse else { return clean(safeTargets, toTrash: toTrash) }
+        clean(safeRows.filter { !$0.isEmpty || $0.canGoInUse }.map { row in
+            var row = row
+            row.evenInUse = row.canGoInUse
+            return row
+        }, toTrash: toTrash)
     }
 
     // MARK: - Schedule

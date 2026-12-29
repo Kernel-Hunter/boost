@@ -32,6 +32,16 @@ public struct CleanupTarget: Identifiable, Sendable {
     /// counted twice or removed by a row that did not name it.
     var besides: Set<String> = []
 
+    /// Chromium's own disk caches. It opens files in them all day, and makes a
+    /// folder again when it is gone, so an app that is open does not matter:
+    /// pages load, logins stay, and the next visit fills the cache.
+    var fineWhileOpen: Bool { ["browsers", "inside-apps"].contains(id) }
+
+    /// Asked for by hand: tools go although a program runs from them. It may
+    /// need a restart, so they always go to the Trash.
+    var evenInUse = false
+    var canGoInUse: Bool { id == "npx-tools" }
+
     /// What stays because a program is using it. Not part of `bytes`.
     public struct Held: Equatable, Sendable {
         public var bytes: UInt64
@@ -158,7 +168,7 @@ public enum DiskScan {
 
             CleanupTarget(
                 id: "npx", name: "npx tools with files of their own",
-                detail: "Something was written here after the download, or it never finished. AI tools "
+                detail: "Something was written here after the download, or it was updated since. AI tools "
                       + "can keep their notes in these folders, and those do not come back.",
                 paths: [h.appending(path: ".npm/_npx")],
                 regenerates: false, userData: true),
@@ -274,15 +284,15 @@ public enum DiskScan {
             CleanupTarget(
                 id: "browsers", name: "Browser caches",
                 detail: "Web pages and scripts that Chrome, Comet, Edge, Brave and others keep to load "
-                      + "sites faster. Logins, history and bookmarks are kept elsewhere. A browser that is open is left alone.",
+                      + "sites faster. Logins, history and bookmarks are kept elsewhere. An open browser can stay open.",
                 paths: browsers.keys.sorted().map { h.appending(path: "Library/Caches/" + $0) },
                 regenerates: true),
 
             CleanupTarget(
                 id: "inside-apps", name: "Caches inside apps",
                 detail: "Browsers and apps built like one (Slack, Discord, VS Code) keep web pages, "
-                      + "scripts and shaders among their own files. Apps that are open now are left "
-                      + "alone. Logins, chats and settings are never part of it.",
+                      + "scripts and shaders among their own files. Open apps can stay open. "
+                      + "Logins, chats and settings are never part of it.",
                 paths: appCaches(home: h),
                 regenerates: true),
 
@@ -629,6 +639,7 @@ public enum DiskScan {
     /// True for an npx folder with only the download in it: npm finished it, and
     /// nothing was written since but the two files npx itself keeps up to date.
     private static func isOnlyDownload(_ folder: String) -> Bool {
+        if isUnfinished(folder) { return true }
         let fm = FileManager.default, root = URL(fileURLWithPath: folder)
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .contentModificationDateKey]
         func changed(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: keys))?.contentModificationDate }
@@ -646,6 +657,26 @@ public enum DiskScan {
             if values.isDirectory != true, date > done { return false }
         }
         return readable
+    }
+
+    /// A download that broke off. npm writes its lists at the end and npx starts
+    /// nothing before that, so no tool ever ran from here to leave notes.
+    private static func isUnfinished(_ folder: String) -> Bool {
+        let fm = FileManager.default
+        return (try? fm.contentsOfDirectory(atPath: folder)) == ["node_modules"]
+            && !fm.fileExists(atPath: folder + "/node_modules/.package-lock.json")
+    }
+
+    /// When anything in a folder last changed. Now, if it cannot be read.
+    private static func newest(in folder: String) -> Date {
+        let key = URLResourceKey.contentModificationDateKey
+        var latest = Date.distantPast, readable = true
+        let all = FileManager.default.enumerator(at: URL(fileURLWithPath: folder), includingPropertiesForKeys: [key], errorHandler: { _, _ in readable = false; return false })
+        for case let url as URL in all ?? .init() {
+            guard let date = (try? url.resourceValues(forKeys: [key]))?.contentModificationDate else { return Date() }
+            latest = max(latest, date)
+        }
+        return readable && latest > .distantPast ? latest : Date()
     }
 
     /// The packages an npx folder was made for.
@@ -706,10 +737,7 @@ public enum DiskScan {
             return belongsToOpenApp(name, running: running) ? .inUse : .remove
         case "inside-apps":
             if root.hasSuffix("/Cache"), !isCacheFile(name) { return .leave }
-            guard let app = appName(path), let end = path.range(of: "/Library/Application Support/")?.upperBound else { return .leave }
-            // Some apps go by another name than their folder. One that is open
-            // always has something of its own open in there.
-            return belongsToOpenApp(app, running: running) || open.isUsed(path[..<end] + app) ? .inUse : .remove
+            return appName(path) == nil ? .leave : .remove
         case "aerials":
             // The chosen ones are named in macOS's own settings. If those can
             // not be read, nothing goes.
@@ -734,12 +762,14 @@ public enum DiskScan {
             return settings.contains("\"\(version)\"") || settings.contains("\"\(name)\"") ? .leave : .remove
         case "browsers":
             // A profile has these in it. Anything else is left for what it is.
-            guard holdsWebCache(path), let app = browser(at: root) else { return .leave }
-            return belongsToOpenApp(app, running: running) || open.isUsed(root) ? .inUse : .remove
+            return holdsWebCache(path) && browser(at: root) != nil ? .remove : .leave
         case "npx", "npx-tools":
             // Decided again each time, so notes written since the scan are seen.
             if isOnlyDownload(path) != (target.id == "npx-tools") { return .leave }
-            if open.isUsed(path) || mayRun(from: path, open) { return .inUse }
+            if !target.evenInUse, open.isUsed(path) || (!isUnfinished(path) && mayRun(from: path, open)) { return .inUse }
+            // Each new try at a download that broke off touches its folder, and
+            // goes no further. What tells is when its files last changed.
+            if isUnfinished(path) { return newest(in: path).timeIntervalSinceNow > -600 ? .inUse : .remove }
             // npx fills a new folder without holding it open all the time.
             let made = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             return made.map { $0.timeIntervalSinceNow > -600 } ?? true ? .inUse : .remove
@@ -795,7 +825,6 @@ public enum DiskScan {
         switch target.id {
         case "npx", "npx-tools": return open.programs.contains("node") ? "node" : "npx"
         case "aerials":          return "your wallpaper or screen saver"
-        case "browsers":         return browser(at: root.path) ?? "an open app"
         default:                 break
         }
         if item.lastPathComponent == "com.spotify.client" { return "your offline music in Spotify" }
@@ -850,7 +879,7 @@ public enum DiskScan {
                     plan.held.append((child, tool))
                     continue
                 }
-                guard target.id != "trash", let holder = openFiles.holder(of: child.path) else {
+                guard target.id != "trash", !target.fineWhileOpen, !target.evenInUse, let holder = openFiles.holder(of: child.path) else {
                     whole.append(child)
                     continue
                 }
@@ -1074,7 +1103,7 @@ public enum DiskScan {
                     }
                     // Measuring took a while, so something may have started since.
                     var taken: Set<URL> = []
-                    if target.id != "trash", Date().timeIntervalSince(started) > 0.5 {
+                    if target.id != "trash", !target.fineWhileOpen, !target.evenInUse, Date().timeIntervalSince(started) > 0.5 {
                         let now = openFiles(), tool = builder(of: target, in: now), apps = running()
                         for item in going {
                             // Part of a folder goes by what is said of the whole folder.
@@ -1090,7 +1119,7 @@ public enum DiskScan {
                     }
                     // Your own work always goes to the Trash. Caches do when
                     // asked. The Trash itself can only be emptied.
-                    let trashing = target.userData || toTrash
+                    let trashing = target.userData || target.evenInUse || toTrash
                     // And a folder on the way may have become a link by now.
                     func stillSafe(_ url: URL) -> Bool {
                         if isSafeToDelete(url, home: overrideHome) { return true }

@@ -211,18 +211,16 @@ struct DiskOverviewView: View {
         }
         .confirmationDialog(caches.safeBytes > 0 ? "Clean \(fmtSize(caches.safeBytes)) of safe caches?" : "The safe caches are in use",
                             isPresented: $caches.confirmingSafe) {
-            let blockers = caches.blockers
-            if !blockers.isEmpty {
-                let names = blockers.map(\.name), all = caches.safeBytes + blockers.reduce(0) { $0 + $1.bytes }
-                Button("Quit \(names.joined(separator: " and ")) and Clean \(fmtSize(all))") { caches.cleanSafe(toTrash: false, quitting: names) }
-            }
             Button("Delete and Free the Space") { caches.cleanSafe(toTrash: false) }
             Button("Move to Trash") { caches.cleanSafe(toTrash: true) }
+            if caches.safeInUse >= 10_000_000 {
+                Button("Move \(fmtSize(caches.safeBytes + caches.safeInUse)) to Trash, Tools in Use Too") { caches.cleanSafe(toTrash: true, inUse: true) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(DiskEngine.list(caches.safeRows)
-                + "\n\nThe tools that made these fetch or build them again when needed. "
-                + "Anything in use right now is left alone.")
+                + "\n\nEverything here is fetched or built again when needed. Your browser and apps can stay open."
+                + (caches.safeInUse >= 10_000_000 ? " What a program runs from right now stays, unless you choose \"Tools in Use Too\". That program may then need a restart." : ""))
         }
         .onAppear(perform: start)
     }
@@ -307,7 +305,7 @@ struct DiskOverviewView: View {
                     }
                 }
                 .boostProminentButton().controlSize(.large)
-                .disabled((safe == 0 && caches.blockers.isEmpty) || caches.scanning || caches.cleaning)
+                .disabled((safe == 0 && caches.safeInUse == 0) || caches.scanning || caches.cleaning)
             }
             .padding(.horizontal, 4).padding(.bottom, 2)
 

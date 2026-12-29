@@ -30,14 +30,13 @@ struct SafeCleanTests {
         }
     }
 
-    @Test("An open app that keeps a lot can be asked to quit, one that keeps a little is not named")
-    func blockers() {
-        var row = CleanupTarget(id: "browsers", name: "Browser caches", detail: "", paths: [], regenerates: true)
-        row.bytes = 5
-        row.held = [.init(bytes: 800_000_000, by: "Comet"), .init(bytes: 9_000_000, by: "Slack"), .init(bytes: 300_000_000, by: "node")]
-        let found = DiskEngine.blockers(in: [row], open: ["Comet", "Slack"])
-        #expect(found.map(\.name) == ["Comet"] && found.first?.bytes == 800_000_000)
-        #expect(DiskEngine.list([row]).contains("in use by Comet and others"))
+    @Test("The question names what is in use, and by what")
+    func lines() {
+        var row = CleanupTarget(id: "npx-tools", name: "Tools", detail: "", paths: [], regenerates: true)
+        row.held = [.init(bytes: 300_000_000, by: "node")]
+        #expect(DiskEngine.list([row]) == "Tools: 300 MB in use by node")
+        row.bytes = 5_000_000
+        #expect(DiskEngine.list([row]).contains("and 300 MB in use by node"))
     }
 
     @discardableResult
@@ -117,17 +116,50 @@ struct SafeCleanTests {
         }
     }
 
-    @Test("A browser's cache measured while it was open goes once it has quit, and its size is reported")
-    func afterQuit() throws {
+    private func age(_ folder: URL) throws {
+        let old = Date().addingTimeInterval(-86_400)
+        for inside in fm.enumerator(atPath: folder.path) ?? .init() { try fm.setAttributes([.modificationDate: old], ofItemAtPath: folder.path + "/\(inside)") }
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: folder.path)
+    }
+
+    @Test("An npx download that broke off is safe, one with a list of its own is looked at")
+    func brokenOff() throws {
         try home { h in
-            let cache = h.appending(path: "Library/Caches/Vivaldi/Default/Cache/data")
-            try write(cache)
-            let row = try #require(DiskScan.scan(home: h, running: ["Vivaldi"]).first { $0.id == "browsers" })
-            #expect(row.bytes == 0 && row.heldBytes >= 20_000_000)
-            let still = DiskScan.clean([row], home: h, running: ["Vivaldi"])
-            #expect(still.freed == 0 && fm.fileExists(atPath: cache.path))
-            let gone = DiskScan.clean([row], home: h)
-            #expect(gone.freed >= 20_000_000 && !fm.fileExists(atPath: cache.path))
+            for (name, extra) in [("broken", nil), ("used", "package.json")] as [(String, String?)] {
+                let folder = h.appending(path: ".npm/_npx/\(name)")
+                try write(folder.appending(path: "node_modules/a/index.js"))
+                if let extra { try write(folder.appending(path: extra), 10) }
+                try age(folder)
+            }
+            // A new try touches the folder and stops.
+            try fm.setAttributes([.modificationDate: Date()], ofItemAtPath: h.path + "/.npm/_npx/broken")
+            // A download at work writes files.
+            try write(h.appending(path: ".npm/_npx/working/node_modules/a/index.js"))
+            // A Node program that hides its script could run from any other one.
+            let open = OpenFiles.renamed(["some server": .distantPast])
+            let rows = DiskScan.scan(home: h, openFiles: open)
+            #expect(try #require(rows.first { $0.id == "npx-tools" }).bytes >= 20_000_000)
+            _ = DiskScan.clean(rows.filter { $0.id == "npx-tools" }, home: h, openFiles: open)
+            #expect(!fm.fileExists(atPath: h.path + "/.npm/_npx/broken") && fm.fileExists(atPath: h.path + "/.npm/_npx/used"))
+            #expect(fm.fileExists(atPath: h.path + "/.npm/_npx/working"))
+        }
+    }
+
+    @Test("Tools in use go only when asked for, and to the Trash")
+    func evenInUse() throws {
+        try home { h in
+            let folder = h.appending(path: ".npm/_npx/broken")
+            try write(folder.appending(path: "node_modules/a/index.js"))
+            try age(folder)
+            let open = OpenFiles.holding(["\(OpenFiles.none.real(h.path))/.npm/_npx/broken/node_modules/a/index.js": "node"])
+            var row = try #require(DiskScan.scan(home: h, openFiles: open).first { $0.id == "npx-tools" })
+            #expect(row.isEmpty && row.heldBytes >= 20_000_000)
+            var moved: [String] = []
+            _ = DiskScan.clean([row], home: h, openFiles: open, trash: { moved.append($0.lastPathComponent) })
+            #expect(moved.isEmpty && fm.fileExists(atPath: folder.path))
+            row.evenInUse = true
+            let result = DiskScan.clean([row], home: h, openFiles: open, trash: { moved.append($0.lastPathComponent) })
+            #expect(moved == ["broken"] && result.trashed >= 20_000_000 && result.freed == 0)
         }
     }
 

@@ -119,15 +119,16 @@ struct CleanupGapTests {
         #expect(DiskScan.staysAfterAll(.leave) && DiskScan.staysAfterAll(.inUse) && !DiskScan.staysAfterAll(.remove))
     }
 
-    @Test("An open browser's cache is counted as in use once")
+    @Test("An open browser's cache is counted once")
     func openBrowser() throws {
         let h = try home(["Library/Caches/Google/Chrome/Default/Cache/c", "Library/Caches/Google/Other/d"])
         defer { try? fm.removeItem(at: h) }
         let running: Set<String> = ["com.google.Chrome", "Google Chrome"]
+        let one = FolderSize.bytes(of: h.appending(path: "Library/Caches/Google/Other"), links: FolderSize.LinkSet())
         let all = DiskScan.targets(home: h).filter { ["app-caches", "browsers"].contains($0.id) }
         let result = DiskScan.clean(all, home: h, running: running)
-        let one = FolderSize.bytes(of: h.appending(path: "Library/Caches/Google/Other"), links: FolderSize.LinkSet())
-        #expect(result.removed == 0 && result.held.reduce(0) { $0 + $1.bytes } == one * 2)
+        // Other caches in Google's folder are not web caches, so they wait for Chrome.
+        #expect(result.freed == one && result.held.reduce(0) { $0 + $1.bytes } == one)
     }
 
     @Test("Browser caches in other shapes are found too")
@@ -147,7 +148,7 @@ struct CleanupGapTests {
         #expect(exists(h, ".rustup/toolchains/1.98.0-beta.2-aarch64-apple-darwin") && !exists(h, ".rustup/toolchains/1.90.0-aarch64-apple-darwin"))
     }
 
-    @Test("A closed browser's web cache is safe, and counted once")
+    @Test("A browser's web cache is safe, counted once, and may go while it is open")
     func browsers() throws {
         let h = try home(["Library/Caches/Comet/Default/Cache/a", "Library/Caches/Comet/Default/Code Cache/b",
                           "Library/Caches/Google/Chrome/Default/Cache/c", "Library/Caches/Google/Other/d", "Library/Caches/com.example.app/e"])
@@ -160,7 +161,7 @@ struct CleanupGapTests {
         #expect(exists(h, "Library/Caches/Google/Chrome/Default/Cache/c") && exists(h, "Library/Caches/Comet/Default/Cache/a"))
         #expect(!exists(h, "Library/Caches/Google/Other/d") && !exists(h, "Library/Caches/com.example.app"))
         clean("browsers", h, running: ["Comet", "ai.perplexity.comet"])
-        #expect(exists(h, "Library/Caches/Comet/Default/Cache/a") && !exists(h, "Library/Caches/Google/Chrome/Default/Cache/c"))
+        #expect(!exists(h, "Library/Caches/Comet/Default/Cache/a") && !exists(h, "Library/Caches/Google/Chrome/Default/Cache/c"))
     }
 
     @Test("Rust versions: the default and the ones a folder is set to stay")
