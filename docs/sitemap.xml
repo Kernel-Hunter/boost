@@ -49,6 +49,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://kernel-hunter.github.io/boost/guides/find-leftover-dev-servers-mac.html</loc>
+    <lastmod>2026-12-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://kernel-hunter.github.io/boost/guides/where-ai-models-are-stored-on-mac.html</loc>
     <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
