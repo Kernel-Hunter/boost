@@ -29,3 +29,17 @@ struct LookTests {
         #expect(Set(Accent.allCases.map(\.title)).count == Accent.allCases.count)
     }
 }
+
+@Suite("Glass while scrolling")
+struct GlassPlaceTests {
+    @Test("A card keeps its piece of cloth until it or the window changes size")
+    @MainActor func held() {
+        let place = Place(), window = CGSize(width: 1000, height: 700)
+        let card = CGRect(x: 20, y: 300, width: 400, height: 120)
+        #expect(place.held(card, in: window) == card)
+        #expect(place.held(card.offsetBy(dx: 0, dy: -250), in: window) == card)
+        let wider = CGRect(x: 20, y: 50, width: 500, height: 120)
+        #expect(place.held(wider, in: window) == wider)
+        #expect(place.held(card, in: CGSize(width: 1200, height: 700)) == card)
+    }
+}

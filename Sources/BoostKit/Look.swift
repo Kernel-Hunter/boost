@@ -329,11 +329,12 @@ struct Frosted: View {
     var cover = 0.42
     @ObservedObject private var look = Look.shared
     @Environment(\.cloth) private var cloth
+    @StateObject private var place = Place()
 
     var body: some View {
         GeometryReader { geo in
             if let cloth, cloth.size.width > 0 {
-                let at = geo.frame(in: .named(Cloth.space))
+                let at = place.held(geo.frame(in: .named(Cloth.space)), in: cloth.size)
                 ClothImage(cloth: cloth, soft: true)
                     .offset(x: -at.minX, y: -at.minY)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -341,6 +342,19 @@ struct Frosted: View {
             }
             Color.card.opacity(cloth == nil ? 1 : cover)
         }
+    }
+}
+
+/// Where a card was when it got its size. It keeps that piece of cloth while it
+/// scrolls: a new piece at every step had the whole card drawn again, blurred edge
+/// included, and that took longer than a frame lasts.
+final class Place: ObservableObject {
+    private var window = CGSize.zero
+    private var at = CGRect.zero
+
+    func held(_ now: CGRect, in size: CGSize) -> CGRect {
+        if size != window || now.size != at.size { (window, at) = (size, now) }
+        return at
     }
 }
 
