@@ -199,6 +199,7 @@ the gentler way.
 | --- | --- | --- |
 | None | Reading the process table and memory stats, and signalling your own apps | Always |
 | Accessibility | Counting an app's open windows | Only for "close button quits the app" |
+| Your folders | Finding large files in Desktop, Documents and Downloads | macOS may ask when you press Measure Large Files or scan everything |
 | Notifications | The swap and pressure alerts | Only if you turn them on |
 | Login item | Starting Boost at login | Only if you turn it on |
 | Admin password | `/usr/sbin/purge` | Only if you turn on the optional disk cache purge |

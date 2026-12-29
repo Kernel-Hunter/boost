@@ -494,11 +494,10 @@ public final class Engine: ObservableObject {
         // stops — and then just never actually exit. Every call site goes
         // through here, so this is the one place that can follow up.
         guard !force else { return }
-        let baseID = item.baseID
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)
             self.refresh()
-            guard let stillHere = self.items.first(where: { $0.baseID == baseID }) else { return }
+            guard let stillHere = Self.stillRunning(item, among: self.items) else { return }
             // Only escalate against an app showing nothing. An app still
             // holding a window after a quit request is asking you something —
             // "Save changes before closing?" is itself a window — and killing
@@ -507,6 +506,13 @@ public final class Engine: ObservableObject {
             guard self.hasNothingOnScreen(stillHere) else { return }
             self.sendQuit(stillHere, force: true)
         }
+    }
+
+    /// The same copy of the app, still there. Another copy with the same bundle
+    /// id was never asked to quit, and may hold unsaved work.
+    nonisolated static func stillRunning(_ item: Item, among items: [Item]) -> Item? {
+        guard let pid = item.runningAppPID else { return nil }
+        return items.first { $0.baseID == item.baseID && $0.runningAppPID == pid }
     }
 
     /// True when the app has nothing on screen — no window that is actually

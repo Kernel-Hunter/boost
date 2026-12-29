@@ -185,6 +185,57 @@ struct CleaningTests {
         }
     }
 
+    @Test("While a build runs, its cache stays, though no file in it is open", arguments: [
+        ("go", "go", "Library/Caches/go-build/00/a"), ("rust", "cargo", ".cargo/registry/src/index/crate/lib.rs"),
+    ])
+    func buildAtWork(id: String, tool: String, file: String) throws {
+        try withHome { home in
+            let url = try put(home, file)
+            let row = try #require(DiskScan.targets(home: home).first { $0.id == id })
+            let result = DiskScan.clean([row], home: home, openFiles: .running([tool]))
+            #expect(result.removed == 0)
+            #expect(result.held.map(\.by) == [tool])
+            #expect(FileManager.default.fileExists(atPath: url.path))
+            #expect(DiskScan.clean([row], home: home, openFiles: .running(["Mail"])).removed > 0)
+        }
+    }
+
+    @Test("Programs are seen by name")
+    func programs() { #expect(!OpenFiles.now().programs.isEmpty) }
+
+    @Test("What fuzzing found is not a cache: Go cannot rebuild it")
+    func fuzz() throws {
+        try withHome { home in
+            let found = try put(home, "Library/Caches/go-build/fuzz/example.com/x/FuzzParse/abc")
+            _ = try put(home, "Library/Caches/go-build/00/a")
+            let row = try #require(DiskScan.targets(home: home).first { $0.id == "go" })
+            #expect(DiskScan.clean([row], home: home).removed == 1)
+            #expect(FileManager.default.fileExists(atPath: found.path))
+        }
+    }
+
+    @Test("Poetry keeps whole environments among the caches, and those stay")
+    func poetry() throws {
+        try withHome { home in
+            let env = try put(home, "Library/Caches/pypoetry/virtualenvs/app/bin/python")
+            let row = try #require(DiskScan.targets(home: home).first { $0.id == "app-caches" })
+            _ = DiskScan.clean([row], home: home)
+            #expect(FileManager.default.fileExists(atPath: env.path))
+        }
+    }
+
+    @Test("Emptying the Trash is always said, also next to Archives")
+    func warns() {
+        let all = DiskScan.targets(), trash = all.filter { $0.id == "trash" }
+        let archives = all.filter(\.userData), caches = all.filter { $0.id == "go" }
+        #expect(!archives.isEmpty)
+        #expect(DiskView.question(for: trash + archives).contains("empties your Trash"))
+        #expect(DiskView.question(for: trash + archives).contains("Xcode Archives"))
+        #expect(DiskView.question(for: trash).contains("empties your Trash"))
+        #expect(!DiskView.question(for: archives + caches).contains("empties your Trash"))
+        #expect(!DiskView.question(for: caches).contains("Trash"))
+    }
+
     @Test("A program started by its bare name counts through the path it was found at")
     func bareName() throws {
         try withHome { home in

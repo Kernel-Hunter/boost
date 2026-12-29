@@ -20,7 +20,11 @@ public final class DiskEngine: ObservableObject {
     /// The overview's own question, about the safe caches only.
     @Published var confirmingSafe = false
     @Published var schedule = CleanSchedule(rawValue: UserDefaults.standard.string(forKey: "cleanSchedule") ?? "") ?? .off {
-        didSet { UserDefaults.standard.set(schedule.rawValue, forKey: "cleanSchedule") }
+        didSet {
+            UserDefaults.standard.set(schedule.rawValue, forKey: "cleanSchedule")
+            // Turned on again later, it shows its list again first.
+            if schedule == .off { scheduleApproved = false }
+        }
     }
     @Published private var scheduleApproved = UserDefaults.standard.bool(forKey: "cleanScheduleApproved") {
         didSet { UserDefaults.standard.set(scheduleApproved, forKey: "cleanScheduleApproved") }

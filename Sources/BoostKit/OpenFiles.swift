@@ -21,6 +21,16 @@ struct OpenFiles: Sendable {
     /// open files it has not touched yet.
     private(set) var recent: Set<String> = []
 
+    /// Every program running now. A build reads and writes its cache in short
+    /// bursts, so between them nothing in it is open.
+    private(set) var programs: Set<String> = []
+
+    static func running(_ names: Set<String>) -> OpenFiles {
+        var files = OpenFiles.none
+        files.programs = names
+        return files
+    }
+
     static func justStarted(_ names: Set<String>) -> OpenFiles {
         var files = OpenFiles.none
         files.recent = names
@@ -139,11 +149,12 @@ struct OpenFiles: Sendable {
         let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard count > 0 else { return .unknown }
         var found: [String: String] = [:]
-        var recent: Set<String> = []
+        var recent: Set<String> = [], programs: Set<String> = []
         let justNow = Int(Date().timeIntervalSince1970) - 600
         let one = Int32(MemoryLayout<proc_fdinfo>.stride)
         for pid in pids.prefix(Int(count)) {
             let name = name(pid)
+            programs.insert(name)
             if let started = StrayScan.startSec(of: pid), started > justNow { recent.insert(name) }
             add(mapped(pid), of: name, to: &found)
             add(start(pid), of: name, to: &found)
@@ -160,6 +171,6 @@ struct OpenFiles: Sendable {
                 add([Self.path(&info.pvip)], of: name, to: &found)
             }
         }
-        return OpenFiles(paths: found.keys.sorted(), holders: found, recent: recent)
+        return OpenFiles(paths: found.keys.sorted(), holders: found, recent: recent, programs: programs)
     }
 }

@@ -136,7 +136,7 @@ struct FeedbackSheet: View {
             }
         }
         HStack {
-            Text("Opens GitHub, where you send it. Boost sends nothing itself.")
+            Text("Opens GitHub in your browser with this filled in. It is public once you press Create there.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Continue on GitHub") { feedback.send() }.boostProminentButton()

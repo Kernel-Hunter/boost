@@ -360,7 +360,13 @@ public enum DiskScan {
         switch target.id {
         case "app-caches":
             if holdsLocalHistory(path) { return .leave }
+            // Poetry keeps its virtual environments here, and projects stop
+            // working without them.
+            if name == "pypoetry" { return .leave }
             return belongsToOpenApp(name, running: running) ? .inUse : .remove
+        case "go":
+            // Inputs that fuzzing found. No build brings them back.
+            return name == "fuzz" ? .leave : .remove
         case "test-browsers":
             // Playwright's MCP server keeps browser profiles here, logins included.
             return name.hasPrefix("mcp-") ? .leave : .remove
@@ -389,6 +395,12 @@ public enum DiskScan {
         }
     }
 
+    /// The builder at work in this cache, if there is one.
+    private static func builder(of target: CleanupTarget, in open: OpenFiles) -> String? {
+        let names = ["go": ["go"], "rust": ["cargo"], "swiftpm": ["swift-build", "swift-test", "swift-run", "swift-package"]]
+        return names[target.id]?.first(where: open.programs.contains)
+    }
+
     private static func plan(_ target: CleanupTarget, in root: URL, home: URL?, running: Set<String>,
                              openFiles: OpenFiles) -> Plan {
         func contents(_ url: URL) -> [URL] {
@@ -409,6 +421,10 @@ public enum DiskScan {
             case .leave: continue
             case .inUse: plan.held.append((child, openFiles.holder(of: child.path) ?? "an open app"))
             case .remove:
+                if let tool = builder(of: target, in: openFiles) {
+                    plan.held.append((child, tool))
+                    continue
+                }
                 let shelf = isShelf(name, of: target)
                 // A uv that has just started may be about to use any package.
                 if shelf, let tool = ["uv", "uvx"].first(where: openFiles.recent.contains) {
@@ -610,13 +626,13 @@ public enum DiskScan {
                     }
                     // Measuring took a while, so something may have started since.
                     if target.id != "trash", Date().timeIntervalSince(started) > 0.5 {
-                        let now = openFiles()
+                        let now = openFiles(), tool = builder(of: target, in: now)
                         for item in going {
-                            guard let by = now.holder(of: item.url.path) else { continue }
+                            guard let by = tool ?? now.holder(of: item.url.path) else { continue }
                             result.inUse.append(item.url.lastPathComponent)
                             result.held.append(.init(bytes: item.bytes, by: by))
                         }
-                        going.removeAll { now.isUsed($0.url.path) }
+                        going.removeAll { tool != nil || now.isUsed($0.url.path) }
                     }
                     // Your own work always goes to the Trash. Caches do when
                     // asked. The Trash itself can only be emptied.

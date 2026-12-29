@@ -27,3 +27,18 @@ struct RowAndKeepTests {
         #expect(Engine.suggestible([kept, other], keepList: ["com.example.kept"]).map(\.id) == ["com.example.other"])
     }
 }
+
+@Suite("Following up on a quit")
+struct QuitFollowUpTests {
+    private func copy(_ pid: pid_t?) -> Item {
+        Item(baseID: "com.example.a", id: "com.example.a", name: "A", category: .app, isAppleSoftware: false, pids: pid.map { [$0] } ?? [],
+             rssBytes: 0, rssKnown: true, cpu: 0, isPaused: false, bundlePath: nil, runningAppPID: pid)
+    }
+
+    @Test("Only the copy that was asked to quit is forced, never another one of the same app")
+    func sameCopy() {
+        #expect(Engine.stillRunning(copy(10), among: [copy(11)]) == nil)
+        #expect(Engine.stillRunning(copy(10), among: [copy(11), copy(10)])?.runningAppPID == 10)
+        #expect(Engine.stillRunning(copy(nil), among: [copy(nil)]) == nil)
+    }
+}

@@ -31,20 +31,24 @@ struct DiskView: View {
         .onAppear { if engine.lastScan == nil { engine.scan() } }
     }
 
-    private var confirmMessage: String {
-        let chosen = engine.selectedTargets
+    private var confirmMessage: String { Self.question(for: engine.selectedTargets) }
+
+    /// Everything the choice includes that is not a plain cache is named.
+    nonisolated static func question(for chosen: [CleanupTarget]) -> String {
+        var parts: [String] = []
+        if chosen.contains(where: { $0.id == "trash" }) {
+            parts.append("Delete also empties your Trash, and those files can not be brought back.")
+            if chosen.count > 1 { parts.append("Move to Trash leaves what is in it alone.") }
+        }
         if chosen.contains(where: \.userData) {
-            return "This includes Xcode Archives, which are your own builds and their debug "
-                 + "symbols. Nothing rebuilds them. They go to the Trash, so you can put them "
-                 + "back until you empty it. Without the symbols, crash reports from those "
-                 + "releases can not be read."
+            parts.append("This includes Xcode Archives, which are your own builds and their debug symbols. "
+                + "Nothing rebuilds them. They go to the Trash, so you can put them back until you empty it. "
+                + "Without the symbols, crash reports from those releases can not be read.")
         }
-        if chosen.contains(where: { !$0.regenerates }) {
-            return "Delete also empties your Trash, and those files can not be brought back. "
-                 + (chosen.count > 1 ? "Move to Trash moves the caches there and leaves what is in it alone." : "")
+        if parts.isEmpty {
+            parts.append("The apps that own these caches make what they need again. Anything in use right now stays.")
         }
-        return "These are caches. The apps that own them make what they need again. "
-             + "Anything in use right now stays."
+        return parts.joined(separator: " ")
     }
 
     // MARK: - Board
