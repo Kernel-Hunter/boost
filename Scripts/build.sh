@@ -16,6 +16,8 @@ VERSION="1.8.0"
 # signed with. The feed is docs/appcast.xml, served by the project's GitHub
 # Pages site; Scripts/appcast.sh adds each release to it. The public key's
 # private half never leaves the maintainer's Keychain. See docs/releasing.md.
+# Where crash and freeze reports go. Empty leaves the reporter out of the build.
+REPORTS_URL="${REPORTS_URL-https://boost-reports.karim-masmoudi-pro.workers.dev/report}"
 FEED_URL="https://kernel-hunter.github.io/boost/appcast.xml"
 ED_PUBLIC_KEY="QKKfpvfADDZDhLbEDTOZ4QKgc5EgHgxP3hGulato8T8="
 
@@ -99,6 +101,7 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSSupportsAutomaticTermination</key><false/>
   <key>SUFeedURL</key><string>$FEED_URL</string>
+  <key>BoostReportsURL</key><string>$REPORTS_URL</string>
   <key>SUPublicEDKey</key><string>$ED_PUBLIC_KEY</string>
   <key>SUEnableAutomaticChecks</key><true/>
   <key>SUScheduledCheckInterval</key><integer>3600</integer>

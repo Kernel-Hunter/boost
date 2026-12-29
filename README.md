@@ -32,7 +32,7 @@ brew install --cask kernel-hunter/boost/boost
 ```
 
 macOS 14 or later, Apple Silicon and Intel. Boost [updates itself](#updating) after that.
-No account, no analytics.
+No account, no tracking.
 
 ## See it
 
@@ -208,12 +208,17 @@ the gentler way.
 | Login item | Starting Boost at login | Only if you turn it on |
 | Admin password | `/usr/sbin/purge` | Only if you turn on the optional disk cache purge |
 
-No analytics and no telemetry. The one network request Boost makes is the update
-check: it downloads a small file listing the latest version from
+Boost does not track how you use it. It makes two kinds of network request. The
+first is the update check: it downloads a small file listing the latest version from
 `kernel-hunter.github.io` over HTTPS. It sends no identifiers, only what any
 download sends (your IP address, and a User-Agent naming Boost's version). It
 happens only after you say yes to automatic checks, or when you click Check for
-Updates. Turn it off in Settings, under Updates. See [SECURITY.md](SECURITY.md).
+Updates. Turn it off in Settings, under Updates.
+
+The second is a crash report. If Boost crashes or freezes, it sends what broke, its
+own version, the macOS version and the Mac's model, so the fault can be fixed. No
+name, no files, no list of apps. Boost tells you before the first one, and a switch
+in Settings stops them. See [SECURITY.md](SECURITY.md).
 
 Once, after real use (your third launch, or about a minute of active use with
 Boost in front), a small card asks for a GitHub star. It never takes focus,

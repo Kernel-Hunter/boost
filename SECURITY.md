@@ -25,8 +25,9 @@ Expect a reply within a week. There is no bounty — this is a solo project.
 | Accessibility (optional) | Count an app's open windows, for "close button quits the app" | Read-only, window counts only. Off unless you enable the feature |
 | Admin password (optional) | `/usr/sbin/purge` | Off by default. See below |
 
-It does **not** read window contents, keystrokes or files. It has no analytics
-and no telemetry. Its only outbound connection is the update check below.
+It does **not** read window contents, keystrokes or files, and it does not track
+how you use it. It makes two kinds of connection: the update check and crash
+reports, both described below. Each has a switch in Settings.
 
 ## Update checks
 
@@ -50,6 +51,21 @@ an exact version in `Package.swift`.
   private key never leaves the maintainer's Mac and is not stored in GitHub, so
   a compromised GitHub account alone cannot ship an update. Details in
   `docs/releasing.md`.
+
+## Crash reports
+
+When Boost crashes or freezes, it sends a short report the next time it opens, so
+the fault can be fixed. Boost says so on its first screen, and sends nothing
+before that message has been shown.
+
+- **What is sent.** What broke (the crash reason and the functions involved),
+  Boost's version, the macOS version and the Mac's model. No name, no file, no
+  list of apps, and nothing that ties two reports to the same Mac. The home
+  folder's name and email addresses are taken out before sending.
+- **Where.** One HTTPS POST to a small service run by the maintainer on
+  Cloudflare. Like any request it carries your IP address. The service uses it for
+  a moment to limit floods and does not store it. Faults are kept for 180 days.
+- **How to turn it off.** Settings, "Report faults by itself".
 
 ## The guard list
 
