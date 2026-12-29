@@ -141,6 +141,7 @@ public struct BoostScene: Scene {
 @MainActor
 public final class BoostDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        if AppWindows.staysInMenuBar(NSAppleEventManager.shared().currentAppleEvent) { AppWindows.stayInMenuBar() }
         Look.shared.apply()
         // Memory use is worth knowing before you go looking for it, so the
         // menu bar item is there whether or not the window is.
@@ -153,6 +154,12 @@ public final class BoostDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--popover") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { StatusItemController.shared.click() }
         }
+    }
+
+    /// A click in the Dock, or opening the app again, while no window shows.
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows { AppWindows.showMain() }
+        return hasVisibleWindows
     }
 
     /// Boost lives in the menu bar, so closing its window is not quitting it.

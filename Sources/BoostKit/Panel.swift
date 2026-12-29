@@ -126,6 +126,7 @@ private struct PanelSettings: View {
     @ObservedObject private var engine = Engine.shared
     @ObservedObject private var look = Look.shared
     @StateObject private var login = LoginItemModel()
+    @AppStorage(AppWindows.windowAtLoginKey) private var windowAtLogin = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -147,6 +148,7 @@ private struct PanelSettings: View {
             }
             group("Behavior") {
                 toggle("Start at login", Binding(get: { login.enabled }, set: { login.set($0) }))
+                if login.enabled { toggle("Open the window at login", $windowAtLogin) }
                 toggle("Free memory harder", $engine.aggressiveReclaim)
                 if let problem = login.problem { Text(problem).font(.system(size: 11)).foregroundStyle(.orange) }
             }

@@ -57,6 +57,7 @@ public struct BoostSettingsView: View {
     @ObservedObject private var rules = Rules.shared
     @ObservedObject private var autoPause = AutoPause.shared
     @StateObject private var login = LoginItemModel()
+    @AppStorage(AppWindows.windowAtLoginKey) private var windowAtLogin = false
     @ObservedObject private var updates = Updates.shared
     @ObservedObject private var cleaner = DiskEngine.shared
     @ObservedObject private var history = CleanHistory.shared
@@ -135,6 +136,14 @@ public struct BoostSettingsView: View {
         Section {
             Toggle(isOn: Binding(get: { login.enabled }, set: { login.set($0) })) {
                 Explained("Start at login", "Boost can only record history while it is open.")
+            }
+            if login.enabled {
+                Picker(selection: $windowAtLogin) {
+                    Text("Only the menu bar").tag(false)
+                    Text("The full window").tag(true)
+                } label: {
+                    Explained("At login, show", "\(Edition.name) runs either way. Click its menu bar item to open the window.")
+                }
             }
             if let problem = login.problem {
                 Text(problem).font(.caption).foregroundStyle(.orange)

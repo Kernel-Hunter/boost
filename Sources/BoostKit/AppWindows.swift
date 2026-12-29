@@ -28,6 +28,30 @@ public enum AppWindows {
         }
     }
 
+    /// Whether macOS started the app at login, and not the person.
+    nonisolated static func isLogin(_ event: NSAppleEventDescriptor?) -> Bool {
+        guard let event, event.eventID == AEEventID(kAEOpenApplication) else { return false }
+        return event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+    }
+
+    /// At login the menu bar item is enough, unless the window was asked for.
+    nonisolated static func staysInMenuBar(_ event: NSAppleEventDescriptor?, store: UserDefaults = .standard) -> Bool {
+        isLogin(event) && !store.bool(forKey: windowAtLoginKey)
+    }
+    nonisolated static let windowAtLoginKey = "windowAtLogin"
+
+    /// SwiftUI opens the window anyway, at a moment of its own, so it is put
+    /// away as soon as it is there. Hidden, not closed: the next click shows it.
+    static func stayInMenuBar(tries: Int = 40) {
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix(mainID) == true }) {
+            window.alphaValue = 0
+            // Once SwiftUI has finished putting it up.
+            DispatchQueue.main.async { window.orderOut(nil); window.alphaValue = 1 }
+        } else if tries > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { stayInMenuBar(tries: tries - 1) }
+        }
+    }
+
     public static func showSettings() {
         if settings == nil {
             let host = NSHostingController(rootView: BoostSettingsView())
