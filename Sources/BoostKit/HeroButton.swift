@@ -33,7 +33,7 @@ struct HeroButtonStyle: ButtonStyle {
 
 /// Moves by Core Animation, outside this process: a button that is always on
 /// screen must not keep the processor awake.
-private struct HeroGlow: NSViewRepresentable {
+struct HeroGlow: NSViewRepresentable {
     let color: NSColor
     let busy: Bool
     let lit: Bool
@@ -45,6 +45,7 @@ private struct HeroGlow: NSViewRepresentable {
     final class Glow: NSView {
         private let halo = CALayer(), face = CAGradientLayer(), sheen = CAGradientLayer(), ring = CAGradientLayer()
         private var state: (busy: Bool, still: Bool)?
+        private var watchers: [NSObjectProtocol] = []
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -103,15 +104,29 @@ private struct HeroGlow: NSViewRepresentable {
         // Layers lose their animations whenever the window is put away.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            watchers.forEach(NotificationCenter.default.removeObserver)
+            watchers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.move() }
+                }
+            }
+            if window == nil { watchers.forEach(NotificationCenter.default.removeObserver); watchers = [] }
             move()
         }
+
+        /// While anything moves, macOS puts the whole window together again for
+        /// every picture, and that costs far more than the button does. So it moves
+        /// only in the window you are using, or while memory is being freed.
+        nonisolated static func moves(still: Bool, busy: Bool, inUse: Bool) -> Bool { !still && (busy || inUse) }
+        /// Slow light needs no 120 pictures a second.
+        private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 24)
 
         private func move() {
             [halo, sheen].forEach { $0.removeAllAnimations() }
             layer?.sublayers?.filter { $0.name == "ring" }.forEach { $0.removeFromSuperlayer() }
             guard let state, window != nil, bounds.width > 0 else { return }
             if state.busy { addRing(turning: !state.still) }
-            guard !state.still else { return }
+            guard Self.moves(still: state.still, busy: state.busy, inUse: window?.isKeyWindow == true) else { return }
 
             let breath = CABasicAnimation(keyPath: "shadowOpacity")
             breath.fromValue = 0.35
@@ -121,6 +136,7 @@ private struct HeroGlow: NSViewRepresentable {
             breath.repeatCount = .infinity
             breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             breath.isRemovedOnCompletion = false
+            breath.preferredFrameRateRange = Self.calm
             halo.add(breath, forKey: "breath")
 
             let run = CABasicAnimation(keyPath: "transform.translation.x")
@@ -133,6 +149,7 @@ private struct HeroGlow: NSViewRepresentable {
             round.duration = state.busy ? 1.2 : 4.5
             round.repeatCount = .infinity
             round.isRemovedOnCompletion = false
+            round.preferredFrameRateRange = Self.calm
             sheen.add(round, forKey: "run")
         }
 

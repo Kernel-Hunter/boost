@@ -42,4 +42,12 @@ struct GlassPlaceTests {
         #expect(place.held(wider, in: window) == wider)
         #expect(place.held(card, in: CGSize(width: 1200, height: 700)) == card)
     }
+
+    @Test("The button's light rests while you use another window, unless it is working")
+    func rests() {
+        #expect(HeroGlow.Glow.moves(still: false, busy: false, inUse: true))
+        #expect(!HeroGlow.Glow.moves(still: false, busy: false, inUse: false))
+        #expect(HeroGlow.Glow.moves(still: false, busy: true, inUse: false))
+        #expect(!HeroGlow.Glow.moves(still: true, busy: true, inUse: true))
+    }
 }
