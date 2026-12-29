@@ -22,7 +22,9 @@ It lives in your menu bar, shows what is really using your RAM, pauses apps you 
 
 <br>
 
-<img src="docs/images/memory.png" alt="Boost's Memory tab: a pressure gauge, one bar splitting memory into app, wired, compressed, cached and free, a history chart, and running apps grouped with their helper processes" width="820">
+<a href="docs/boost-demo.mp4"><img src="docs/images/demo.webp" alt="A short film of Boost: the cause of a slow Mac, freeing memory, processes left running, what fills the disk, and the six themes" width="820"></a>
+
+<sub>Real screens with sample figures. <a href="docs/boost-demo.mp4">Watch it in full quality</a></sub>
 
 </div>
 
@@ -80,49 +82,62 @@ Security, and click Open Anyway next to the message about Boost.
 
 | | |
 | --- | --- |
-| **Why is my Mac slow?** | One line that names the cause: an app holding most of the memory, one keeping the processor busy, heat, a full disk, or leftover processes. Each comes with a button to fix it. If nothing is wrong, it says so. |
-| **Menu bar popover** | How tight memory is, one bar showing app, wired, compressed, cached and free memory, the likeliest cause of a slow Mac, and the five apps using the most. Point at one to pause or quit it. Free Memory is one click away. |
-| **Stray processes** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds, its project folder and its command. Nothing is ticked until you tick it, and services run by launchd or `brew services` are never listed. |
-| **A week of history** | One reading a minute for seven days. Chart it over 2 hours, 24 hours or 7 days, with the peak, the average and how often your Mac went into swap. |
+| **Why is my Mac slow?** | One line that names the cause: an app holding most of the memory, one keeping the processor busy, heat, a full disk, or leftover processes. Most come with a button to fix it. If nothing is wrong, it says so. |
+| **One screen for the essentials** | Memory, processor and graphics use, their temperatures, and free disk space. Below that, a day of memory use, what fills it, and the biggest apps. |
+| **Menu bar panel** | How tight memory is, one bar showing app, wired, compressed, cached and free memory, the likeliest cause of a slow Mac, and the apps using the most. Free Memory is one click away. |
+| **Left Running** | Finds MCP servers, dev servers, coding agents and other developer tools that are still running after their terminal or app closed. Shows the memory each holds and what it belongs to. Nothing is chosen until you choose it, and services run by launchd or `brew services` are never listed. |
+| **A week of history** | One reading a minute for seven days, over 2 hours, 24 hours or 7 days. |
 | **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
 | **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
-| **Disk** | Caches the owning tool rebuilds: Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright, Xcode DerivedData and device support, simulators, app caches, logs. Hidden files count, shared copies count once, and the caches of open apps are left alone. Docker's disk image is shown with the command to shrink it, never deleted. |
+| **Six themes** | Each with its own color, in light and dark. You can also pick any of eight colors yourself. |
+
+Disk Space shows what fills your disk as a map, where a bigger tile is a bigger folder:
+
+| | |
+| --- | --- |
+| **Caches** | What the owning tool rebuilds: Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright, Xcode DerivedData and device support, simulators, app caches, logs. Whatever an open app is using is left alone. Choose Safe picks only what comes back by itself. |
 | **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
 | **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
 | **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
-| **Uninstall** | Pick an app or drop one on the window. Leftovers in your Library are listed with sizes before anything moves, with an Undo. |
-| **Copy Report** | A plain text summary for a bug report: your Mac, pressure, swap, biggest apps. App names and sizes only, no file paths, nothing sent anywhere. |
+| **Apps** | Pick an app or drop one on the window. Leftovers in your Library are listed with sizes before anything moves, with an Undo. |
 
-Also: start at login, a Dock badge, an optional global shortcut (⌥⌘B), light and
-dark mode, and Liquid Glass on macOS 26. Older systems get a plain material look.
+Also: start at login, a Dock badge, an optional global shortcut (⌥⌘B), Copy Report
+for bug reports, a form for problems and ideas, and Liquid Glass on macOS 26. Older
+systems get a drawn version of the same look.
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/images/strays.png" alt="Boost's Stray Processes tab: an MCP server and a dev server still running after their terminal closed, each with its memory, project folder and command" width="820"><br>
-  <sub><b>Stray Processes</b>: what your terminal left running</sub>
+  <img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it, the biggest apps and everything that is running" width="820"><br>
+  <sub><b>Memory</b>: what is using it, and whether that matters</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/disk.png" alt="Boost's Disk tab: reclaimable caches with an explanation of each and nothing ticked by default"></td>
-    <td width="50%"><img src="docs/images/ai-models.png" alt="Boost's AI Models tab: Ollama and Hugging Face models with sizes and last use, nothing ticked"></td>
+    <td width="50%"><img src="docs/images/disk.png" alt="Boost's Disk Space screen: free space, what is safe to clean, and a map of caches, large files, apps, projects and AI models"></td>
+    <td width="50%"><img src="docs/images/caches.png" alt="Boost's Caches screen with the safe ones chosen: each cache is a tile as large as its size, with a list below that says what each one is"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Disk</b>: nothing is ticked for you</sub></td>
+    <td align="center"><sub><b>Disk Space</b>: everything on one map</sub></td>
+    <td align="center"><sub><b>Caches</b>: Choose Safe leaves out anything that needs a thought</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed, with the memory each holds"></td>
+    <td width="50%"><img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with sizes and when each was last opened"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Left Running</b>: what your terminal forgot</sub></td>
     <td align="center"><sub><b>AI Models</b>: what removing each one frees</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/uninstall.png" alt="Boost's Uninstall tab: a searchable list of installed apps with sizes and when each was last used"></td>
-    <td width="50%" align="center"><img src="docs/images/popover.png" alt="Boost's menu bar popover: a memory pressure gauge and bar, a graph, the apps using the most memory, and free disk space" width="240"></td>
+    <td width="50%"><img src="docs/images/themes.png" alt="The Memory screen in six themes: Silk, Midnight, Forest, Plum, Ember and Graphite"></td>
+    <td width="50%" align="center"><img src="docs/images/popover.png" alt="Boost's menu bar panel on a busy Mac: 83 percent in use, the Free Memory button and the five apps using the most" width="240"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Uninstall</b>: leftovers listed before anything moves</sub></td>
-    <td align="center"><sub><b>Menu bar popover</b></sub></td>
+    <td align="center"><sub><b>Themes</b>: Silk, Midnight, Forest, Plum, Ember, Graphite</sub></td>
+    <td align="center"><sub><b>Menu bar panel</b></sub></td>
   </tr>
 </table>
-
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
 
 ## Why it is built this way
 
@@ -137,7 +152,7 @@ Mac slower. Boost does the opposite on purpose.
   as available, because it is.
 - **Nothing is ticked for you.** Removing files should be a decision.
 - **Almost everything goes to the Trash**, so you can put it back. Only the
-  caches in the Disk tab are deleted, and the screen says so.
+  caches in Disk Space are deleted, and the screen says so.
 - **Two safety layers guard deletion.** An allowlist of what may be scanned, and a
   second check of the resolved path right before each removal. A symlink in a
   cache that points at your documents is how tools like this destroy data, and
@@ -226,6 +241,10 @@ Yes, and the parts that matter always will be. Safety, honest readings and
 anything that already shipped free are not going behind a paywall. The rules are
 written into [`Pro.swift`](Sources/BoostKit/Pro.swift).
 
+The sidebar also lists screens with a lock. They belong to Boost Pro, a separate app
+that is still being built and is not on sale. If you would rather not see them, turn
+them off in Settings, under General.
+
 </details>
 
 <details>
@@ -263,10 +282,11 @@ much easier to track down.
 Translations are welcome, and corrections from native speakers are welcome as
 pull requests. The English README is the source.
 
-To regenerate the screenshots from the real views:
+To take the screenshots again from the real views, with sample figures instead of
+your own apps and files:
 
 ```bash
-swift build && .build/debug/boost --snapshot docs/snapshots
+swift build && .build/debug/boost --snapshot docs/snapshots --sample
 ```
 
 ## For AI agents
