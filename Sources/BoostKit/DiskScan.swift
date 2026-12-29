@@ -397,6 +397,10 @@ public enum DiskScan {
         "DawnGraphiteCache", "GraphiteDawnCache", "CachedData", "component_crx_cache",
     ]
 
+    /// Not web caches but code made ready for the app itself. These wait until it
+    /// is closed.
+    private static let waiting: Set<String> = ["CachedData", "component_crx_cache"]
+
     /// Folders of macOS and of people's own things. Opening some of them makes
     /// macOS ask about contacts or calls.
     private static func isPrivate(_ app: String) -> Bool {
@@ -737,7 +741,11 @@ public enum DiskScan {
             return belongsToOpenApp(name, running: running) ? .inUse : .remove
         case "inside-apps":
             if root.hasSuffix("/Cache"), !isCacheFile(name) { return .leave }
-            return appName(path) == nil ? .leave : .remove
+            guard let app = appName(path), let end = path.range(of: "/Library/Application Support/")?.upperBound else { return .leave }
+            guard waiting.contains((root as NSString).lastPathComponent) else { return .remove }
+            // Some apps go by another name than their folder. One that is open
+            // always has something of its own open in there.
+            return belongsToOpenApp(app, running: running) || open.isUsed(path[..<end] + app) ? .inUse : .remove
         case "aerials":
             // The chosen ones are named in macOS's own settings. If those can
             // not be read, nothing goes.

@@ -164,6 +164,20 @@ struct CleanupGapTests {
         #expect(!exists(h, "Library/Caches/Comet/Default/Cache/a") && !exists(h, "Library/Caches/Google/Chrome/Default/Cache/c"))
     }
 
+    @Test("Prepared program code of an open app waits, its web cache does not")
+    func preparedCode() throws {
+        let app = "Library/Application Support/Acme"
+        let h = try home(["\(app)/Local State", "\(app)/CachedData/v1/a", "\(app)/component_crx_cache/b", "\(app)/Code Cache/js/c"])
+        defer { try? fm.removeItem(at: h) }
+        clean("inside-apps", h, running: ["Acme"])
+        #expect(exists(h, "\(app)/CachedData/v1/a") && exists(h, "\(app)/component_crx_cache/b") && !exists(h, "\(app)/Code Cache/js"))
+        // An app under another name shows by the files it has open.
+        clean("inside-apps", h, open: .holding(["\(OpenFiles.none.real(h.path))/\(app)/Local State": "Other Name"]))
+        #expect(exists(h, "\(app)/CachedData/v1/a"))
+        clean("inside-apps", h)
+        #expect(!exists(h, "\(app)/CachedData/v1") && !exists(h, "\(app)/component_crx_cache/b"))
+    }
+
     @Test("Rust versions: the default and the ones a folder is set to stay")
     func rust() throws {
         let h = try home(["stable", "1.90.0", "1.96.0", "1.98.1", "my-own"].map { ".rustup/toolchains/\($0)-aarch64-apple-darwin/bin/rustc" })

@@ -54,7 +54,7 @@ https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
 <img src="docs/images/disk.png" alt="Boost's Disk Space screen: free space, what is safe to clean, and a map of caches, large files, apps, projects and AI models" width="100%">
 
 - A bigger tile is a bigger folder. One scan covers caches, projects, large files, AI models and apps.
-- **Choose Safe** picks only what comes back by itself. Whatever an open app or tool is using is left alone.
+- **Choose Safe** picks only what comes back by itself. Tools that a program is running from stay, and browsers can stay open.
 - Old `node_modules`, build folders and virtualenvs in projects you have not touched for months.
 - Uninstall an app with its leftovers, and undo it.
 
@@ -103,7 +103,7 @@ https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
 | | |
 | --- | --- |
 | **Caches** | What the owning tool rebuilds: Homebrew, npm, npx, Yarn, pnpm, Bun, pip, uv, Cargo, Go builds and modules, Clang modules, CocoaPods, Gradle, Playwright, pre-commit, Xcode DerivedData and device support, simulators, app caches, logs. It also finds the caches that browsers and apps like Slack or VS Code keep among their own files, and the wallpaper videos macOS downloaded. |
-| **What is in use stays** | Whatever a running app or tool is using is left alone, package by package for npx and uv, and the screen says how much was kept and for which app. Choose Safe picks only what comes back by itself. |
+| **What is in use stays** | What a running app or tool is using is kept, package by package for npx and uv, and the screen says how much and for which app. The web caches of browsers and apps like Slack are the exception: they can go while the app is open, and pages fill them again. You can also choose to include tools in use. Those go to the Trash. |
 | **One scan for everything** | Every Scan button measures caches, projects, large files, AI models and apps together, so no page shows old figures. |
 | **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
 | **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
