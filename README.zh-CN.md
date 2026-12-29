@@ -30,7 +30,7 @@
 
 > 精简翻译。完整且以此为准的版本是英文的 [README](README.md)。
 
-如果你看过 CleanMyMac、iStat Menus 或 AppCleaner，又不想订阅付费，Boost 涵盖了大多数人真正会用到的部分。无需账号，没有统计分析，唯一的网络请求是检查更新，而且可以关闭。
+如果你看过 CleanMyMac、iStat Menus 或 AppCleaner，又不想订阅付费，Boost 涵盖了大多数人真正会用到的部分。无需账号，没有统计分析，只有检查更新和崩溃后的报告会联网，两者都可以关闭。
 
 ## 安装
 
@@ -49,7 +49,7 @@ cd boost && ./Scripts/build.sh
 
 ### 更新
 
-从 1.5.0 起，Boost 可以自行更新。在 Boost 菜单中选择 Check for Updates…，或者让它每天检查一次（第二次打开时会先征求你的同意）。有新版本时，你会看到更新内容，点击 Install 即可。不用手动删除或下载任何东西，用 Homebrew 安装的也一样。
+从 1.5.0 起，Boost 可以自行更新。在 Boost 菜单中选择 Check for Updates…，或者让它在打开时以及之后每五分钟检查一次（第二次打开时会先征求你的同意）。有新版本时，你会看到更新内容，点击 Install 即可。不用手动删除或下载任何东西，用 Homebrew 安装的也一样。
 
 如果你用的是 1.4.1 或更早的版本，请先按旧方式更新一次（`brew upgrade --cask boost`，或下载新的 zip）。之后就由应用自己更新了。
 
@@ -69,7 +69,7 @@ Boost 没有经过公证，因为公证需要付费的 Apple 开发者账号。�
 | | |
 | --- | --- |
 | **菜单栏弹出窗口** | 内存压力、简短的曲线图、swap、缓存内存和压缩内存，以及占用最多的五个应用。指向某个应用即可暂停或退出它。Free Memory 一键即可使用。 |
-| **残留进程** | 查找终端或应用关闭后仍在运行的 MCP 服务器、开发服务器、编程代理和其他开发工具（界面中为 Stray Processes）。显示各自占用的内存、项目文件夹和命令。默认不勾选任何项，由 launchd 或 `brew services` 运行的服务不会列出。 |
+| **残留进程** | 查找终端或应用关闭后仍在运行的 MCP 服务器、开发服务器、编程代理和其他开发工具（界面中为 Left Running）。显示各自占用的内存、项目文件夹和命令。默认不勾选任何项，由 launchd 或 `brew services` 运行的服务不会列出。 |
 | **一周的历史记录** | 七天内每分钟记录一次。可按 2 小时、24 小时或 7 天绘制图表，显示峰值、平均值，以及 Mac 进入 swap 的频率。 |
 | **暂停，而不是退出** | 冻结应用及其辅助进程。不占 CPU，状态保留，恢复后从原处继续。也可以让应用在后台 5 到 60 分钟后自动暂停。 |
 | **有意义的提醒** | 当 swap 超过 1、2 或 4 GB，或内存持续紧张满一分钟时发出通知，并指出占用最多的应用。短暂的峰值会被忽略。 |
@@ -128,7 +128,7 @@ Mem Reduct 这类 Windows 工具会调用 `EmptyWorkingSet`，让一个进程把
 
 所以 Boost 使用 macOS 实际提供的手段。它通过 Apple 自带的 `memory_pressure` 工具向系统请求内存，促使内核释放闲置页面并尽可能压缩。然后对比前后的读数，只报告真正不再被占用的部分。它不会关闭应用、删除文件或索要密码，一旦 swap 开始增长就会提前停止。
 
-在一般情况下，大约能释放几百 MB 到 1 GB 左右。如果你的 Mac 并不缺内存，可释放的闲置内存就很少。Settings 里有一个激进模式，会请求得更狠。它默认关闭，并会说明原因：压得太过，内核可能会自己杀掉某个进程。
+在一般情况下，大约能释放几百 MB 到 1 GB 左右。如果你的 Mac 并不缺内存，可释放的闲置内存就很少。从 1.7 起，Boost 默认请求得更用力，因为这样能取回更多。在这个强度下，macOS 也可能结束闲置的后台辅助进程，就像内存不足时一样。想用更温和的方式，请在 Settings 中关闭 Reclaim more。
 
 </details>
 
@@ -141,11 +141,14 @@ Mem Reduct 这类 Windows 工具会调用 `EmptyWorkingSet`，让一个进程把
 | --- | --- | --- |
 | 无 | 读取进程表和内存统计，并向你自己的应用发送信号 | 始终 |
 | Accessibility | 统计应用打开的窗口数 | 仅用于“关闭按钮即退出应用” |
+| 你的文件夹 | 在 Desktop、Documents 和 Downloads 中查找大文件 | 第一次点击 Scan 时 macOS 可能会询问 |
 | Notifications | swap 和内存压力提醒 | 仅在你开启时 |
 | Login item | 登录时启动 Boost | 仅在你开启时 |
 | Admin password | `/usr/sbin/purge` | 仅在你开启可选的磁盘缓存清理时 |
 
-没有统计分析，没有遥测。Boost 唯一的网络请求是检查更新：通过 HTTPS 从 `kernel-hunter.github.io` 下载一个列出最新版本的小文件。它不发送任何标识符，只有任何下载都会带的信息（你的 IP 地址，以及标明 Boost 版本的 User-Agent）。只有在你同意自动检查之后，或你点击 Check for Updates 时才会发生。可在 Settings 的 Updates 下关闭。参见 [SECURITY.md](SECURITY.md)。
+Boost 不会跟踪你的使用方式。它有两种网络请求。第一种是检查更新：通过 HTTPS 从 `kernel-hunter.github.io` 下载一个列出最新版本的小文件。它不发送任何标识符，只有任何下载都会带的信息（你的 IP 地址，以及标明 Boost 版本的 User-Agent）。只有在你同意自动检查之后，或你点击 Check for Updates 时才会发生。可在 Settings 的 Updates 下关闭。
+
+第二种是崩溃报告。如果 Boost 崩溃或卡死，它会发送出错的内容、自身版本、macOS 版本和 Mac 型号，以便修复问题。不含姓名、文件或应用列表。第一次发送前 Boost 会告诉你，也可以在 Settings 中关闭。参见 [SECURITY.md](SECURITY.md)。
 
 </details>
 
@@ -164,6 +167,8 @@ Mem Reduct 这类 Windows 工具会调用 `EmptyWorkingSet`，让一个进程把
 <br>
 
 是的，而且重要的部分将一直免费。安全、诚实的读数，以及已经免费发布的功能，都不会被放到付费墙后面。规则写在 [`Pro.swift`](Sources/BoostKit/Pro.swift) 里。
+
+侧边栏里还有带锁的界面。它们属于 Boost Pro，这是一个仍在开发、尚未发售的独立应用。你可以在 Settings 的 General 中隐藏它们。
 
 </details>
 

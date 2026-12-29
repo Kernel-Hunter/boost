@@ -30,7 +30,7 @@ Elle vit dans la barre des menus, montre ce qui utilise vraiment votre RAM, met 
 
 > Traduction condensée. Le [README](README.md) en anglais est la version complète et fait foi.
 
-Si vous avez regardé CleanMyMac, iStat Menus ou AppCleaner sans vouloir d'abonnement, Boost couvre les fonctions que la plupart des gens utilisent vraiment. Pas de compte, pas d'analytique, et la seule requête réseau qu'il fait est une vérification de mise à jour que vous pouvez désactiver.
+Si vous avez regardé CleanMyMac, iStat Menus ou AppCleaner sans vouloir d'abonnement, Boost couvre les fonctions que la plupart des gens utilisent vraiment. Pas de compte, pas d'analytique, et il n'envoie que deux choses, que vous pouvez désactiver : une vérification de mise à jour et un rapport après un plantage.
 
 ## Installation
 
@@ -49,7 +49,7 @@ Nécessite macOS 14 ou plus récent. Un seul binaire universel pour Apple Silico
 
 ### Mise à jour
 
-À partir de la 1.5.0, Boost se met à jour tout seul. Choisissez Check for Updates… dans le menu Boost, ou laissez-le vérifier une fois par jour (il vous le demande la deuxième fois que vous l'ouvrez). Quand une nouvelle version sort, vous voyez ce qui a changé et vous cliquez sur Install. Il n'y a rien à supprimer ni à télécharger à la main, et cela fonctionne de la même façon si vous l'avez installé avec Homebrew.
+À partir de la 1.5.0, Boost se met à jour tout seul. Choisissez Check for Updates… dans le menu Boost, ou laissez-le vérifier à l'ouverture puis toutes les cinq minutes (il vous le demande la deuxième fois que vous l'ouvrez). Quand une nouvelle version sort, vous voyez ce qui a changé et vous cliquez sur Install. Il n'y a rien à supprimer ni à télécharger à la main, et cela fonctionne de la même façon si vous l'avez installé avec Homebrew.
 
 Si vous avez la 1.4.1 ou une version plus ancienne, mettez à jour une fois à l'ancienne (`brew upgrade --cask boost`, ou téléchargez le nouveau zip). Ensuite, c'est l'app qui s'en charge.
 
@@ -69,7 +69,7 @@ Si vous avez quand même téléchargé le zip : sous macOS 14, faites un clic dr
 | | |
 | --- | --- |
 | **Popover de la barre des menus** | Pression mémoire, un court graphique, swap, mémoire en cache et compressée, et les cinq apps qui en utilisent le plus. Pointez l'une d'elles pour la mettre en pause ou la quitter. Free Memory est à un clic. |
-| **Processus orphelins** | Trouve les serveurs MCP, serveurs de développement, agents de code et autres outils encore actifs après la fermeture de leur terminal ou app (Stray Processes dans l’interface). Affiche la mémoire, le dossier du projet et la commande de chacun. Rien n’est coché d’avance, et les services de launchd ou `brew services` ne sont pas listés. |
+| **Processus orphelins** | Trouve les serveurs MCP, serveurs de développement, agents de code et autres outils encore actifs après la fermeture de leur terminal ou app (Left Running dans l’interface). Affiche la mémoire, le dossier du projet et la commande de chacun. Rien n’est coché d’avance, et les services de launchd ou `brew services` ne sont pas listés. |
 | **Une semaine d'historique** | Une mesure par minute pendant sept jours. Affichez-la sur 2 heures, 24 heures ou 7 jours, avec le pic, la moyenne et le nombre de fois où votre Mac est passé en swap. |
 | **Mettre en pause, pas quitter** | Fige une app et ses processus auxiliaires. Pas de CPU, l'état est conservé et la reprise se fait exactement là où elle s'était arrêtée. Mettez les apps en pause automatiquement après 5 à 60 minutes en arrière-plan. |
 | **Des alertes qui ont du sens** | Une notification quand le swap dépasse 1, 2 ou 4 Go, ou quand la mémoire reste tendue pendant une minute entière. Elle nomme l'app qui en utilise le plus. Les pics brefs sont ignorés. |
@@ -128,7 +128,7 @@ Les outils Windows comme Mem Reduct appellent `EmptyWorkingSet`, qui permet à u
 
 Boost utilise donc ce que macOS propose réellement. Il demande de la mémoire au système via l'outil `memory_pressure` d'Apple, qui incite le noyau à libérer les pages inactives et à compresser ce qu'il peut. Il compare ensuite les mesures avant et après et ne signale que ce qui a réellement cessé d'être utilisé. Il ne ferme pas d'apps, ne supprime pas de fichiers et ne demande pas de mot de passe, et il s'arrête plus tôt si le swap se met à croître.
 
-Comptez de quelques centaines de Mo à environ un gigaoctet lors d'une exécution typique. Si votre Mac ne manque pas de mémoire, il y a peu d'inactif à rendre. Settings propose un mode agressif qui demande plus fort. Il est désactivé par défaut et vous avertit de la raison : poussé trop loin, le noyau peut tuer quelque chose de lui-même.
+Comptez de quelques centaines de Mo à environ un gigaoctet lors d'une exécution typique. Si votre Mac ne manque pas de mémoire, il y a peu d'inactif à rendre. Depuis la 1.7, Boost demande plus fort par défaut, car il récupère davantage. À ce niveau, macOS peut aussi fermer des processus auxiliaires inactifs en arrière-plan, comme il le fait quand la mémoire manque. Désactivez Reclaim more dans Settings pour une méthode plus douce.
 
 </details>
 
@@ -141,11 +141,14 @@ Comptez de quelques centaines de Mo à environ un gigaoctet lors d'une exécutio
 | --- | --- | --- |
 | Aucune | Lire la table des processus et les statistiques mémoire, et envoyer des signaux à vos propres apps | Toujours |
 | Accessibility | Compter les fenêtres ouvertes d'une app | Seulement pour « le bouton de fermeture quitte l'app » |
+| Vos dossiers | Trouver les gros fichiers dans Desktop, Documents et Downloads | macOS peut demander la première fois que vous cliquez sur Scan |
 | Notifications | Les alertes de swap et de pression | Seulement si vous les activez |
 | Login item | Lancer Boost à l'ouverture de session | Seulement si vous l'activez |
 | Admin password | `/usr/sbin/purge` | Seulement si vous activez la purge facultative du cache disque |
 
-Pas d'analytique, pas de télémétrie. La seule requête réseau de Boost est la vérification de mise à jour : il télécharge en HTTPS depuis `kernel-hunter.github.io` un petit fichier qui indique la dernière version. Il n'envoie aucun identifiant, seulement ce que tout téléchargement envoie (votre adresse IP et un User-Agent qui nomme la version de Boost). Cela n'arrive qu'une fois que vous avez accepté les vérifications automatiques, ou quand vous cliquez sur Check for Updates. Désactivez-la dans Settings, sous Updates. Voir [SECURITY.md](SECURITY.md).
+Boost ne suit pas votre utilisation. Il fait deux sortes de requêtes réseau. La première est la vérification de mise à jour : il télécharge en HTTPS depuis `kernel-hunter.github.io` un petit fichier qui indique la dernière version. Il n'envoie aucun identifiant, seulement ce que tout téléchargement envoie (votre adresse IP et un User-Agent qui nomme la version de Boost). Cela n'arrive qu'une fois que vous avez accepté les vérifications automatiques, ou quand vous cliquez sur Check for Updates. Désactivez-la dans Settings, sous Updates.
+
+La seconde est un rapport de plantage. Si Boost plante ou se fige, il envoie ce qui a cassé, sa version, la version de macOS et le modèle du Mac, pour que le défaut puisse être corrigé. Pas de nom, pas de fichiers, pas de liste d'apps. Boost vous prévient avant le premier envoi, et un réglage dans Settings les arrête. Voir [SECURITY.md](SECURITY.md).
 
 </details>
 
@@ -164,6 +167,8 @@ La pause envoie `SIGSTOP` à l'app et à ses processus auxiliaires, et la repris
 <br>
 
 Oui, et les parties qui comptent le resteront toujours. La sécurité, les mesures honnêtes et tout ce qui est déjà sorti gratuit ne passeront pas derrière un paywall. Les règles sont écrites dans [`Pro.swift`](Sources/BoostKit/Pro.swift).
+
+La barre latérale montre aussi des écrans avec un cadenas. Ils appartiennent à Boost Pro, une app séparée encore en cours de création et pas en vente. Vous pouvez les masquer dans Settings, sous General.
 
 </details>
 
