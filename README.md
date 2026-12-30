@@ -76,8 +76,13 @@ No account, no tracking.
 <img src="docs/images/popover.png" alt="Boost's menu bar panel on a busy Mac: the Free Memory button and the apps using the most" width="28%">
 </p>
 
+<p>
+<img src="docs/images/matte.png" alt="The Memory screen in the Matte material, dark and light: solid cards, a plain background and quieter colors" width="100%">
+</p>
+
 - The panel shows how tight memory is, the likeliest cause of a slow Mac, and the apps using the most.
 - Six themes in light and dark, or any of eight colors.
+- Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
 - An alert when swap grows or memory stays tight, with the name of the app behind it.
 
 <details>
@@ -97,6 +102,7 @@ No account, no tracking.
 | **Pause, not quit** | Freezes an app and its helpers. No CPU, state kept, resumes exactly where it was. Pause apps automatically after 5 to 60 minutes in the background. |
 | **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
 | **Six themes** | Each with its own color, in light and dark. You can also pick any of eight colors yourself. |
+| **Glass or Matte** | What everything is made of. Matte keeps every screen as it is and swaps the frosted glass for solid surfaces and paint-like colors. Switch in Settings, Look, or with the palette button at the top of the window. |
 
 **Disk Space**
 
@@ -146,6 +152,9 @@ menu, or let it check when Boost opens and every five minutes. When a new versio
 is out you see what changed and click Install. There is nothing to
 delete or download by hand, and this works the same if you installed with
 Homebrew.
+
+Turn on "Install updates by itself" in Settings, Updates, and new versions go in
+while you are not using Boost. It comes back in the menu bar.
 
 If you have 1.4.1 or older, update once the old way (`brew upgrade --cask boost`,
 or download the new zip). After that the app does it.

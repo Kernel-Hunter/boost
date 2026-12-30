@@ -86,6 +86,15 @@
   });
 
   /* ---------------------------------------------------- themes */
+  const finishButtons = $$("[data-set-finish]");
+  const finishNotes = { glass: "Frosted glass over folds of silk.", matte: "Solid surfaces and quieter colors, with no glass and no glow." };
+  finishButtons.forEach((btn) => btn.addEventListener("click", () => {
+    const name = btn.dataset.setFinish;
+    document.getElementById("themeShot").classList.toggle("matte", name === "matte");
+    document.getElementById("finishNote").textContent = finishNotes[name];
+    finishButtons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+  }));
+
   const themeButtons = $$("[data-set-theme]");
   themeButtons.forEach((btn) => btn.addEventListener("click", () => {
     const name = btn.dataset.setTheme;

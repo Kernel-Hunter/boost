@@ -20,10 +20,15 @@ done
 wait
 
 # Six themes in one picture. The page shows one at a time, 640 points wide.
-themes=()
-for name in silk midnight forest plum ember graphite; do themes+=(-i "$from/theme-$name.png"); done
-ffmpeg -y -loglevel error "${themes[@]}" -filter_complex "[0]scale=1280:868:flags=lanczos[a];[1]scale=1280:868:flags=lanczos[b];[2]scale=1280:868:flags=lanczos[c];[3]scale=1280:868:flags=lanczos[d];[4]scale=1280:868:flags=lanczos[e];[5]scale=1280:868:flags=lanczos[f];[a][b][c]hstack=3[x];[d][e][f]hstack=3[y];[x][y]vstack" "$from/themes-large.png"
-webp -q 84 "$from/themes-large.png" -o "$to/themes.webp"
+sheet() {
+  themes=()
+  for name in silk midnight forest plum ember graphite; do themes+=(-i "$1/theme-$name.png"); done
+  ffmpeg -y -loglevel error "${themes[@]}" -filter_complex "[0]scale=1280:868:flags=lanczos[a];[1]scale=1280:868:flags=lanczos[b];[2]scale=1280:868:flags=lanczos[c];[3]scale=1280:868:flags=lanczos[d];[4]scale=1280:868:flags=lanczos[e];[5]scale=1280:868:flags=lanczos[f];[a][b][c]hstack=3[x];[d][e][f]hstack=3[y];[x][y]vstack" "$1/themes-large.png"
+  webp -q 84 "$1/themes-large.png" -o "$to/$2.webp"
+}
+sheet "$from" themes
+# The same in Matte, which the page shows on request.
+[ ! -d "$from/matte" ] || sheet "$from/matte" themes-matte
 
 # The tilted window behind the headline: the banner without its text.
 webp -q 84 -crop 2060 0 3060 2240 -resize 2480 0 "$from/banner-large.png" -o "$to/hero.webp"

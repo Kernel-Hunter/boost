@@ -11,6 +11,7 @@ chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 
 swift build 2>&1 | tail -1
 "$(swift build --show-bin-path)/boost" --snapshot "$work" --sample --sharp >/dev/null 2>&1
+"$(swift build --show-bin-path)/boost" --snapshot "$work/matte" --sample --sharp --matte >/dev/null 2>&1
 
 for pair in memory:memory strays:strays disk-overview:disk disk-caches-chosen:caches disk-aiModels:ai-models disk-apps:uninstall; do
   sips -Z 1770 "$work/${pair%%:*}.png" --out "$images/${pair##*:}.png" >/dev/null
@@ -20,6 +21,9 @@ sips -Z 934 "$work/popover-busy.png" --out "$images/popover.png" >/dev/null
 themes=()
 for name in silk midnight forest plum ember graphite; do themes+=(-i "$work/theme-$name.png"); done
 ffmpeg -y -loglevel error "${themes[@]}" -filter_complex "[0]scale=640:434[a];[1]scale=640:434[b];[2]scale=640:434[c];[3]scale=640:434[d];[4]scale=640:434[e];[5]scale=640:434[f];[a][b][c]hstack=3[x];[d][e][f]hstack=3[y];[x][y]vstack" "$images/themes.png"
+
+# The other material, dark beside light.
+ffmpeg -y -loglevel error -i "$work/matte/memory-busy.png" -i "$work/matte/memory-light.png" -filter_complex "[0]scale=1200:-1:flags=lanczos[a];[1]scale=1200:-1:flags=lanczos[b];[a][b]hstack" "$images/matte.png"
 
 # The icon with its margin, for the readme, the website and browser tabs.
 sips -s format png -Z 256 Resources/AppIcons/mint.heic --out "$images/icon.png" >/dev/null
