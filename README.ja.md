@@ -103,7 +103,7 @@ Boost は公証（notarization）を受けていません。公証には有料�
   </tr>
 </table>
 
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="動画を見る" width="100%"></a>
 
 ## このように作った理由
 

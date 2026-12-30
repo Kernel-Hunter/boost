@@ -36,7 +36,7 @@ No account, no tracking.
 
 ## See it
 
-https://github.com/user-attachments/assets/79dd77da-e08e-4a75-9024-df9c27fb655b
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="Watch the video: Boost in one minute, with sound" width="100%"></a>
 
 ## Features
 

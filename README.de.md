@@ -103,7 +103,7 @@ Au√üerdem: Start beim Anmelden, ein Dock-Badge, ein optionales globales Tastenk√
   </tr>
 </table>
 
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="Video ansehen" width="100%"></a>
 
 ## Warum es so gebaut ist
 

@@ -103,7 +103,7 @@ Boost 没有经过公证，因为公证需要付费的 Apple 开发者账号。�
   </tr>
 </table>
 
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="观看视频" width="100%"></a>
 
 ## 为什么这样设计
 

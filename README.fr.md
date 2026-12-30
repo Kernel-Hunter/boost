@@ -103,7 +103,7 @@ Aussi : lancement à l'ouverture de session, un badge dans le Dock, un raccourci
   </tr>
 </table>
 
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="Voir la vidéo" width="100%"></a>
 
 ## Pourquoi il est conçu ainsi
 

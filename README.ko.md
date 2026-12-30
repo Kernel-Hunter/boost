@@ -103,7 +103,7 @@ Boost는 공증(notarization)을 받지 않았습니다. 공증에는 유료 App
   </tr>
 </table>
 
-https://github.com/user-attachments/assets/80e43cb2-c93a-4dbd-94ce-54885221b0df
+<a href="https://kernel-hunter.github.io/boost/#film"><img src="docs/images/video.jpg" alt="동영상 보기" width="100%"></a>
 
 ## 이렇게 만든 이유
 
