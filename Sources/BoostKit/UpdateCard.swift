@@ -18,6 +18,15 @@ enum UpdateNotice: Equatable {
         }
     }
 
+    /// For the narrow sidebar, which has the app's name at its top.
+    var short: String {
+        switch self {
+        case .downloading: return "Downloading \(version)"
+        case .ready: return "\(version) is ready"
+        case .updated: return "Updated to \(version)"
+        }
+    }
+
     var detail: String {
         switch self {
         case .downloading: return "You can keep working."
@@ -33,55 +42,57 @@ enum UpdateNotice: Equatable {
     }
 }
 
-/// In the corner of the window, on every screen, until you answer it.
+/// At the foot of the sidebar, on every screen, where it covers nothing.
 struct UpdateCard: View {
     @ObservedObject private var updates = Updates.shared
-    @ObservedObject private var look = Look.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// One line, for a short window.
+    var short = false
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            if let notice = updates.notice {
-                card(notice).id(look.stamp)
-                    .transition(reduceMotion ? .opacity : .offset(y: -10).combined(with: .opacity))
-            }
+        if let notice = updates.notice {
+            if short { line(notice) } else { card(notice) }
         }
-        .animation(.easeOut(duration: reduceMotion ? 0.12 : 0.22), value: updates.notice)
+    }
+
+    @ViewBuilder private func line(_ notice: UpdateNotice) -> some View {
+        if notice.canRestart {
+            Button { updates.restartNow() } label: { Text("Restart to Update").lineLimit(1).frame(maxWidth: .infinity) }
+                .buttonStyle(AccentButtonStyle()).disabled(updates.finishing).help(notice.title)
+                .padding(.horizontal, 10)
+        } else {
+            Text(notice.short).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.horizontal, 20).padding(.vertical, 4)
+        }
     }
 
     private func card(_ notice: UpdateNotice) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.medium + 2, style: .continuous)
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: symbol(notice)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.brand)
-                    .frame(width: 30, height: 30)
-                    .background(Color.brand.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(notice.title).font(.system(size: 13, weight: .semibold))
-                    Text(updates.finishing ? "Restarts as soon as \(Edition.name) has finished what it is doing." : notice.detail)
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol(notice)).font(.system(size: 11, weight: .bold)).foregroundStyle(Color.brand)
+                    .frame(width: 14).accessibilityHidden(true)
+                Text(notice.short).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
-                if case .downloading = notice { ProgressView().controlSize(.small).accessibilityLabel("Downloading") }
-                if case .updated = notice {
-                    Button { updates.later() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).frame(width: 20, height: 20) }
-                        .buttonStyle(QuietButtonStyle()).accessibilityLabel("Close")
+                if case .downloading = notice {
+                    ProgressView().controlSize(.mini).accessibilityLabel("Downloading")
+                } else {
+                    Button { updates.later() } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 18, height: 18) }
+                        .buttonStyle(QuietButtonStyle())
+                        .help(notice.canRestart ? "Later" : "Close").accessibilityLabel(notice.canRestart ? "Later" : "Close")
                 }
             }
             if notice.canRestart {
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    Button("Later") { updates.later() }.buttonStyle(FrostButtonStyle())
-                    Button("Restart Now") { updates.restartNow() }.buttonStyle(AccentButtonStyle()).disabled(updates.finishing)
+                Button { updates.restartNow() } label: {
+                    Text(updates.finishing ? "Finishing…" : "Restart Now").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(AccentButtonStyle()).disabled(updates.finishing)
+                .help(updates.finishing ? "Restarts as soon as \(Edition.name) has finished what it is doing." : notice.detail)
             }
         }
-        .padding(14).frame(width: 312, alignment: .leading)
-        .background(shape.fill(Color.card)).background { Lift(shape: shape) }
-        .overlay(shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
+        .padding(.horizontal, 11).padding(.vertical, 9)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: Radius.medium - 2, style: .continuous))
+        .padding(.horizontal, 10)
         .accessibilityElement(children: .contain)
+        .help(notice.title)
     }
 
     private func symbol(_ notice: UpdateNotice) -> String {

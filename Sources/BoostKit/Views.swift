@@ -147,7 +147,6 @@ public struct ContentView: View {
             }
         }
         .animation(.spring(duration: 0.3, bounce: 0), value: disk.report)
-        .overlay(alignment: .topTrailing) { UpdateCard().padding(.top, 64).padding(.trailing, 18) }
     }
 
     private var place: String {
@@ -262,7 +261,14 @@ struct Sidebar: View {
     @ObservedObject var tabs: TabSelection
     let engine: Engine
     @ObservedObject private var strays = StrayEngine.shared
+    @ObservedObject private var updates = Updates.shared
     @Namespace private var slide
+
+    @ViewBuilder private func foot(meter: Bool = true) -> some View {
+        SidebarItem(title: "Settings", symbol: "gearshape", help: "Everything you can choose",
+                    selected: tabs.addOn == TabSelection.settings, slide: slide) { tabs.addOn = TabSelection.settings }
+        if Look.simple || !meter { Color.clear.frame(height: 6) } else { SidebarMemory(engine: engine) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -298,15 +304,24 @@ struct Sidebar: View {
 
             Spacer(minLength: 0)
 
-            SidebarItem(title: "Settings", symbol: "gearshape", help: "Everything you can choose",
-                        selected: tabs.addOn == TabSelection.settings, slide: slide) { tabs.addOn = TabSelection.settings }
-            if Look.simple { Color.clear.frame(height: 6) } else { SidebarMemory(engine: engine) }
+            if updates.notice == nil { foot() } else {
+                // A short window has no room for everything. The update is said on
+                // one line, and then the meter goes, before a row above is pushed out.
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 4) { UpdateCard(); foot() }
+                    VStack(alignment: .leading, spacing: 4) { UpdateCard(short: true); foot() }
+                    VStack(alignment: .leading, spacing: 4) { UpdateCard(short: true); foot(meter: false) }
+                }
+                .layoutPriority(1)
+                .transition(.opacity)
+            }
         }
         .frame(width: 190)
         .frame(maxHeight: .infinity)
         .modifier(Frost(cornerRadius: Radius.large))
         .padding([.vertical, .leading], 10)
         .boostAnimation(.spring(response: 0.3, dampingFraction: 1.0), value: tabs.addOn ?? tabs.tab.rawValue)
+        .boostAnimation(.easeOut(duration: 0.22), value: updates.notice)
     }
 
 }

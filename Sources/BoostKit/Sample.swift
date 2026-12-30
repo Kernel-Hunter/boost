@@ -196,6 +196,12 @@ enum Sample {
             shot(name)
             shot("\(name)-light", .light)
         }
+        for height in [760, 640] as [CGFloat] {
+            Updates.shared.sample(.ready("1.9"))
+            Snapshot.write(ContentView(), size: CGSize(width: 1000, height: height), name: "update-\(Int(height))", scheme: .dark, settle: 1, to: directory)
+            Updates.shared.sample(nil)
+            Snapshot.write(ContentView(), size: CGSize(width: 1000, height: height), name: "update-none-\(Int(height))", scheme: .dark, settle: 1, to: directory)
+        }
         Updates.shared.sample(.ready("1.9"))
         panel("update-panel")
         Updates.shared.sample(nil)
