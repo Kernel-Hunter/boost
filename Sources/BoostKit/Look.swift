@@ -133,8 +133,22 @@ public final class Look: ObservableObject {
         }
     }
 
+    nonisolated(unsafe) fileprivate(set) static var currentDetail: Detail =
+        Detail(rawValue: UserDefaults.standard.string(forKey: "detail") ?? "") ?? .full
+
+    @Published var detail: Detail = Look.currentDetail {
+        didSet {
+            Look.currentDetail = detail
+            UserDefaults.standard.set(detail.rawValue, forKey: "detail")
+            guard detail == .simple else { return }
+            // A locked screen that is open goes away with its row.
+            if let id = TabSelection.shared.addOn, id != TabSelection.settings, !AddOns.at(.sidebar).contains(where: { $0.id == id }) { TabSelection.shared.addOn = nil }
+            if let id = DiskSectionSelection.shared.addOn, !AddOns.at(.disk).contains(where: { $0.id == id }) { DiskSectionSelection.shared.addOn = nil }
+        }
+    }
+
     /// Changes whenever anything that is already drawn has to be drawn again.
-    var stamp: String { accent.rawValue + theme.rawValue + finish.rawValue }
+    var stamp: String { accent.rawValue + theme.rawValue + finish.rawValue + detail.rawValue }
 
     @Published var appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark {
         didSet {

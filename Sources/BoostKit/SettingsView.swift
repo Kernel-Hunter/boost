@@ -154,6 +154,9 @@ public struct BoostSettingsView: View {
     @ViewBuilder private var looks: some View {
         Section {
             Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
+            LabeledContent { DetailPicker().frame(width: 200) } label: {
+                Explained("View", "Simple shows one figure and your apps, and leaves out the charts, counts and extra buttons. Everything still works.")
+            }
             LabeledContent { FinishPicker().frame(width: 200) } label: {
                 Explained("Material", "Matte has solid surfaces and quieter colors, with no glass and no glow. The screens stay the same.")
             }
@@ -200,7 +203,8 @@ public struct BoostSettingsView: View {
                 Explained("Resume paused apps when \(Edition.name) quits", "So nothing is left frozen.")
             }
         }
-        if AddOns.all.isEmpty {
+        // The simple view leaves them out anyway.
+        if AddOns.all.isEmpty, !Look.simple {
             Section {
                 Toggle(isOn: Binding(get: { !hidePro }, set: {
                     hidePro = !$0

@@ -20,17 +20,18 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 8) {
+            if !Look.simple { HStack(spacing: 8) {
                 Text(Edition.name).foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary)
                 Text(title).fontWeight(.semibold)
             }
             .font(.system(size: 12.5)).lineLimit(1).fixedSize()
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .combine) }
             Spacer(minLength: 12)
             BoostGlassContainer(spacing: 10) { HStack(spacing: 10) {
             if searches { SearchField(engine: engine) }
             HStack(spacing: 4) {
+            if !Look.simple {
             Button { look.appearance = scheme == .dark ? .light : .dark } label: {
                 Image(systemName: scheme == .dark ? "sun.max" : "moon").font(.system(size: 13, weight: .medium)).frame(width: 22, height: 22)
             }
@@ -38,6 +39,7 @@ struct TopBar: View {
             .help(scheme == .dark ? "Light appearance" : "Dark appearance")
             .accessibilityLabel(scheme == .dark ? "Use the light appearance" : "Use the dark appearance")
             AccentPicker(accents: dots)
+            }
             Button { palette.on.toggle() } label: {
                 Image(systemName: "paintpalette").font(.system(size: 13, weight: .medium)).frame(width: 22, height: 22)
             }
@@ -54,6 +56,7 @@ struct TopBar: View {
                 }
                 .padding(16)
             }
+            if !Look.simple {
             Button { Feedback.shared.show() } label: {
                 Image(systemName: "bubble.left").font(.system(size: 13, weight: .medium)).frame(width: 22, height: 22)
             }
@@ -64,6 +67,7 @@ struct TopBar: View {
             }
             .buttonStyle(QuietButtonStyle())
             .help("Settings").accessibilityLabel("Settings")
+            }
             }
             .padding(.horizontal, 8).frame(height: 34)
             .modifier(ControlGlass(shape: Key()))

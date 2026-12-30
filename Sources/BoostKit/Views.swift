@@ -194,7 +194,7 @@ struct MemoryScreen: View {
             // or typing seems to do nothing.
             if engine.search.isEmpty {
                 VStack(spacing: 12) {
-                    MemoryTop(engine: engine)
+                    if Look.simple { SimpleMemoryTop(engine: engine) } else { MemoryTop(engine: engine) }
                     FeedbackCard()
                     if engine.needsAccessibility { AccessibilityBanner(engine: engine) }
                     if !firstRun.dismissed { FirstRunCard(firstRun: firstRun) }
@@ -281,7 +281,7 @@ struct Sidebar: View {
                         AppCount(engine: t == .memory ? engine : nil) { apps in
                             SidebarItem(title: t.title, symbol: t.symbol, help: t.help,
                                         selected: tabs.addOn == nil && tabs.tab == t,
-                                        count: t == .strays && !strays.items.isEmpty ? strays.items.count : apps, slide: slide) { tabs.tab = t }
+                                        count: Look.simple ? nil : t == .strays && !strays.items.isEmpty ? strays.items.count : apps, slide: slide) { tabs.tab = t }
                         }
                     }
                     if !AddOns.at(.sidebar).isEmpty {
@@ -299,7 +299,7 @@ struct Sidebar: View {
 
             SidebarItem(title: "Settings", symbol: "gearshape", help: "Everything you can choose",
                         selected: tabs.addOn == TabSelection.settings, slide: slide) { tabs.addOn = TabSelection.settings }
-            SidebarMemory(engine: engine)
+            if Look.simple { Color.clear.frame(height: 6) } else { SidebarMemory(engine: engine) }
         }
         .frame(width: 190)
         .frame(maxHeight: .infinity)
@@ -625,7 +625,7 @@ struct FilterBar: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Running now").font(.system(size: 14, weight: .bold)).accessibilityAddTraits(.isHeader)
-                    Text("Tick what you want to pause or close").font(.system(size: 11)).foregroundStyle(.secondary)
+                    if !Look.simple { Text("Tick what you want to pause or close").font(.system(size: 11)).foregroundStyle(.secondary) }
                 }
 
                 Spacer()
@@ -732,7 +732,7 @@ struct SectionHeader: View {
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text(category.title).font(.system(size: 13, weight: .semibold))
-                        Text(category.blurb).font(.system(size: 11)).foregroundStyle(.secondary)
+                        if !Look.simple { Text(category.blurb).font(.system(size: 11)).foregroundStyle(.secondary) }
                     }
 
                     Spacer()
@@ -813,7 +813,7 @@ struct ItemRow: View, Equatable {
                                 + "recently. It is not giving back what it takes.")
                     }
                 }
-                if item.processCount > 1 {
+                if item.processCount > 1, !Look.simple {
                     Text("\(item.processCount) processes")
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                 }
@@ -823,12 +823,12 @@ struct ItemRow: View, Equatable {
 
             if hover.on { rowActions.transition(.opacity) }
 
-            Text(item.cpu < 1 ? "" : "\(fmtCPU(item.cpu)) CPU")
+            Text(item.cpu < (Look.simple ? 20 : 1) ? "" : "\(fmtCPU(item.cpu)) CPU")
                 .font(.system(size: 11)).monospacedDigit()
                 .foregroundStyle(item.cpu > 80 ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 .frame(width: 72, alignment: .trailing)
 
-            memoryMeter
+            if !Look.simple { memoryMeter }
 
             Text(item.rssKnown ? fmtBytes(item.rssBytes) : "-")
                 .font(.system(size: 13, weight: .medium)).monospacedDigit()

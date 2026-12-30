@@ -67,7 +67,7 @@ public enum AddOns {
     /// Set before the first window opens.
     public static var all: [AddOn] = []
     static func at(_ place: AddOn.Place) -> [AddOn] {
-        shown(registered: all, hidden: UserDefaults.standard.bool(forKey: "hidePro")).filter { $0.place == place }
+        shown(registered: all, hidden: Look.simple || UserDefaults.standard.bool(forKey: "hidePro")).filter { $0.place == place }
     }
 }
 

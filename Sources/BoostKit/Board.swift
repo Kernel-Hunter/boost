@@ -65,8 +65,10 @@ struct Board<Controls: View, Notice: View>: View {
                 }
                 .padding(.horizontal, 6)
                 notice
-                BoardMap(items: items, selection: selection, color: color, amount: amount, pointer: pointer, click: click)
-                    .frame(height: items.count < 5 ? 180 : 270)
+                if !Look.simple {
+                    BoardMap(items: items, selection: selection, color: color, amount: amount, pointer: pointer, click: click)
+                        .frame(height: items.count < 5 ? 180 : 270)
+                }
                 LazyVStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                         BoardRow(item: item, chosen: selection.contains(item.id), color: color, amount: amount,

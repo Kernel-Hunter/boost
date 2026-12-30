@@ -62,6 +62,23 @@ struct FinishTests {
     }
 }
 
+@Suite("Full and simple view")
+struct DetailTests {
+    @Test("Full is what everyone gets until they choose, with every screen in it")
+    @MainActor func usual() {
+        #expect(Detail.allCases.first == .full)
+        #expect(!Look.simple)
+        #expect(!AddOns.shown(registered: [], hidden: false).isEmpty)
+    }
+
+    @Test("Another build's own screens stay in the simple view, only locked ones go")
+    @MainActor func keepsReal() {
+        let real = AddOn(id: "live", title: "Live", symbol: "waveform", help: "") { EmptyView() }
+        #expect(AddOns.shown(registered: [real], hidden: true).map(\.id) == ["live"])
+        #expect(AddOns.shown(registered: [], hidden: true).isEmpty)
+    }
+}
+
 @Suite("Glass while scrolling")
 struct GlassPlaceTests {
     @Test("A card keeps its piece of cloth until it or the window changes size")

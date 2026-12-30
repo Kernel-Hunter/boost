@@ -47,7 +47,7 @@ final class Feedback: ObservableObject {
         let mac = String(decoding: model.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         let os = ProcessInfo.processInfo.operatingSystemVersion
         var out = "\(Edition.name) \(Problems.version), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion), \(mac), "
-            + "\(ProcessInfo.processInfo.physicalMemory >> 30) GB, \(Look.shared.theme.title) \(Look.shared.accent.title) \(Look.shared.appearance.title) \(Look.shared.finish.title)"
+            + "\(ProcessInfo.processInfo.physicalMemory >> 30) GB, \(Look.shared.theme.title) \(Look.shared.accent.title) \(Look.shared.appearance.title) \(Look.shared.finish.title) \(Look.shared.detail.title)"
         let recent = Problems.list.all().filter { $0.kind != .feedback }.suffix(3)
         for problem in recent {
             out += "\n\n\(problem.kind.rawValue.capitalized), \(problem.at.formatted(date: .abbreviated, time: .shortened)), version \(problem.version)\n\(problem.what)"

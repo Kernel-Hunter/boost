@@ -36,9 +36,9 @@ public struct MenuBarContent: View {
 
     @ViewBuilder private var memory: some View {
             summary
-            MemoryBar(mem: engine.mem, height: 8)
+            if !Look.simple { MemoryBar(mem: engine.mem, height: 8) }
             freeButton
-            if let glance = MenuPanel.glance { glance() }
+            if !Look.simple, let glance = MenuPanel.glance { glance() }
             if let finding = engine.findings.first(where: { $0.fix != nil && $0.fix != .freeMemory }) {
                 cause(finding)
             }
@@ -127,7 +127,7 @@ public struct MenuBarContent: View {
         .boostSurface()
     }
 
-    private var topItems: [Item] { Array(biggest(paused: false).prefix(MenuPanel.glance == nil ? 5 : 3)) }
+    private var topItems: [Item] { Array(biggest(paused: false).prefix(MenuPanel.glance == nil && !Look.simple ? 5 : 3)) }
 
     private func biggest(paused: Bool) -> [Item] {
         // Real apps first: a command-line tool with no bundle, such as an npm
@@ -179,10 +179,10 @@ public struct MenuBarContent: View {
                     .padding(.leading, 4)
             }
             Spacer(minLength: 0)
-            glyph(copied.on ? "checkmark" : "doc.on.doc", "Copy Report",
+            if !Look.simple { glyph(copied.on ? "checkmark" : "doc.on.doc", "Copy Report",
                   help: "Copies memory figures and app names as plain text, for a bug report. Nothing is sent anywhere.") {
                 copyReport()
-            }
+            } }
             glyph("gearshape", "Settings", help: "Settings") { close(); AppWindows.showSettings() }
             glyph("power", "Quit \(Edition.name)", help: "Quit \(Edition.name)") { close(); quit() }
         }

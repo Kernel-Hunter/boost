@@ -136,8 +136,9 @@ enum Sample {
     static func write(to directory: URL) {
         RenderMode.sample = true
         // The same look every time, whatever this Mac is set to.
-        let mine = (Look.shared.theme, Look.shared.accent, Look.shared.finish)
-        defer { (Look.shared.theme, Look.shared.accent, Look.shared.finish) = mine }
+        let mine = (Look.shared.theme, Look.shared.accent, Look.shared.finish, Look.shared.detail)
+        defer { (Look.shared.theme, Look.shared.accent, Look.shared.finish, Look.shared.detail) = mine }
+        Look.shared.detail = CommandLine.arguments.contains("--simple") ? .simple : .full
         Look.shared.finish = CommandLine.arguments.contains("--matte") ? .matte : .glass
         Look.shared.choose(.silk)
         UserDefaults.standard.set(true, forKey: "askedAboutLook")

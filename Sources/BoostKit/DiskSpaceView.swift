@@ -125,8 +125,10 @@ private struct SectionButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(selected ? Color.paper : color)
+                if !Look.simple {
+                    Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(selected ? Color.paper : color)
+                }
                 Text(title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
                     .foregroundStyle(selected ? Color.paper : hover.on ? Color.primary : Color.secondary)
             }
@@ -200,12 +202,16 @@ struct DiskOverviewView: View {
                 header
                 if caches.scheduledCleanWaiting { firstScheduled }
                 if Self.offersFiles(measured: files.hasScanned, scanning: files.scanning) { offerFiles }
-                map
-                HStack(alignment: .top, spacing: 12) {
-                    startHere.frame(maxHeight: .infinity, alignment: .top)
-                    removed.frame(maxHeight: .infinity, alignment: .top)
+                if Look.simple {
+                    startHere
+                } else {
+                    map
+                    HStack(alignment: .top, spacing: 12) {
+                        startHere.frame(maxHeight: .infinity, alignment: .top)
+                        removed.frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(18)
         }
@@ -285,7 +291,7 @@ struct DiskOverviewView: View {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Disk Space").font(.boostDisplay).kerning(-0.6)
-                    Text(scanning ? "Measuring what fills it…" : "What fills your disk, and what can go.")
+                    Text(scanning ? "Measuring what fills it…" : Look.simple && safe > 0 ? "\(fmtSize(safe)) is safe to clean." : "What fills your disk, and what can go.")
                         .font(.system(size: 13)).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -309,6 +315,7 @@ struct DiskOverviewView: View {
             }
             .padding(.horizontal, 4).padding(.bottom, 2)
 
+            if Look.simple { simpleRoom(disk) } else {
             HStack(spacing: 12) {
                 StatCard(style: .ink, symbol: "internaldrive", title: "Used", value: fmtDisk(disk.used), about: "of \(fmtDisk(disk.total))" + (disk.clears ? ", \(fmtDisk(disk.free)) free" : ""),
                          detail: disk.note ?? "\(fmtDisk(disk.free)) free") {
@@ -328,7 +335,14 @@ struct DiskOverviewView: View {
             DiskBar(total: disk.total, free: disk.free, parts: groups.map { ($0.section, $0.bytes) })
                 .padding(16)
                 .boostSurface(cornerRadius: Radius.large).boostArrive(4)
+            }
         }
+    }
+
+    /// Used and free, on one line. What it is made of is in the list below.
+    private func simpleRoom(_ disk: DiskRoom) -> some View {
+        SimpleFigure(value: fmtDisk(disk.used), about: "used of \(fmtDisk(disk.total)), \(fmtDisk(disk.free)) free", share: disk.share, color: .brand)
+            .help(disk.explained)
     }
 
     // MARK: Map
@@ -354,7 +368,7 @@ struct DiskOverviewView: View {
 
     private var startHere: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Where to look").font(.system(size: 13, weight: .semibold)).padding(.bottom, 4)
+            if !Look.simple { Text("Where to look").font(.system(size: 13, weight: .semibold)).padding(.bottom, 4) }
             ForEach(DiskSection.allCases.filter { $0 != .overview }) { section in
                 OverviewRow(section: section, bytes: groups.first { $0.section == section }?.bytes,
                             state: state(section)) {
@@ -474,7 +488,7 @@ private struct OverviewRow: View {
                     .background(section.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(section.title).font(.system(size: 13, weight: .medium))
-                    Text(section.about).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                    if !Look.simple { Text(section.about).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 6)
                 Text(bytes.map(fmtSize) ?? state)
