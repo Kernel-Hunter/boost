@@ -56,6 +56,17 @@ private final class UpdateReminders: NSObject, @preconcurrency SPUStandardUserDr
 private final class UpdateFilter: NSObject, @preconcurrency SPUUpdaterDelegate {
     var known: (@MainActor (String) -> Bool)?
     var ready: (@MainActor (SUAppcastItem, @escaping () -> Void) -> Void)?
+    /// A download began, and whether a check in the background led to it.
+    var downloading: (@MainActor (SUAppcastItem, Bool) -> Void)?
+    var stopped: (@MainActor () -> Void)?
+    private var inBackground = false
+
+    func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {
+        downloading?(item, inBackground)
+    }
+
+    func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: Error) { stopped?() }
+    func updater(_ updater: SPUUpdater, didAbortWithError error: Error) { stopped?() }
 
     /// Downloaded and checked. Sparkle alone would wait until Boost quits, and an
     /// app in the menu bar runs for weeks. It still installs at quitting too.
@@ -67,7 +78,8 @@ private final class UpdateFilter: NSObject, @preconcurrency SPUUpdaterDelegate {
     }
 
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
-        if updateCheck == .updatesInBackground, known?(item.versionString) == true {
+        inBackground = updateCheck == .updatesInBackground
+        if inBackground, known?(item.versionString) == true {
             throw NSError(domain: "Boost", code: 1, userInfo: [NSLocalizedDescriptionKey: "You were already told about this version."])
         }
     }
@@ -120,6 +132,12 @@ public final class Updates: ObservableObject {
     @Published public private(set) var readyVersion: String?
     private var install: (() -> Void)?
 
+    /// What the window says about an update, if anything.
+    @Published private(set) var notice: UpdateNotice?
+    /// Asked to restart while something is being cleaned: it waits for that.
+    @Published private(set) var finishing = false
+    private var putOff: String?
+
     private let reminders: UpdateReminders
     private let filter: UpdateFilter
     private var promptedVersions: Set<String> = []
@@ -153,6 +171,15 @@ public final class Updates: ObservableObject {
             self?.install = install
             self?.availableVersion = update.displayVersionString
             self?.readyVersion = update.displayVersionString
+            self?.tell(.ready(update.displayVersionString))
+            self?.tellOutside()
+        }
+        filter.downloading = { [weak self] update, inBackground in
+            guard let self, Self.tellsOfDownload(inBackground: inBackground, byItself: self.automaticallyInstalls) else { return }
+            self.tell(.downloading(update.displayVersionString))
+        }
+        filter.stopped = { [weak self] in
+            if case .downloading = self?.notice { self?.notice = nil }
         }
         controller.startUpdater()
         isRunning = true
@@ -210,6 +237,39 @@ public final class Updates: ObservableObject {
         if waiting { waiting = false; controller.checkForUpdates(nil) } else { checkIfStale() }
     }
 
+    // MARK: - Saying so
+
+    func tell(_ new: UpdateNotice) {
+        guard new.shows(putOff: putOff) else { return }
+        notice = new
+        guard case .updated = new else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+            if self?.notice == new { self?.notice = nil }
+        }
+    }
+
+    func later() {
+        if let notice, notice.canRestart { putOff = notice.version }
+        notice = nil
+        finishing = false
+    }
+
+    /// For the pictures.
+    func sample(_ notice: UpdateNotice?) {
+        self.notice = notice
+        readyVersion = notice.flatMap { $0.canRestart ? $0.version : nil }
+    }
+
+    nonisolated static func tellsOfDownload(inBackground: Bool, byItself: Bool) -> Bool { inBackground && byItself }
+
+    nonisolated static func notifies(inFront: Bool, installsSoon: Bool) -> Bool { !inFront && !installsSoon }
+
+    /// The card is in the window. With another app in front, macOS says it.
+    private func tellOutside() {
+        guard let readyVersion, Self.notifies(inFront: NSApp.isActive, installsSoon: isQuiet) else { return }
+        Notices.shared.ready(readyVersion)
+    }
+
     // MARK: - Installing by itself
 
     /// Never while Boost is being looked at or is in the middle of something.
@@ -217,17 +277,31 @@ public final class Updates: ObservableObject {
         ready && byItself && !inUse && !busy
     }
 
-    private func installIfQuiet() {
+    private var isQuiet: Bool {
         // A window in the Dock is one you mean to come back to.
         let inUse = NSApp.isActive || NSApp.windows.contains { ($0.isVisible && $0.styleMask.contains(.titled)) || $0.isMiniaturized }
             || StatusItemController.shared.isOpen
-        guard Self.installsNow(ready: install != nil, byItself: automaticallyInstalls, inUse: inUse, busy: AddOns.isWorking) else { return }
+        return Self.installsNow(ready: install != nil, byItself: automaticallyInstalls, inUse: inUse, busy: AddOns.isWorking)
+    }
+
+    private func installIfQuiet() {
+        guard isQuiet else { return }
         UserDefaults.standard.set(Date(), forKey: Self.quietKey)
         install?()
     }
 
-    /// The button in Settings. The window comes back with the new version.
-    public func restartNow() { install?() }
+    /// The window comes back with the new version. A cleanup is not cut off.
+    public func restartNow() {
+        guard install != nil, !finishing else { return }
+        guard AddOns.isCleaning else { install?(); return }
+        finishing = true
+        Task { [weak self] in
+            while AddOns.isCleaning { try? await Task.sleep(for: .seconds(1)) }
+            guard let self, self.finishing else { return }
+            self.finishing = false
+            self.install?()
+        }
+    }
 
     nonisolated static let quietKey = "updatedQuietlyAt", versionKey = "lastRunVersion", updatedKey = "updatedAt"
 

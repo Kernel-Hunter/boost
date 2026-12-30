@@ -60,6 +60,8 @@ public enum AddOns {
         return working() || Engine.shared.isWorking || disk.scanning || disk.cleaning || LargeFileEngine.shared.scanning
             || ModelEngine.shared.scanning || ProjectEngine.shared.scanning || UninstallEngine.shared.scanningLeftovers
     }
+    /// Changing something right now, which a restart would leave half done.
+    static var isCleaning: Bool { working() || Engine.shared.busy != nil || DiskEngine.shared.cleaning }
     /// Opens the main window on one of the added screens.
     public static func open(_ id: String) { TabSelection.shared.addOn = id; AppWindows.showMain() }
     /// The same for one that is a section of Disk Space.
@@ -186,7 +188,10 @@ public final class BoostDelegate: NSObject, NSApplicationDelegate {
         let quiet = Updates.cameBackQuietly()
         if quiet || AppWindows.staysInMenuBar(NSAppleEventManager.shared().currentAppleEvent) { AppWindows.stayInMenuBar(givingBack: quiet) }
         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
-           Updates.noteVersion(version), quiet { Notices.shared.updated(to: version) }
+           Updates.noteVersion(version) {
+            if quiet { Notices.shared.updated(to: version) } else { Updates.shared.tell(.updated(version)) }
+        }
+        Notices.shared.listen()
         Look.shared.apply()
         Look.shared.applyIcon()
         // Memory use is worth knowing before you go looking for it, so the

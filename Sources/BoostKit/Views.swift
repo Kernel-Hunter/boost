@@ -147,6 +147,7 @@ public struct ContentView: View {
             }
         }
         .animation(.spring(duration: 0.3, bounce: 0), value: disk.report)
+        .overlay(alignment: .topTrailing) { UpdateCard().padding(.top, 64).padding(.trailing, 18) }
     }
 
     private var place: String {

@@ -53,3 +53,44 @@ struct QuietUpdateTests {
         #expect(store.object(forKey: Updates.updatedKey) != nil)
     }
 }
+
+@Suite("Saying that an update is there")
+struct UpdateNoticeTests {
+    @Test("Put off stays away for that version, and the next version is told again")
+    func later() {
+        #expect(UpdateNotice.ready("1.9").shows(putOff: nil))
+        #expect(!UpdateNotice.ready("1.9").shows(putOff: "1.9"))
+        #expect(!UpdateNotice.downloading("1.9").shows(putOff: "1.9"))
+        #expect(UpdateNotice.ready("1.9.1").shows(putOff: "1.9"))
+        #expect(UpdateNotice.updated("1.9").shows(putOff: "1.9"))
+    }
+
+    @Test("Only a version that is ready can be restarted into")
+    func restart() {
+        #expect(UpdateNotice.ready("1.9").canRestart)
+        #expect(!UpdateNotice.downloading("1.9").canRestart)
+        #expect(!UpdateNotice.updated("1.9").canRestart)
+    }
+
+    @Test("It names the version")
+    func words() {
+        for notice in [UpdateNotice.downloading("1.9"), .ready("1.9"), .updated("1.9")] {
+            #expect(notice.title.contains("1.9"))
+            #expect(!notice.detail.isEmpty)
+        }
+    }
+
+    @Test("macOS tells you only when Boost is out of sight and will not install by itself in a moment")
+    func outside() {
+        #expect(Updates.notifies(inFront: false, installsSoon: false))
+        #expect(!Updates.notifies(inFront: true, installsSoon: false))
+        #expect(!Updates.notifies(inFront: false, installsSoon: true))
+    }
+
+    @Test("Sparkle's own window shows its own download")
+    func download() {
+        #expect(Updates.tellsOfDownload(inBackground: true, byItself: true))
+        #expect(!Updates.tellsOfDownload(inBackground: false, byItself: true))
+        #expect(!Updates.tellsOfDownload(inBackground: true, byItself: false))
+    }
+}

@@ -188,6 +188,17 @@ enum Sample {
         DiskSectionSelection.shared.section = .caches
         DiskEngine.shared.selection = DiskScan.safeIDs(DiskEngine.shared.targets)
         shot("disk-caches-chosen")
+        // Not on show anywhere, only to look at.
+        guard CommandLine.arguments.contains("--updates") else { return }
+        TabSelection.shared.tab = .memory
+        for (name, notice) in [("update-downloading", UpdateNotice.downloading("1.9")), ("update-ready", .ready("1.9")), ("update-done", .updated("1.9"))] {
+            Updates.shared.sample(notice)
+            shot(name)
+            shot("\(name)-light", .light)
+        }
+        Updates.shared.sample(.ready("1.9"))
+        panel("update-panel")
+        Updates.shared.sample(nil)
     }
 
     /// The screens of another build: in dark, in light, and once in a taller

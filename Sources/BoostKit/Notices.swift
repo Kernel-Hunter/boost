@@ -35,6 +35,41 @@ public final class Notices: ObservableObject {
         center?.add(UNNotificationRequest(identifier: "updated", content: content, trigger: nil))
     }
 
+    private static let readyID = "update-ready", restartID = "update-restart"
+
+    /// An update waits for a restart, and Boost is not the app in front.
+    func ready(_ version: String) {
+        let content = UNMutableNotificationContent()
+        content.title = "\(Edition.name) \(version) is ready"
+        content.body = "Restart \(Edition.name) to use it."
+        content.categoryIdentifier = Self.readyID
+        center?.add(UNNotificationRequest(identifier: Self.readyID, content: content, trigger: nil))
+    }
+
+    /// Answers the button on that notification. Called once, at launch.
+    func listen() {
+        guard let center else { return }
+        let restart = UNNotificationAction(identifier: Self.restartID, title: "Restart Now", options: [])
+        center.setNotificationCategories([UNNotificationCategory(identifier: Self.readyID, actions: [restart], intentIdentifiers: [])])
+        center.delegate = taps
+        // Left from the version before this one.
+        center.removeDeliveredNotifications(withIdentifiers: [Self.readyID])
+    }
+
+    private let taps = Taps()
+
+    private final class Taps: NSObject, UNUserNotificationCenterDelegate {
+        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                    withCompletionHandler done: @escaping () -> Void) {
+            let action = response.actionIdentifier, about = response.notification.request.identifier
+            Task { @MainActor in
+                if action == Notices.restartID { Updates.shared.restartNow() }
+                else if about == Notices.readyID { AppWindows.showMain() }
+            }
+            done()
+        }
+    }
+
     public func ask() {
         center?.requestAuthorization(options: [.alert, .sound]) { _, _ in Task { @MainActor in Notices.shared.look() } }
     }

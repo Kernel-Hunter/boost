@@ -22,6 +22,7 @@ public struct MenuBarContent: View {
         VStack(spacing: 14) {
             // Drawn again for a new look, except the page it is chosen on.
             if !pages.isEmpty { PanelStrip(pages: pages).id(look.stamp) }
+            UpdateRow().id(look.stamp)
             if let page = pages.first(where: { $0.id == panel.page }), page.id != "memory" {
                 PanelScroll { page.content().id(page.id == "settings" ? "" : look.stamp) }
             } else {
