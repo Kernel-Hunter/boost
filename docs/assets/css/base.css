@@ -54,6 +54,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; background: var(--base); }
+/* On computers everything is one step smaller, so the first screen fits a laptop. */
+@media (min-width: 1001px) { html { zoom: 0.9; } }
 body {
   margin: 0;
   color: var(--text);
