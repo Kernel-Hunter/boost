@@ -132,8 +132,8 @@ private struct SectionButton: View {
             }
             .fixedSize()
             .padding(.horizontal, AddOns.at(.disk).isEmpty ? 13 : 9).padding(.vertical, 6)
-            .background(selected ? Color.ink : Color.primary.opacity(hover.on ? 0.08 : 0), in: Capsule())
-            .contentShape(Capsule())
+            .background(selected ? Color.ink : Color.primary.opacity(hover.on ? 0.08 : 0), in: Key(radius: 6))
+            .contentShape(Key(radius: 6))
         }
         .buttonStyle(.plain)
         .onHover { hover.on = $0 }

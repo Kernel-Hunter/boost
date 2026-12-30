@@ -145,6 +145,7 @@ private struct PanelSettings: View {
                     Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
                         .pickerStyle(.segmented).labelsHidden().frame(width: 240)
                 }
+                HStack { Text("Material").font(.system(size: 12.5)); Spacer(); FinishPicker().frame(width: 160) }
                 HStack { Text("Theme").font(.system(size: 12.5)); Spacer()
                     Picker("Theme", selection: Binding(get: { look.theme }, set: { look.choose($0) })) { ForEach(Theme.allCases) { Text($0.title).tag($0) } }.labelsHidden().fixedSize() }
                 HStack { Text("Color").font(.system(size: 12.5)); Spacer(); AccentPicker() }

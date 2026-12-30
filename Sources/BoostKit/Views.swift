@@ -403,7 +403,7 @@ private struct SidebarItem: View {
                     .accessibilityLabel("Part of Boost Pro")
             }
             if let count {
-                Text("\(count)").font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                Text("\(count)").font(.figure(10.5, .semibold))
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .background((selected ? Color.paper : Color.primary).opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
@@ -422,7 +422,7 @@ private struct SidebarItem: View {
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: Radius.small + 1, style: .continuous).fill(Color.ink)
-                        .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                        .shadow(color: .black.opacity(Look.matte ? 0 : 0.25), radius: 8, y: 3)
                         .matchedGeometryEffect(id: "chosen", in: slide)
                 }
             }
@@ -554,7 +554,7 @@ private struct MemoryRing: View {
                         }
                     }
                     VStack(spacing: 0) {
-                        Text("\(mem.total >> 30)").font(.system(size: 20, weight: .bold, design: .monospaced))
+                        Text("\(mem.total >> 30)").font(.figure(20, .bold))
                         Text("GB").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                 }
@@ -565,7 +565,7 @@ private struct MemoryRing: View {
                             Circle().fill(part.color).frame(width: 6, height: 6)
                             Text(part.kind == .compressed ? "Squeezed" : part.title).font(.system(size: 11)).foregroundStyle(.secondary)
                             Spacer(minLength: 2)
-                            Text(String(format: "%.1f", Double(part.bytes) / 1_073_741_824)).font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            Text(String(format: "%.1f", Double(part.bytes) / 1_073_741_824)).font(.figure(11, .semibold))
                         }
                         .lineLimit(1).frame(maxHeight: .infinity)
                         .help(part.help)
@@ -597,7 +597,7 @@ struct RadialGauge: View {
         }
         .background {
             GeometryReader { geo in
-                Circle().fill(RadialGradient(colors: [tint.opacity(0.22), .clear], center: .center,
+                Circle().fill(RadialGradient(colors: [tint.opacity(Look.matte ? 0 : 0.22), .clear], center: .center,
                                              startRadius: geo.size.width * 0.28, endRadius: geo.size.width * 0.66))
                     .scaleEffect(1.32)
             }

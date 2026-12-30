@@ -59,7 +59,7 @@ struct HistoryCard: View {
                     Spacer()
                     Text("now")
                 }
-                .font(.system(size: 10, design: .monospaced)).padding(.leading, HistoryChart.axis)
+                .font(.figure(10)).padding(.leading, HistoryChart.axis)
                 .foregroundStyle(.secondary)
             } else {
                 Text("\(Edition.name) takes a reading a minute. The chart starts after a few.")
@@ -134,7 +134,7 @@ struct HistoryChart: View {
             let w = size.width - Self.axis, h = size.height - 12
             for level in [0, 0.25, 0.5, 0.75, 1] {
                 let y = 6 + h - CGFloat(level) * h
-                let mark = context.resolve(Text("\(Int(level * 100))%").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.secondary))
+                let mark = context.resolve(Text("\(Int(level * 100))%").font(.figure(9.5)).foregroundStyle(.secondary))
                 context.draw(mark, at: CGPoint(x: Self.axis - 7, y: y), anchor: .trailing)
                 context.fill(Path(CGRect(x: Self.axis, y: y - 0.5, width: w, height: 1)), with: .color(.primary.opacity(level == 0 ? 0.2 : 0.09)))
             }
@@ -145,7 +145,7 @@ struct HistoryChart: View {
                 let color = bar.pressure > 0.9 ? Color.coral1 : bar.pressure > 0.8 ? Color.amber1 : Color.brand
                 let box = CGRect(x: Self.axis + (CGFloat(bar.slot) + 0.5) * step - wide / 2, y: 6 + h - tall, width: wide, height: tall)
                 context.fill(Path(roundedRect: box, cornerRadii: RectangleCornerRadii(topLeading: 3, topTrailing: 3)),
-                             with: .linearGradient(Gradient(colors: [color, color.opacity(0.35)]), startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)))
+                             with: .linearGradient(Gradient(colors: [color, color.opacity(Look.matte ? 1 : 0.35)]), startPoint: CGPoint(x: 0, y: box.minY), endPoint: CGPoint(x: 0, y: box.maxY)))
             }
         }
         .accessibilityLabel("Memory pressure history")

@@ -154,6 +154,9 @@ public struct BoostSettingsView: View {
     @ViewBuilder private var looks: some View {
         Section {
             Picker("Appearance", selection: $look.appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
+            LabeledContent { FinishPicker().frame(width: 200) } label: {
+                Explained("Material", "Matte has solid surfaces and quieter colors, with no glass and no glow. The screens stay the same.")
+            }
             LabeledContent("Theme") { ThemePicker() }
             LabeledContent("Accent color") { AccentPicker() }
         }

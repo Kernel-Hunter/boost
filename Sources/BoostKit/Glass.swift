@@ -14,9 +14,9 @@ import SwiftUI
 
 /// One corner radius scale, so a card, a pill and a row never disagree.
 public enum Radius {
-    public static let small: CGFloat = 10      // rows, chips, icon buttons
-    public static let medium: CGFloat = 14     // content cards
-    public static let large: CGFloat = 20      // header cards, floating panels
+    public static var small: CGFloat { Look.matte ? 7 : 10 }      // rows, chips, icon buttons
+    public static var medium: CGFloat { Look.matte ? 9 : 14 }     // content cards
+    public static var large: CGFloat { Look.matte ? 12 : 20 }      // header cards, floating panels
 }
 
 extension Font {
@@ -45,12 +45,14 @@ private struct BoostGlassModifier: ViewModifier {
     let tint: Color?
     let interactive: Bool
     var elevated = false
+    // Read, not handed in, so without this a change goes unseen.
+    @ObservedObject private var look = Look.shared
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Look.matte ? min(cornerRadius, 9) : cornerRadius, style: .continuous)
         #if compiler(>=6.2)
-        if #available(macOS 26, *), !reduceTransparency, !RenderMode.offscreen {
+        if #available(macOS 26, *), !reduceTransparency, !RenderMode.offscreen, !Look.matte {
             content.glassEffect(glass, in: shape)
         } else {
             material(content, shape)
@@ -315,11 +317,13 @@ struct FloatingBar<Content: View>: View {
 }
 
 private struct BarGlass: ViewModifier {
+    // Read, not handed in, so without this a change goes unseen.
+    @ObservedObject private var look = Look.shared
     func body(content: Content) -> some View {
-        if #available(macOS 26, *), !RenderMode.offscreen {
+        if #available(macOS 26, *), !RenderMode.offscreen, !Look.matte {
             content.boostGlass(cornerRadius: 24).shadow(color: .black.opacity(0.22), radius: 18, y: 8)
         } else {
-            content.modifier(Frost(cornerRadius: 24))
+            content.modifier(Frost(cornerRadius: Look.matte ? Radius.large : 24))
         }
     }
 }

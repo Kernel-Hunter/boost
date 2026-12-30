@@ -21,8 +21,9 @@ struct HeroButtonStyle: ButtonStyle {
             configuration.label
                 .font(.system(size: 13.5, weight: .bold)).foregroundStyle(.black)
                 .padding(.horizontal, 18).frame(height: height)
-                .background(HeroGlow(color: NSColor(Color.brandFill), busy: busy, lit: hover.on, still: still))
-                .scaleEffect(configuration.isPressed ? 0.96 : hover.on && !still ? 1.03 : 1)
+                .background(HeroGlow(color: NSColor(Color.brandFill), busy: busy, lit: hover.on, still: still, flat: Look.matte))
+                .modifier(KeySide(shape: Key(), down: configuration.isPressed))
+                .scaleEffect(Look.matte ? 1 : configuration.isPressed ? 0.96 : hover.on && !still ? 1.03 : 1)
                 .animation(.spring(response: 0.28, dampingFraction: 0.7), value: configuration.isPressed)
                 .animation(.spring(response: 0.28, dampingFraction: 0.7), value: hover.on)
                 .contentShape(Capsule())
@@ -38,13 +39,16 @@ struct HeroGlow: NSViewRepresentable {
     let busy: Bool
     let lit: Bool
     let still: Bool
+    /// Matte: a plain key, with neither glow nor running light.
+    var flat = false
 
     func makeNSView(context: Context) -> Glow { Glow() }
-    func updateNSView(_ view: Glow, context: Context) { view.show(color: color, busy: busy, lit: lit, still: still) }
+    func updateNSView(_ view: Glow, context: Context) { view.show(color: color, busy: busy, lit: lit, still: still, flat: flat) }
 
     final class Glow: NSView {
         private let halo = CALayer(), face = CAGradientLayer(), sheen = CAGradientLayer(), ring = CAGradientLayer()
         private var state: (busy: Bool, still: Bool)?
+        private var flat = false
         private var watchers: [NSObjectProtocol] = []
 
         override init(frame: NSRect) {
@@ -73,14 +77,19 @@ struct HeroGlow: NSViewRepresentable {
         /// Clicks belong to the button this is drawn behind.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-        func show(color: NSColor, busy: Bool, lit: Bool, still: Bool) {
+        func show(color: NSColor, busy: Bool, lit: Bool, still: Bool, flat: Bool) {
+            if self.flat != flat { self.flat = flat; state = nil; needsLayout = true }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             let base = color.usingColorSpace(.sRGB) ?? color
             halo.backgroundColor = base.cgColor
             halo.shadowColor = base.cgColor
             halo.shadowRadius = lit || busy ? 20 : 13
-            face.colors = [base.blended(withFraction: lit ? 0.45 : 0.28, of: .white)!.cgColor, base.cgColor]
+            halo.isHidden = flat
+            sheen.isHidden = flat
+            face.borderWidth = flat ? 0 : 1
+            let top = flat ? (lit ? 0.12 : 0) : lit ? 0.45 : 0.28
+            face.colors = [base.blended(withFraction: top, of: .white)!.cgColor, flat && lit ? base.blended(withFraction: top, of: .white)!.cgColor : base.cgColor]
             ring.colors = [NSColor.white.cgColor, base.withAlphaComponent(0).cgColor, NSColor.white.cgColor]
             CATransaction.commit()
             if state?.busy != busy || state?.still != still {
@@ -93,7 +102,7 @@ struct HeroGlow: NSViewRepresentable {
             super.layout()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let box = bounds, round = box.height / 2
+            let box = bounds, round = flat ? 8 : box.height / 2
             for sub in [halo, face] { sub.frame = box; sub.cornerRadius = round }
             halo.shadowPath = CGPath(roundedRect: box, cornerWidth: round, cornerHeight: round, transform: nil)
             sheen.frame = CGRect(x: -70, y: 0, width: 60, height: box.height)
@@ -131,6 +140,7 @@ struct HeroGlow: NSViewRepresentable {
             rest?.invalidate()
             rest = nil
             guard Self.moves(still: state.still, busy: state.busy, inUse: window?.isKeyWindow == true) else { return }
+            guard !flat else { return }
             shine(over: state.busy)
             guard !state.busy else { return }
             rest = Timer.scheduledTimer(withTimeInterval: Self.pause, repeats: true) { [weak self] _ in
@@ -178,7 +188,7 @@ struct HeroGlow: NSViewRepresentable {
             CATransaction.setDisableActions(true)
             let edge = bounds.insetBy(dx: -4, dy: -4)
             let shape = CAShapeLayer()
-            shape.path = CGPath(roundedRect: CGRect(origin: .zero, size: edge.size), cornerWidth: edge.height / 2, cornerHeight: edge.height / 2, transform: nil)
+            shape.path = CGPath(roundedRect: CGRect(origin: .zero, size: edge.size), cornerWidth: flat ? 11 : edge.height / 2, cornerHeight: flat ? 11 : edge.height / 2, transform: nil)
             shape.fillColor = nil
             shape.strokeColor = NSColor.black.cgColor
             shape.lineWidth = 2.5

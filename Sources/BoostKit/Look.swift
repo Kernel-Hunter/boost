@@ -11,7 +11,8 @@ public enum Accent: String, CaseIterable, Identifiable, Sendable {
     var title: String { rawValue.capitalized }
 
     /// On black, and a deeper step that can be read on white.
-    var pair: (dark: NSColor, light: NSColor) {
+    var pair: (dark: NSColor, light: NSColor) { Look.matte ? pigment : glow }
+    var glow: (dark: NSColor, light: NSColor) {
         func c(_ r: Double, _ g: Double, _ b: Double) -> NSColor { NSColor(red: r, green: g, blue: b, alpha: 1) }
         switch self {
         case .mint:   return (c(0.24, 0.86, 0.63), c(0.02, 0.50, 0.36))
@@ -60,7 +61,8 @@ public enum Theme: String, CaseIterable, Identifiable, Sendable {
         NSColor(srgbRed: min(1, v.x), green: min(1, v.y), blue: min(1, v.z), alpha: 1)
     }
     /// A card: the cloth, one step nearer to the light.
-    func card(dark: Bool) -> NSColor {
+    func card(dark: Bool) -> NSColor { Look.matte ? paint(dark: dark).card : frost(dark: dark) }
+    func frost(dark: Bool) -> NSColor {
         dark ? Self.color(cloth.base + cloth.light * 0.062) : Self.color(SIMD3(repeating: 0.955) + cloth.light * 0.045)
     }
     /// The colour that goes with it.
@@ -75,7 +77,7 @@ public enum Theme: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var swatch: [Color] { [Color(nsColor: Self.color(cloth.base + cloth.light * 0.42)), Color(nsColor: Self.color(cloth.base))] }
+    var swatch: [Color] { Look.matte ? [Color(nsColor: paint(dark: true).card), Color(nsColor: paint(dark: true).ground)] : [Color(nsColor: Self.color(cloth.base + cloth.light * 0.42)), Color(nsColor: Self.color(cloth.base))] }
 }
 
 public enum Appearance: String, CaseIterable, Identifiable {
@@ -121,8 +123,18 @@ public final class Look: ObservableObject {
         accent = theme.accent
     }
 
+    nonisolated(unsafe) fileprivate(set) static var currentFinish: Finish =
+        Finish(rawValue: UserDefaults.standard.string(forKey: "finish") ?? "") ?? .glass
+
+    @Published var finish: Finish = Look.currentFinish {
+        didSet {
+            Look.currentFinish = finish
+            UserDefaults.standard.set(finish.rawValue, forKey: "finish")
+        }
+    }
+
     /// Changes whenever anything that is already drawn has to be drawn again.
-    var stamp: String { accent.rawValue + theme.rawValue }
+    var stamp: String { accent.rawValue + theme.rawValue + finish.rawValue }
 
     @Published var appearance = Appearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark {
         didSet {
@@ -169,12 +181,12 @@ extension Color {
     public static var brandStrong: Color { Look.current.color }
 
     // The rest of the palette. Each one always means the same thing.
-    public static let mint1 = Accent.mint.solid
-    public static let sky1 = Accent.sky.solid
-    public static let violet1 = Accent.violet.solid
-    public static let amber1 = Accent.amber.solid
-    public static let coral1 = Accent.coral.solid
-    public static let rose1 = Accent.rose.solid
+    public static var mint1: Color { Accent.mint.solid }
+    public static var sky1: Color { Accent.sky.solid }
+    public static var violet1: Color { Accent.violet.solid }
+    public static var amber1: Color { Accent.amber.solid }
+    public static var coral1: Color { Accent.coral.solid }
+    public static var rose1: Color { Accent.rose.solid }
 
     /// The theme's card colour.
     static var card: Color {
@@ -183,8 +195,10 @@ extension Color {
     }
 
     /// Black on white, or white on black: whatever stands out most.
-    static let ink = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .black })
-    static let paper = Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .black : .white })
+    /// In matte, bone and coal.
+    static var ink: Color { Color(nsColor: Look.matte ? .either(dark: bone, light: coal) : .either(dark: .white, light: .black)) }
+    static var paper: Color { Color(nsColor: Look.matte ? .either(dark: coal, light: bone) : .either(dark: .black, light: .white)) }
+    private static let bone = NSColor(hex: 0xEBE6DB), coal = NSColor(hex: 0x1E1D1A)
 }
 
 // MARK: - Silk
@@ -323,6 +337,14 @@ private struct ClothImage: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if Look.matte {
+            Color(nsColor: look.theme.paint(dark: scheme == .dark).ground).allowsHitTesting(false)
+        } else {
+            silk
+        }
+    }
+
+    private var silk: some View {
         ZStack {
             if let image = soft ? Silk.soft(dark: scheme == .dark) : Silk.image(dark: scheme == .dark) {
                 Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFill()
@@ -352,6 +374,10 @@ struct Frosted: View {
     @StateObject private var place = Place()
 
     var body: some View {
+        if Look.matte { Color.card } else { glass }
+    }
+
+    private var glass: some View {
         GeometryReader { geo in
             if let cloth, cloth.size.width > 0 {
                 let at = place.held(geo.frame(in: .named(Cloth.space)), in: cloth.size)
@@ -417,6 +443,8 @@ extension View {
 struct Frost: ViewModifier {
     let cornerRadius: CGFloat
     var tint: Color?
+    // Read, not handed in, so without this a change goes unseen.
+    @ObservedObject private var look = Look.shared
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -427,8 +455,10 @@ struct Frost: ViewModifier {
                 ZStack {
                     Frosted()
                     if let tint { tint.opacity(0.14) }
-                    LinearGradient(colors: [.white.opacity(dark ? 0.08 : 0.55), .white.opacity(dark ? 0.012 : 0)],
-                                   startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.9))
+                    if !Look.matte {
+                        LinearGradient(colors: [.white.opacity(dark ? 0.08 : 0.55), .white.opacity(dark ? 0.012 : 0)],
+                                       startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.9))
+                    }
                 }
                 .clipShape(shape)
             }
@@ -447,6 +477,10 @@ struct Lift<S: Shape>: View {
 
     var body: some View {
         let dark = scheme == .dark
+        if Look.matte { shape.fill(Color.side).offset(y: 2) } else { lifted(dark) }
+    }
+
+    private func lifted(_ dark: Bool) -> some View {
         shape.fill(Color.card)
             .shadow(color: .black.opacity(dark ? 0.36 : 0.20), radius: 18, y: 9)
             .shadow(color: .black.opacity(dark ? 0 : 0.14), radius: 2, y: 1)
@@ -458,9 +492,19 @@ struct Lift<S: Shape>: View {
 struct LiquidRim<S: InsettableShape>: View {
     let shape: S
     var tint: Color?
+    // Read, not handed in, so without this a change goes unseen.
+    @ObservedObject private var look = Look.shared
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if Look.matte {
+            shape.strokeBorder(tint.map { $0.opacity(0.3) } ?? Color.primary.opacity(0.07), lineWidth: 1).allowsHitTesting(false)
+        } else {
+            liquid
+        }
+    }
+
+    @ViewBuilder private var liquid: some View {
         let dark = scheme == .dark
         let light = Color.white
         ZStack {
@@ -534,12 +578,12 @@ struct StatCard<Picture: View>: View {
                 Text(title).font(.system(size: 12, weight: .semibold)).opacity(style == .frost ? 0.7 : 0.8)
             }
             .lineLimit(1)
-            Text(value).font(.system(size: 21, weight: .bold, design: .monospaced)).kerning(-0.3).lineLimit(1).fixedSize()
+            Text(value).font(.figure(21, .bold)).kerning(-0.3).lineLimit(1).fixedSize()
             Spacer(minLength: 0)
             HStack(alignment: .bottom, spacing: 6) {
                 VStack(alignment: .leading, spacing: 1) {
                     if let about { Text(about).font(.system(size: 10.5, weight: .medium)).lineLimit(1).fixedSize() }
-                    Text(detail).font(.system(size: 10.5, design: .monospaced)).kerning(-0.3).opacity(style == .frost ? 0.65 : 0.75)
+                    Text(detail).font(.figure(10.5)).kerning(-0.3).opacity(style == .frost ? 0.65 : 0.75)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 Spacer(minLength: 0)
@@ -559,7 +603,7 @@ struct StatCard<Picture: View>: View {
             let shape = RoundedRectangle(cornerRadius: Radius.medium + 2, style: .continuous)
             switch style {
             case .frost: content.modifier(Frost(cornerRadius: Radius.medium + 2))
-            case .ink: content.background(shape.fill(LinearGradient(colors: [Color.ink, Color.ink.opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing))).background { Lift(shape: shape) }
+            case .ink: content.background(shape.fill(LinearGradient(colors: [Color.ink, Look.matte ? Color.ink : Color.ink.opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing))).background { Lift(shape: shape) }
             case .accent: content.background(shape.fill(Color.brandFill)).background { Lift(shape: shape) }
                 .overlay { LiquidRim(shape: shape) }
             }
@@ -632,16 +676,17 @@ struct AccentButtonStyle: ButtonStyle {
         @Environment(\.controlSize) private var size
 
         var body: some View {
-            let shape = Capsule(), color = color ?? .brandFill
+            let shape = Key(), color = color ?? .brandFill, matte = Look.matte, down = matte && configuration.isPressed
             configuration.label
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(enabled ? AnyShapeStyle(Color.black) : AnyShapeStyle(.secondary))
                 .padding(.horizontal, size == .large ? 16 : 12).padding(.vertical, size == .large ? 9 : 6)
-                .background(shape.fill(enabled ? AnyShapeStyle(LinearGradient(colors: [color, color.opacity(0.86)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.card.opacity(0.8))))
+                .background(shape.fill(enabled ? AnyShapeStyle(LinearGradient(colors: [color, matte ? color : color.opacity(0.86)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.card.opacity(0.8))))
                 .overlay(shape.fill(Color.white.opacity(hover.on && enabled ? 0.18 : 0)))
                 .overlay { LiquidRim(shape: shape) }
-                .shadow(color: enabled ? color.opacity(0.28) : .clear, radius: 9, y: 3)
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .shadow(color: enabled && !matte ? color.opacity(0.28) : .clear, radius: 9, y: 3)
+                .modifier(KeySide(shape: shape, down: down))
+                .scaleEffect(configuration.isPressed && !matte ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
                 .contentShape(shape)
                 .onHover { hover.on = $0 }
@@ -655,18 +700,20 @@ struct FrostButtonStyle: ButtonStyle {
 
     private struct Face: View {
         let configuration: ButtonStyle.Configuration
+        @ObservedObject private var look = Look.shared
         @StateObject private var hover = RowHover()
         @Environment(\.isEnabled) private var enabled
         @Environment(\.controlSize) private var size
 
         var body: some View {
-            let shape = Capsule()
+            let shape = Key()
             configuration.label
                 .font(.system(size: size == .small ? 11.5 : 13, weight: .medium))
                 .foregroundStyle(enabled ? .primary : .tertiary)
                 .padding(.horizontal, size == .small ? 9 : 13).padding(.vertical, size == .small ? 4 : size == .large ? 9 : 7)
                 .modifier(ControlGlass(shape: shape, lit: hover.on && enabled))
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .modifier(KeySide(shape: shape, down: configuration.isPressed))
+                .scaleEffect(configuration.isPressed && !Look.matte ? 0.97 : 1)
                 .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
                 .contentShape(shape)
                 .onHover { hover.on = $0 }
@@ -740,7 +787,7 @@ struct ControlGlass<S: InsettableShape>: ViewModifier {
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
-        if #available(macOS 26, *), !plain, !onGlass, !RenderMode.offscreen {
+        if #available(macOS 26, *), !plain, !onGlass, !RenderMode.offscreen, !Look.matte {
             content.glassEffect(tint.map { Glass.regular.tint($0.opacity(0.5)).interactive() } ?? Glass.regular.interactive(), in: shape)
         } else {
             drawn(content)
@@ -754,6 +801,7 @@ struct ControlGlass<S: InsettableShape>: ViewModifier {
         content
             .background(shape.fill((tint ?? Color.primary).opacity(tint == nil ? (lit ? 0.14 : 0.06) : (lit ? 0.28 : 0.18))))
             .background(shape.fill(scheme == .dark ? Color.white.opacity(0.03) : Color.white.opacity(0.75)))
+            .background { if Look.matte { shape.fill(Color.card) } }
             .overlay { LiquidRim(shape: shape, tint: tint) }
     }
 }

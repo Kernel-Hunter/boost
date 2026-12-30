@@ -45,6 +45,8 @@ struct TopBar: View {
             .help("Themes and colors").accessibilityLabel("Themes and colors")
             .popover(isPresented: $palette.on, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
+                    Text("Material").font(.system(size: 12, weight: .semibold))
+                    FinishPicker()
                     Text("Theme").font(.system(size: 12, weight: .semibold))
                     ThemePicker()
                     Text("Accent color").font(.system(size: 12, weight: .semibold))
@@ -64,7 +66,7 @@ struct TopBar: View {
             .help("Settings").accessibilityLabel("Settings")
             }
             .padding(.horizontal, 8).frame(height: 34)
-            .modifier(ControlGlass(shape: Capsule()))
+            .modifier(ControlGlass(shape: Key()))
             FreeMemoryButton(engine: engine)
             } }
         }
@@ -94,6 +96,8 @@ private struct FreeMemoryButton: View {
 
 private struct SearchField: View {
     @ObservedObject var engine: Engine
+    // Its outline follows the material.
+    @ObservedObject private var look = Look.shared
 
     var body: some View {
         HStack(spacing: 7) {
@@ -105,7 +109,7 @@ private struct SearchField: View {
             }
         }
         .padding(.horizontal, 13).frame(height: 34)
-        .modifier(ControlGlass(shape: Capsule()))
+        .modifier(ControlGlass(shape: Key()))
     }
 }
 
@@ -166,7 +170,7 @@ struct BiggestApps: View {
                                 }
                         }
                         .frame(height: 7)
-                        Text(fmtBytes(item.rssBytes)).font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        Text(fmtBytes(item.rssBytes)).font(.figure(11, .semibold))
                             .lineLimit(1).fixedSize().frame(width: 62, alignment: .trailing)
                     }
                     .frame(maxHeight: .infinity)
@@ -217,7 +221,7 @@ struct StatusPill: View {
             Text(text).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
         }
         .padding(.horizontal, 11).frame(height: 26)
-        .modifier(ControlGlass(shape: Capsule()))
+        .modifier(ControlGlass(shape: Key()))
         .accessibilityElement(children: .combine)
     }
 }
