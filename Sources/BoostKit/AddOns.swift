@@ -47,6 +47,11 @@ public struct SettingsPage: Identifiable {
 public enum AddOns {
     /// Set before the first window opens, like `all`.
     public static var settings: [SettingsPage] = []
+    /// Fills the added screens with invented figures, when `Edition.invented`.
+    public static var invent: @MainActor () -> Void = {}
+    /// Added screens in another state, each one more picture: its name, the
+    /// screen, and what to do before it is drawn.
+    public static var moreViews: [(name: String, id: String, before: @MainActor () -> Void)] = []
     /// Whether another build is in the middle of something a restart would cut off.
     public static var working: @MainActor () -> Bool = { false }
     /// The same for everything together.
@@ -71,8 +76,20 @@ public enum AddOns {
 public enum Edition {
     public static let name = Bundle.main.object(forInfoDictionaryKey: "BoostEdition") as? String ?? "Boost"
 
+    /// The screens show invented figures: `--snapshot <directory> --sample`, in
+    /// debug builds only. Nothing on this Mac may be read or kept then.
+    public static let invented: Bool = {
+        #if DEBUG
+        return CommandLine.arguments.contains("--snapshot") && CommandLine.arguments.contains("--sample")
+        #else
+        return false
+        #endif
+    }()
+
     public static var supportFolder: URL {
-        FileManager.default.homeDirectoryForCurrentUser
+        // A folder of its own, which starts empty and is gone afterwards.
+        if invented { return FileManager.default.temporaryDirectory.appending(path: "boost-invented-\(getpid())", directoryHint: .isDirectory) }
+        return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/\(name)", isDirectory: true)
     }
 }

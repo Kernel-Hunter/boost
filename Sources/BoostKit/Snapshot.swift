@@ -206,6 +206,8 @@ public enum Snapshot {
 
         let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.appearance = appearance
+        // Wherever the pointer happens to be, nothing is hovered in a picture.
+        window.ignoresMouseEvents = true
         window.backgroundColor = NSColor.windowBackgroundColor
         host.frame = frame
         window.contentView = host

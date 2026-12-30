@@ -140,14 +140,22 @@ enum Sample {
         defer { (Look.shared.theme, Look.shared.accent) = mine }
         Look.shared.choose(.silk)
         UserDefaults.standard.set(true, forKey: "askedAboutLook")
+        defer { try? FileManager.default.removeItem(at: Edition.supportFolder) }
         disk()
         strays()
+        AddOns.invent()
         let window = CGSize(width: 1180, height: 800)
         func shot(_ name: String, _ scheme: ColorScheme = .dark, settle: TimeInterval = 1) {
             Snapshot.write(ContentView(), size: window, name: name, scheme: scheme, settle: settle, to: directory)
         }
         func panel(_ name: String) { Snapshot.write(MenuBarContent(), size: nil, name: name, scheme: .dark, settle: 0.8, to: directory) }
 
+        // `--add-ons-only` leaves out Boost's own screens.
+        if !AddOns.all.isEmpty { addOns(to: directory, window) }
+        if CommandLine.arguments.contains("--add-ons-only") { return }
+
+        TabSelection.shared.addOn = nil
+        DiskSectionSelection.shared.addOn = nil
         TabSelection.shared.tab = .memory
         memory(.busy)
         shot("memory-busy", settle: 2)
@@ -178,6 +186,41 @@ enum Sample {
         DiskSectionSelection.shared.section = .caches
         DiskEngine.shared.selection = DiskScan.safeIDs(DiskEngine.shared.targets)
         shot("disk-caches-chosen")
+    }
+
+    /// The screens of another build: in dark, in light, and once in a taller
+    /// window that shows what is further down the page.
+    private static func addOns(to directory: URL, _ window: CGSize) {
+        memory(.calm)
+        // `--only live,battery,settings,panel` draws a part.
+        let args = CommandLine.arguments
+        let only = args.firstIndex(of: "--only").flatMap { args.indices.contains($0 + 1) ? Set(args[$0 + 1].split(separator: ",").map(String.init)) : nil }
+        func wanted(_ id: String) -> Bool { only?.contains(id) ?? true }
+        for addOn in AddOns.at(.sidebar) + AddOns.at(.disk) where !addOn.locked && wanted(addOn.id) {
+            if addOn.place == .disk {
+                TabSelection.shared.tab = .disk
+                DiskSectionSelection.shared.addOn = addOn.id
+            } else {
+                TabSelection.shared.addOn = addOn.id
+            }
+            for (name, scheme, size) in [("dark", ColorScheme.dark, window), ("light", .light, window), ("tall", .dark, CGSize(width: window.width, height: 1500))] {
+                Snapshot.write(ContentView(), size: size, name: "\(addOn.id)-\(name)", scheme: scheme, settle: 1.6, to: directory)
+            }
+        }
+        for view in AddOns.moreViews where wanted(view.id) {
+            view.before()
+            TabSelection.shared.addOn = view.id
+            Snapshot.write(ContentView(), size: window, name: view.name, scheme: .dark, settle: 3, to: directory)
+        }
+        for page in AddOns.settings where wanted("settings") {
+            Snapshot.write(BoostSettingsView(selection: SettingsSelection(page.id)), size: CGSize(width: 980, height: 640),
+                           name: "settings-\(page.id)", scheme: .dark, settle: 0.6, to: directory)
+        }
+        for page in MenuPanel.all where wanted("panel") {
+            MenuPanel.shared.page = page.id
+            Snapshot.write(MenuBarContent(), size: nil, name: "panel-\(page.id)", scheme: .dark, settle: 0.8, to: directory)
+        }
+        MenuPanel.shared.page = "memory"
     }
 }
 #endif
