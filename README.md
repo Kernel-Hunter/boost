@@ -80,9 +80,14 @@ No account, no tracking.
 <img src="docs/images/matte.png" alt="The Memory screen in the Matte material, dark and light: solid cards, a plain background and quieter colors" width="100%">
 </p>
 
+<p>
+<img src="docs/images/simple.png" alt="The Memory and Disk Space screens in the Simple view: one large figure and a list" width="100%">
+</p>
+
 - The panel shows how tight memory is, the likeliest cause of a slow Mac, and the apps using the most.
 - Six themes in light and dark, or any of eight colors.
 - Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
+- A Simple view, if you want less on screen: one figure and your apps, without the charts.
 - An alert when swap grows or memory stays tight, with the name of the app behind it.
 
 <details>
@@ -103,6 +108,7 @@ No account, no tracking.
 | **Alerts that mean something** | A notification when swap passes 1, 2 or 4 GB, or memory stays tight for a full minute. It names the app using the most. Brief spikes are ignored. |
 | **Six themes** | Each with its own color, in light and dark. You can also pick any of eight colors yourself. |
 | **Glass or Matte** | What everything is made of. Matte keeps every screen as it is and swaps the frosted glass for solid surfaces and paint-like colors. Switch in Settings, Look, or with the palette button at the top of the window. |
+| **Full or Simple** | How much is on screen. Simple has the same screens and does the same things, with one figure and a list, and without the charts, maps, counts and locked Pro rows. Choose it in Settings, Look. |
 
 **Disk Space**
 

@@ -352,8 +352,8 @@ html:not(.js) .map-actions, html:not(.js) #mapChosenCard { display: none; }
 .swatches button { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; border-radius: 16px; background: color-mix(in srgb, var(--base) 82%, var(--light)); color: #f0f2f1; font-size: 16px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--line); }
 .swatches i { width: 20px; height: 20px; border-radius: 7px; background: var(--accent); }
 .swatches button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
-.theme-shot { aspect-ratio: 640 / 434; border-radius: 16px; background: url("../shots/themes.webp?v=4") 0 0 / 300% 200%; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55); }
-.theme-shot.matte { background-image: url("../shots/themes-matte.webp?v=4"); }
+.theme-shot { aspect-ratio: 640 / 434; border-radius: 16px; background: url("../shots/themes.webp?v=5") 0 0 / 300% 200%; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.55); }
+.theme-shot.matte { background-image: url("../shots/themes-matte.webp?v=5"); }
 .finish { display: flex; gap: 10px; margin-top: 24px; max-width: 480px; }
 .finish button { flex: 1; min-height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--base) 82%, var(--light)); color: #f0f2f1; font-size: 16px; font-weight: 500; }
 .finish button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
