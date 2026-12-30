@@ -10,12 +10,12 @@ work=$(mktemp -d)
 chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
 
 swift build 2>&1 | tail -1
-"$(swift build --show-bin-path)/boost" --snapshot "$work" --sample >/dev/null 2>&1
+"$(swift build --show-bin-path)/boost" --snapshot "$work" --sample --sharp >/dev/null 2>&1
 
 for pair in memory:memory strays:strays disk-overview:disk disk-caches-chosen:caches disk-aiModels:ai-models disk-apps:uninstall; do
   sips -Z 1770 "$work/${pair%%:*}.png" --out "$images/${pair##*:}.png" >/dev/null
 done
-cp "$work/popover-busy.png" "$images/popover.png"
+sips -Z 934 "$work/popover-busy.png" --out "$images/popover.png" >/dev/null
 
 themes=()
 for name in silk midnight forest plum ember graphite; do themes+=(-i "$work/theme-$name.png"); done
@@ -42,7 +42,7 @@ p{font-size:23px;line-height:1.38;color:#aab5af}
 </style><div class=wash></div><img class=app src=memory-busy.png><div class=t><div class=b><img src=mark.png>Boost</div><h1>See what fills<br>your Mac. <span>Get it back.</span></h1><p>Memory, disk space and AI models.<br>Free and open source.</p></div>
 HTML
   "$chrome" --headless --disable-gpu --user-data-dir="$work/profile" --allow-file-access-from-files --hide-scrollbars \
-    --force-device-scale-factor=2 --window-size="1280,$1" --screenshot="$work/raw.png" "file://$work/card.html" >/dev/null 2>&1
+    --force-device-scale-factor="${3:-2}" --window-size="1280,$1" --screenshot="$work/raw.png" "file://$work/card.html" >/dev/null 2>&1
   # Two steps fewer in each color, which nobody sees, keeps it under GitHub's 1 MB.
   local step="if(gte(val,254),255,bitand(val+1,254))"
   ffmpeg -y -loglevel error -i "$work/raw.png" -vf "format=gbrp,lutrgb=r='$step':g='$step':b='$step'" -pix_fmt rgb24 -compression_level 9 -pred mixed "$2"
@@ -54,5 +54,8 @@ size=$(stat -f %z "$images/social-preview.png")
 echo "share picture: $size bytes"
 [ "$size" -lt 1000000 ] || echo "GitHub takes at most 1 MB for the share picture"
 
-./Scripts/site-images.sh
+# Twice as large for the window behind the website's headline.
+card 560 "$work/banner-large.png" 4
+
+./Scripts/site-images.sh "$work"
 echo "drawn from $work"

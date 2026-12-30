@@ -1,30 +1,37 @@
 #!/bin/bash
-# Makes the website's light copies of the pictures in docs/images.
-# Run it again whenever those PNGs are refreshed. Needs cwebp: brew install webp
+# Makes the website's pictures from the large ones the app draws, at two
+# pixels for each point they are shown at, which is what a Mac's screen has.
+# Scripts/pictures.sh runs it. Alone it needs that script's folder, or one made
+# with `boost --snapshot <folder> --sample --sharp`.
+# Needs cwebp and ffmpeg: brew install webp ffmpeg
 set -euo pipefail
+from=$(cd "${1:?usage: site-images.sh <folder with the drawn pictures>}" && pwd)
 cd "$(dirname "$0")/.."
 
-from=docs/images
 to=docs/assets/shots
 mkdir -p "$to"
+webp() { cwebp -quiet -m 6 -sharp_yuv "$@"; }
 
-# The app's screens, one size for computers and one for phones.
-for name in memory strays disk caches ai-models uninstall; do
-  cwebp -quiet -q 82 -m 6 "$from/$name.png" -o "$to/$name.webp"
-  cwebp -quiet -q 80 -m 6 -resize 900 0 "$from/$name.png" -o "$to/$name-900.webp"
+# The app's screens: 1140 points wide on computers, up to 430 on phones.
+for pair in memory:memory strays:strays disk-overview:disk disk-caches-chosen:caches disk-aiModels:ai-models disk-apps:uninstall; do
+  webp -q 86 -resize 2400 0 "$from/${pair%%:*}.png" -o "$to/${pair##*:}.webp" &
+  webp -q 84 -resize 1200 0 "$from/${pair%%:*}.png" -o "$to/${pair##*:}-1200.webp" &
 done
+wait
 
-# Six themes in one picture. The page shows one at a time.
-cwebp -quiet -q 84 -m 6 "$from/themes.png" -o "$to/themes.webp"
+# Six themes in one picture. The page shows one at a time, 640 points wide.
+themes=()
+for name in silk midnight forest plum ember graphite; do themes+=(-i "$from/theme-$name.png"); done
+ffmpeg -y -loglevel error "${themes[@]}" -filter_complex "[0]scale=1280:868:flags=lanczos[a];[1]scale=1280:868:flags=lanczos[b];[2]scale=1280:868:flags=lanczos[c];[3]scale=1280:868:flags=lanczos[d];[4]scale=1280:868:flags=lanczos[e];[5]scale=1280:868:flags=lanczos[f];[a][b][c]hstack=3[x];[d][e][f]hstack=3[y];[x][y]vstack" "$from/themes-large.png"
+webp -q 84 "$from/themes-large.png" -o "$to/themes.webp"
 
 # The tilted window behind the headline: the banner without its text.
-cwebp -quiet -q 82 -m 6 -crop 1030 0 1530 1120 "$from/banner.png" -o "$to/hero.webp"
+webp -q 84 -crop 2060 0 3060 2240 -resize 2480 0 "$from/banner-large.png" -o "$to/hero.webp"
 
 # The five app icons of the menu bar panel, one file each.
 row=0
 for name in safari xcode photos music mail; do
-  y=$((473 + row * 72))
-  cwebp -quiet -q 90 -m 6 -crop 36 "$y" 40 40 "$from/popover.png" -o "$to/icon-$name.webp"
+  webp -q 92 -crop 54 "$((710 + row * 108))" 60 60 "$from/popover-busy.png" -o "$to/icon-$name.webp"
   row=$((row + 1))
 done
 
