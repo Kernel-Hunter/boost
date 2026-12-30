@@ -62,6 +62,42 @@ struct FinishTests {
     }
 }
 
+@Suite("Cloth behind every card")
+struct ClothPieceTests {
+    private let window = CGSize(width: 1220, height: 760)
+
+    /// The part of the card that has no cloth behind it.
+    private func bare(_ card: CGRect) -> CGFloat {
+        let tiles = Place.tiles(under: card, in: window)
+        let covered = tiles.reduce(CGFloat(0)) { sum, t in
+            let part = CGRect(x: CGFloat(t.column) * window.width, y: CGFloat(t.row) * window.height, width: window.width, height: window.height).intersection(card)
+            return sum + (part.isNull ? 0 : part.width * part.height)
+        }
+        return card.width * card.height - covered
+    }
+
+    @Test("A card laid out past an edge of the window is covered all the same", arguments: [
+        CGRect(x: 218, y: 470, width: 486, height: 273), CGRect(x: 218, y: 720, width: 486, height: 273), CGRect(x: 973, y: 300, width: 330, height: 236),
+        CGRect(x: 218, y: 2400, width: 486, height: 273), CGRect(x: 218, y: -100, width: 486, height: 273), CGRect(x: 200, y: 100, width: 900, height: 2600)])
+    func covered(card: CGRect) { #expect(abs(bare(card)) < 0.01) }
+
+    @Test("Inside the window it is one piece, as it always was")
+    func one() {
+        let tiles = Place.tiles(under: CGRect(x: 218, y: 470, width: 486, height: 273), in: window)
+        #expect(tiles.count == 1 && tiles.first?.column == 0 && tiles.first?.row == 0)
+    }
+
+    @Test("Scrolling keeps the piece, moving sideways takes a new one")
+    @MainActor func holds() {
+        let place = Place()
+        let first = CGRect(x: 973, y: 300, width: 330, height: 236)
+        #expect(place.held(first, in: window) == first)
+        #expect(place.held(first.offsetBy(dx: 0, dy: -200), in: window) == first)
+        let settled = first.offsetBy(dx: -101, dy: 0)
+        #expect(place.held(settled, in: window) == settled)
+    }
+}
+
 @Suite("Full and simple view")
 struct DetailTests {
     @Test("Full is what everyone gets until they choose, with every screen in it")

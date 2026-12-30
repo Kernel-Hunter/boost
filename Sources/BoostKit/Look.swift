@@ -395,25 +395,45 @@ struct Frosted: View {
         GeometryReader { geo in
             if let cloth, cloth.size.width > 0 {
                 let at = place.held(geo.frame(in: .named(Cloth.space)), in: cloth.size)
-                ClothImage(cloth: cloth, soft: true)
-                    .offset(x: -at.minX, y: -at.minY)
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
-                    .clipped()
+                ZStack(alignment: .topLeading) {
+                    ForEach(Place.tiles(under: at, in: cloth.size), id: \.self) { tile in
+                        ClothImage(cloth: cloth, soft: true)
+                            .scaleEffect(x: tile.column.isMultiple(of: 2) ? 1 : -1, y: tile.row.isMultiple(of: 2) ? 1 : -1)
+                            .offset(x: CGFloat(tile.column) * cloth.size.width - at.minX, y: CGFloat(tile.row) * cloth.size.height - at.minY)
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                .clipped()
             }
             Color.card.opacity(cloth == nil ? 1 : cover)
         }
     }
 }
 
-/// Where a card was when it got its size. It keeps that piece of cloth while it
+/// Where a card was when it got its size and its column. It keeps that piece of cloth while it
 /// scrolls: a new piece at every step had the whole card drawn again, blurred edge
 /// included, and that took longer than a frame lasts.
 final class Place: ObservableObject {
     private var window = CGSize.zero
     private var at = CGRect.zero
 
+    /// The cloth is as large as the window, and a card may be laid out past its
+    /// edge and scrolled in later. There the cloth goes on as its own mirror
+    /// image, or that part of the card would stay bare.
+    struct Tile: Hashable { let column, row: Int }
+
+    nonisolated static func tiles(under card: CGRect, in window: CGSize) -> [Tile] {
+        guard window.width > 0, window.height > 0, !card.isEmpty else { return [] }
+        func span(_ from: CGFloat, _ to: CGFloat, _ step: CGFloat) -> ClosedRange<Int> {
+            let first = Int((from / step).rounded(.down))
+            return first...max(first, Int((to / step).rounded(.up)) - 1)
+        }
+        let columns = span(card.minX, card.maxX, window.width), rows = span(card.minY, card.maxY, window.height)
+        return rows.flatMap { row in columns.map { Tile(column: $0, row: row) } }
+    }
+
     func held(_ now: CGRect, in size: CGSize) -> CGRect {
-        if size != window || now.size != at.size { (window, at) = (size, now) }
+        if size != window || now.size != at.size || abs(now.minX - at.minX) > 0.5 { (window, at) = (size, now) }
         return at
     }
 }
