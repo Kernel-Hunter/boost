@@ -1,30 +1,33 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Windows;
-using System.Windows.Automation;
-using System.Windows.Controls;
-using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace Boost
 {
     /// <summary>
-    /// The look of the Mac app: dark silk behind cards, one white card and one in the
-    /// accent colour. The colours are the ones in Look.swift.
+    /// The look of the Mac app: dark silk behind frosted cards, one white card and one in
+    /// the accent colour, or the same screens in solid matte. The figures are the ones in
+    /// Look.swift.
     /// </summary>
     public static class Look
     {
-        public sealed class ThemeColors { public string Name, Accent; public double[] Base, Light; }
+        public sealed class ThemeColors
+        {
+            public string Name, Accent;
+            public double[] Base, Light;
+            /// <summary>Matte: the ground and the card on dark, then both on light.</summary>
+            public int[] Paint;
+        }
         public static readonly ThemeColors[] Themes = {
-            new ThemeColors { Name = "Silk", Accent = "Mint", Base = new[] { 0.035, 0.035, 0.036 }, Light = new[] { 1.0, 1.0, 1.0 } },
-            new ThemeColors { Name = "Midnight", Accent = "Sky", Base = new[] { 0.022, 0.036, 0.085 }, Light = new[] { 0.50, 0.68, 1.00 } },
-            new ThemeColors { Name = "Forest", Accent = "Lime", Base = new[] { 0.018, 0.050, 0.040 }, Light = new[] { 0.52, 0.95, 0.76 } },
-            new ThemeColors { Name = "Plum", Accent = "Rose", Base = new[] { 0.055, 0.026, 0.080 }, Light = new[] { 0.86, 0.60, 1.00 } },
-            new ThemeColors { Name = "Ember", Accent = "Amber", Base = new[] { 0.075, 0.034, 0.022 }, Light = new[] { 1.00, 0.68, 0.46 } },
-            new ThemeColors { Name = "Graphite", Accent = "Coral", Base = new[] { 0.105, 0.112, 0.125 }, Light = new[] { 0.82, 0.88, 1.00 } },
+            new ThemeColors { Name = "Silk", Accent = "Mint", Base = new[] { 0.035, 0.035, 0.036 }, Light = new[] { 1.0, 1.0, 1.0 }, Paint = new[] { 0x191816, 0x2A2825, 0xDEDBD4, 0xF5F3EF } },
+            new ThemeColors { Name = "Midnight", Accent = "Sky", Base = new[] { 0.022, 0.036, 0.085 }, Light = new[] { 0.50, 0.68, 1.00 }, Paint = new[] { 0x121A2B, 0x1F2B43, 0xCFD7E3, 0xF0F3F8 } },
+            new ThemeColors { Name = "Forest", Accent = "Lime", Base = new[] { 0.018, 0.050, 0.040 }, Light = new[] { 0.52, 0.95, 0.76 }, Paint = new[] { 0x10211A, 0x1C3329, 0xCDDAD1, 0xEFF4F0 } },
+            new ThemeColors { Name = "Plum", Accent = "Rose", Base = new[] { 0.055, 0.026, 0.080 }, Light = new[] { 0.86, 0.60, 1.00 }, Paint = new[] { 0x221626, 0x342339, 0xDCD0DE, 0xF6F1F7 } },
+            new ThemeColors { Name = "Ember", Accent = "Amber", Base = new[] { 0.075, 0.034, 0.022 }, Light = new[] { 1.00, 0.68, 0.46 }, Paint = new[] { 0x29180F, 0x3C261B, 0xE4D3C6, 0xF9F2EC } },
+            new ThemeColors { Name = "Graphite", Accent = "Coral", Base = new[] { 0.105, 0.112, 0.125 }, Light = new[] { 0.82, 0.88, 1.00 }, Paint = new[] { 0x202428, 0x2F353B, 0xD2D5D8, 0xF2F3F5 } },
         };
         /// <summary>On black, and a deeper step that can be read on white.</summary>
         public static readonly Dictionary<string, Color[]> Accents = new Dictionary<string, Color[]> {
@@ -33,18 +36,36 @@ namespace Boost
             { "Coral", new[] { C(1.00, 0.54, 0.44), C(0.72, 0.21, 0.12) } }, { "Rose", new[] { C(0.98, 0.55, 0.75), C(0.71, 0.13, 0.40) } },
             { "Lime", new[] { C(0.78, 0.90, 0.32), C(0.32, 0.42, 0.02) } }, { "Silver", new[] { C(0.84, 0.86, 0.90), C(0.30, 0.32, 0.37) } },
         };
+        /// <summary>The same colours as paint, for matte.</summary>
+        private static readonly Dictionary<string, Color[]> Pigments = new Dictionary<string, Color[]> {
+            { "Mint", new[] { Hex(0x5FBF93), Hex(0x1B6647) } }, { "Sky", new[] { Hex(0x78ADDC), Hex(0x265B8A) } },
+            { "Violet", new[] { Hex(0xAF9ADB), Hex(0x5E4A8C) } }, { "Amber", new[] { Hex(0xE5AB3F), Hex(0x775008) } },
+            { "Coral", new[] { Hex(0xEC8866), Hex(0x9A3B20) } }, { "Rose", new[] { Hex(0xDE90AA), Hex(0x91355A) } },
+            { "Lime", new[] { Hex(0xB2BF52), Hex(0x525E12) } }, { "Silver", new[] { Hex(0xC6C1B6), Hex(0x545048) } },
+        };
 
         public static ThemeColors Theme = Themes[0];
         public static string Accent = "Mint";
         public static bool Dark = true, Matte, Simple;
+        /// <summary>For pictures and tests: everything is where it ends up at once.</summary>
+        public static bool Still;
+        /// <summary>Whether things may move. Windows has a switch for people whom that bothers.</summary>
+        public static bool Moves { get { return !Still && SystemParameters.ClientAreaAnimation; } }
 
         private static Color C(double r, double g, double b) { return Color.FromRgb(B(r), B(g), B(b)); }
+        public static Color Hex(int v) { return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v); }
         private static byte B(double v) { return (byte)Math.Round(Math.Max(0, Math.Min(1, v)) * 255); }
+        public static Color Fade(Color c, double alpha) { return Color.FromArgb(B(alpha), c.R, c.G, c.B); }
+        public static Color Blend(Color from, Color to, double part)
+        {
+            Func<byte, byte, byte> mix = (a, b) => (byte)Math.Round(a + (b - a) * part);
+            return Color.FromRgb(mix(from.R, to.R), mix(from.G, to.G), mix(from.B, to.B));
+        }
+        /// <summary>The same colour is the same brush, so that setting it again draws nothing again.</summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Color, SolidColorBrush> Made = new System.Collections.Concurrent.ConcurrentDictionary<Color, SolidColorBrush>();
         public static Brush Solid(Color c, double alpha = 1)
         {
-            var b = new SolidColorBrush(Color.FromArgb(B(alpha), c.R, c.G, c.B));
-            b.Freeze();
-            return b;
+            return Made.GetOrAdd(Fade(c, alpha), color => { var b = new SolidColorBrush(color); b.Freeze(); return b; });
         }
 
         /// <summary>
@@ -55,40 +76,79 @@ namespace Boost
         public static Func<Color[]> Contrast = () => SystemParameters.HighContrast ? new[] { SystemColors.WindowColor, SystemColors.WindowTextColor } : null;
         /// <summary>Whether what is behind the text is dark, whoever decided that.</summary>
         public static bool OnDark { get { Color[] c = Contrast(); return c == null ? Dark : c[0].R * 0.3 + c[0].G * 0.59 + c[0].B * 0.11 < 128; } }
-        private static Color Front { get { Color[] c = Contrast(); return c != null ? c[1] : Dark ? Colors.White : Colors.Black; } }
+        private static readonly Color Bone = Hex(0xEBE6DB), Coal = Hex(0x1E1D1A);
+        private static Color Front { get { Color[] c = Contrast(); return c != null ? c[1] : Matte ? (Dark ? Bone : Coal) : Dark ? Colors.White : Colors.Black; } }
+        private static Color Back { get { Color[] c = Contrast(); return c != null ? c[0] : Matte ? (Dark ? Coal : Bone) : Dark ? Colors.Black : Colors.White; } }
 
-        /// <summary>For text and marks.</summary>
+        /// <summary>For text and marks. Bone and coal in matte.</summary>
         public static Brush Ink { get { return Solid(Front); } }
         /// <summary>For text that lies on Ink.</summary>
-        public static Brush Paper { get { Color[] c = Contrast(); return Solid(c != null ? c[0] : Dark ? Colors.Black : Colors.White); } }
+        public static Brush Paper { get { return Solid(Back); } }
         public static Brush Quiet { get { return Contrast() != null ? Ink : Solid(Front, Dark ? 0.62 : 0.66); } }
+        /// <summary>A little of the ink, for fills and hairlines.</summary>
+        public static Brush Tint(double alpha) { return Solid(Front, Contrast() == null ? alpha : Math.Max(0.2, alpha)); }
+        public static Brush PaperTint(double alpha) { return Solid(Back, alpha); }
         public static Brush Faint { get { return Solid(Front, Contrast() != null ? 0.45 : 0.10); } }
-        public static Brush Line { get { return Solid(Front, Contrast() != null ? 0.45 : 0.09); } }
+        public static Brush Line { get { return Solid(Front, Contrast() != null ? 0.45 : 0.07); } }
+        private static Color[] Pair(string accent) { return (Matte ? Pigments : Accents)[accent]; }
         public static Brush Brand { get { return Named(Accent); } }
         /// <summary>The accent at full strength, for fills with black text on them.</summary>
-        public static Brush BrandFill { get { return Solid(Accents[Accent][0]); } }
+        public static Brush BrandFill { get { return NamedFill(Accent, 1); } }
+        public static Color Bright(string accent) { return Pair(accent)[0]; }
         /// <summary>For the one that stands out, so never the accent itself.</summary>
-        public static Brush Peak { get { return Named(Accent == "Amber" ? "Coral" : "Amber"); } }
-        public static Brush Named(string accent) { return Solid(Accents[accent][OnDark ? 0 : 1]); }
-        public static Brush NamedFill(string accent, double alpha) { return Solid(Accents[accent][0], alpha); }
+        public static string PeakName { get { return Accent == "Amber" ? "Coral" : "Amber"; } }
+        public static Brush Peak { get { return Named(PeakName); } }
+        public static Brush Named(string accent) { return Solid(Pair(accent)[OnDark ? 0 : 1]); }
+        public static Brush NamedFill(string accent, double alpha) { return Solid(Pair(accent)[0], alpha); }
+        /// <summary>Orange that can be read as small text on white too.</summary>
+        public static Brush Caution { get { return Solid(OnDark ? C(0.96, 0.68, 0.36) : C(0.62, 0.33, 0.02)); } }
 
+        /// <summary>One scale of corners, so that a card, a pill and a row never disagree.</summary>
+        public static double Small { get { return Matte ? 7 : 10; } }
+        public static double Medium { get { return Matte ? 9 : 14; } }
+        public static double Large { get { return Matte ? 12 : 20; } }
+        public static double Tile { get { return Matte ? 11 : 16; } }
+        /// <summary>For things as round as they are high. Matte keys keep a corner.</summary>
+        public static double Round(double height) { return Matte ? 8 : height / 2; }
+
+        private static Color Cloth(ThemeColors t, double step) { double[] b = t.Base, l = t.Light; return C(b[0] + l[0] * step, b[1] + l[1] * step, b[2] + l[2] * step); }
         public static Color Ground
-        {
-            get { double[] b = Theme.Base, l = Theme.Light; Color[] forced = Contrast(); return forced != null ? forced[0] : Dark ? C(b[0], b[1], b[2]) : C(0.875 + l[0] * 0.06, 0.875 + l[1] * 0.06, 0.875 + l[2] * 0.06); }
-        }
-        public static Brush Card
         {
             get
             {
-                if (Contrast() != null) return Solid(Contrast()[0]);
-                double[] b = Theme.Base, l = Theme.Light;
-                Color c = Dark ? C(b[0] + l[0] * 0.062, b[1] + l[1] * 0.062, b[2] + l[2] * 0.062) : C(0.955 + l[0] * 0.045, 0.955 + l[1] * 0.045, 0.955 + l[2] * 0.045);
-                return Solid(c, Matte ? 1 : 0.86);
+                Color[] forced = Contrast();
+                double[] l = Theme.Light;
+                return forced != null ? forced[0] : Matte ? Hex(Theme.Paint[Dark ? 0 : 2]) : Dark ? Cloth(Theme, 0) : C(0.875 + l[0] * 0.06, 0.875 + l[1] * 0.06, 0.875 + l[2] * 0.06);
             }
         }
+        /// <summary>A card: the cloth, one step nearer to the light. Glass lies over it.</summary>
+        public static Color CardColor
+        {
+            get
+            {
+                if (Contrast() != null) return Contrast()[0];
+                double[] l = Theme.Light;
+                return Matte ? Hex(Theme.Paint[Dark ? 1 : 3]) : Dark ? Cloth(Theme, 0.062) : C(0.955 + l[0] * 0.045, 0.955 + l[1] * 0.045, 0.955 + l[2] * 0.045);
+            }
+        }
+        public static Brush Card { get { return Solid(CardColor); } }
+        /// <summary>The lower edge of a matte key or card.</summary>
+        public static Brush Side { get { return Solid(Colors.Black, Dark ? 0.42 : 0.17); } }
+        /// <summary>A small piece of a theme, to choose it from.</summary>
+        public static Brush Swatch(ThemeColors t)
+        {
+            var b = Matte ? new LinearGradientBrush(Hex(t.Paint[Dark ? 1 : 3]), Hex(t.Paint[Dark ? 0 : 2]), 90) : new LinearGradientBrush(Cloth(t, 0.42), Cloth(t, 0), new Point(1, 0), new Point(0.35, 0.8));
+            b.Freeze();
+            return b;
+        }
 
-        private static string madeFor;
-        private static ImageSource made;
+        // Silk
+
+        private const int W = 1000, H = 667;
+        private static string madeFor, softFor;
+        private static ImageSource made, soft;
+        private static byte[] cloth;
+        private static string Key { get { return Theme.Name + Dark; } }
 
         /// <summary>
         /// Folds of dark cloth with light along their edges. Hundreds of faint strokes
@@ -97,9 +157,8 @@ namespace Boost
         /// </summary>
         public static ImageSource Silk()
         {
-            string key = Theme.Name + Dark;
-            if (madeFor == key) return made;
-            const int w = 1000, h = 667;
+            if (madeFor == Key) return made;
+            const int w = W, h = H;
             var sum = new float[w * h];
             double[][] folds = {
                 new double[] { -100, 420, 420, 300, 820, 900, 1650, 1050, -100, 760, 380, 560, 900, 1010, 1650, 860, 0.30 },
@@ -150,260 +209,62 @@ namespace Boost
                 for (int c = 0; c < 3; c++) pixels[i * 4 + c] = B(from[c] + (to[c] - from[c]) * cover + grain);
                 pixels[i * 4 + 3] = 255;
             }
+            cloth = pixels;
+            madeFor = Key;
+            return made = Bitmap(pixels, w, h);
+        }
+
+        internal static BitmapSource Bitmap(byte[] pixels, int w, int h)
+        {
             BitmapSource image = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgra32, null, pixels, w * 4);
             image.Freeze();
-            madeFor = key;
-            return made = image;
-        }
-    }
-
-    /// <summary>Small parts the screens are put together from.</summary>
-    public static class UI
-    {
-        public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Display, Segoe UI");
-        public static readonly FontFamily Digits = new FontFamily("Cascadia Mono, Consolas");
-        /// <summary>The first comes with Windows 11, the second with 10. Only signs that both have are used.</summary>
-        public static readonly FontFamily Icons = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
-
-        private const string Ns = " xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
-        private static readonly ControlTemplate ButtonTemplate = (ControlTemplate)XamlReader.Parse(
-            "<ControlTemplate TargetType='Button'" + Ns + "><Grid x:Name='g'>" +
-            "<Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/>" +
-            "<Border x:Name='over' Background='#808080' Opacity='0' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/>" +
-            "<Border x:Name='focus' BorderBrush='{TemplateBinding Foreground}' BorderThickness='2' Opacity='0' CornerRadius='{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}'/>" +
-            "<ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/></Grid>" +
-            "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='over' Property='Opacity' Value='0.16'/></Trigger>" +
-            "<Trigger Property='IsPressed' Value='True'><Setter TargetName='over' Property='Opacity' Value='0.30'/></Trigger>" +
-            "<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='focus' Property='Opacity' Value='0.7'/></Trigger>" +
-            "<Trigger Property='IsEnabled' Value='False'><Setter TargetName='g' Property='Opacity' Value='0.4'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
-        private static readonly ControlTemplate CheckTemplate = (ControlTemplate)XamlReader.Parse(
-            "<ControlTemplate TargetType='CheckBox'" + Ns + "><Grid Background='Transparent' Width='30' Height='30'>" +
-            "<Border x:Name='box' Width='18' Height='18' CornerRadius='5' BorderThickness='1.5' BorderBrush='{TemplateBinding BorderBrush}'/>" +
-            "<Border x:Name='on' Width='18' Height='18' CornerRadius='5' Background='{TemplateBinding Background}' Visibility='Collapsed'>" +
-            "<Path Data='M 4.5 9 L 8 12.5 L 13.5 5.5' Stroke='{TemplateBinding Foreground}' StrokeThickness='2'/></Border></Grid>" +
-            "<ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='on' Property='Visibility' Value='Visible'/></Trigger>" +
-            "<Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='box' Property='BorderThickness' Value='3'/><Setter TargetName='box' Property='Width' Value='24'/><Setter TargetName='box' Property='Height' Value='24'/></Trigger>" +
-            "<Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.35'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
-        public static readonly Style ThinScroll = (Style)XamlReader.Parse(
-            "<Style TargetType='ScrollBar'" + Ns + "><Setter Property='Width' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>" +
-            "<Track x:Name='PART_Track' IsDirectionReversed='True'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'>" +
-            "<Border Background='#70808080' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>");
-
-        public static TextBlock Text(string s, double size = 13, Brush brush = null, bool bold = false)
-        {
-            return new TextBlock { Text = s, FontSize = size, Foreground = brush ?? Look.Ink, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        }
-        public static TextBlock Wrapped(string s, double size = 13, Brush brush = null)
-        {
-            TextBlock t = Text(s, size, brush);
-            t.TextWrapping = TextWrapping.Wrap;
-            t.TextTrimming = TextTrimming.None;
-            return t;
-        }
-        /// <summary>For the eye only: a hint that repeats the name of the box it lies in.</summary>
-        public static TextBlock Hint(string s) { return new Mark { Text = s, FontSize = 13, Foreground = Look.Quiet, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false }; }
-        public static TextBlock Icon(string glyph, double size, Brush brush = null)
-        {
-            return new Mark { Text = glyph, FontFamily = Icons, FontSize = size, Foreground = brush ?? Look.Ink, VerticalAlignment = VerticalAlignment.Center };
-        }
-        /// <summary>Not there for a screen reader, which would read such a sign out as nonsense.</summary>
-        private sealed class Mark : TextBlock { protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() { return null; } }
-
-        public static Border Card(UIElement child, double padding = 16, Brush fill = null)
-        {
-            return new Border { Child = child, Padding = new Thickness(padding), CornerRadius = new CornerRadius(14), Background = fill ?? Look.Card, BorderBrush = Look.Faint, BorderThickness = new Thickness(1) };
+            return image;
         }
 
-        /// <summary>For parts whose name is not theirs alone, like two files called setup.exe, or that change their name.</summary>
-        public static T Id<T>(T part, string id) where T : DependencyObject { AutomationProperties.SetAutomationId(part, id); return part; }
-
-        public static Button Press(object content, string name, Action click, double radius = 17)
+        /// <summary>The same cloth far out of focus, for behind glass. Kept small: it has no detail to lose.</summary>
+        public static ImageSource Soft()
         {
-            var b = new Button { Content = content, Template = ButtonTemplate, Tag = new CornerRadius(radius), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Look.Ink, Cursor = System.Windows.Input.Cursors.Hand, FocusVisualStyle = null };
-            AutomationProperties.SetName(b, name);
-            b.Click += (s, e) => click();
-            System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(b, true);
-            return b;
-        }
-
-        /// <summary>A pill with a sign and a word. Filled is the one thing to do on a screen.</summary>
-        public static Button Pill(string glyph, string label, Action click, bool filled = false)
-        {
-            Brush ink = filled ? Brushes.Black : Look.Ink;
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            if (glyph != null) { TextBlock i = Icon(glyph, 13, ink); i.Margin = new Thickness(0, 1, label == null ? 0 : 8, 0); row.Children.Add(i); }
-            if (label != null) row.Children.Add(Text(label, 13, ink, true));
-            Button b = Press(row, label ?? "", click);
-            b.Height = 34;
-            b.Padding = new Thickness(glyph != null && label == null ? 10 : 16, 0, glyph != null && label == null ? 10 : 16, 1);
-            b.Background = filled ? Look.BrandFill : Look.Card;
-            b.BorderBrush = Look.Faint;
-            b.BorderThickness = new Thickness(1);
-            b.Foreground = ink;
-            return b;
-        }
-
-        /// <summary>
-        /// Tells of a person's own ticks and not of ones the program sets. Not the Click
-        /// event, which never comes when a screen reader or voice control does the ticking.
-        /// </summary>
-        private sealed class Tick : CheckBox
-        {
-            public Action<bool> Changed;
-            protected override void OnToggle() { base.OnToggle(); Changed(IsChecked == true); }
-        }
-
-        public static CheckBox Check(bool on, string name, Action<bool> changed)
-        {
-            var c = new Tick { Changed = changed, IsChecked = on, Template = CheckTemplate, Background = Look.BrandFill, Foreground = Brushes.Black, BorderBrush = Look.Quiet, FocusVisualStyle = null, VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetName(c, name);
-            return c;
-        }
-
-        /// <summary>Children side by side. A width is in pixels, 0 fits the content, and a negative one shares what is left.</summary>
-        public static Grid Columns(double[] widths, params UIElement[] children)
-        {
-            var g = new Grid();
-            for (int i = 0; i < widths.Length; i++)
-            {
-                g.ColumnDefinitions.Add(new ColumnDefinition { Width = widths[i] > 0 ? new GridLength(widths[i]) : widths[i] == 0 ? GridLength.Auto : new GridLength(-widths[i], GridUnitType.Star) });
-                if (i >= children.Length || children[i] == null) continue;
-                var lines = children[i] as StackPanel;
-                if (lines != null) lines.VerticalAlignment = VerticalAlignment.Center;
-                Grid.SetColumn(children[i], i);
-                g.Children.Add(children[i]);
-            }
-            return g;
-        }
-        public static StackPanel Stack(double gap, params UIElement[] children)
-        {
-            var s = new StackPanel();
-            foreach (UIElement c in children.Where(c => c != null))
-            {
-                var f = (FrameworkElement)c;
-                // Only this side: what a part keeps free on the others is its own.
-                if (s.Children.Count > 0) f.Margin = new Thickness(f.Margin.Left, Math.Max(gap, f.Margin.Top), f.Margin.Right, f.Margin.Bottom);
-                s.Children.Add(c);
-            }
-            return s;
-        }
-        public static StackPanel Row(double gap, params UIElement[] children)
-        {
-            var s = new StackPanel { Orientation = Orientation.Horizontal };
-            foreach (UIElement c in children.Where(c => c != null))
-            {
-                if (s.Children.Count > 0) ((FrameworkElement)c).Margin = new Thickness(gap, 0, 0, 0);
-                s.Children.Add(c);
-            }
-            return s;
-        }
-        public static T At<T>(T e, HorizontalAlignment h) where T : FrameworkElement { e.HorizontalAlignment = h; return e; }
-    }
-
-    /// <summary>A thin bar that says how full something is.</summary>
-    public sealed class Meterbar : FrameworkElement
-    {
-        private double value;
-        private Brush fill;
-        public Brush Track = Look.Faint;
-        public Meterbar(Brush fill) { this.fill = fill; Height = 6; VerticalAlignment = VerticalAlignment.Center; }
-        public void Set(double v, Brush brush = null)
-        {
-            v = double.IsNaN(v) ? 0 : Math.Max(0, Math.Min(1, v));
-            if (Math.Abs(v - value) < 0.002 && (brush == null || Equals(brush.ToString(), fill.ToString()))) return;
-            value = v;
-            if (brush != null) fill = brush;
-            InvalidateVisual();
-        }
-        protected override void OnRender(DrawingContext dc)
-        {
-            double r = ActualHeight / 2;
-            dc.DrawRoundedRectangle(Track, null, new Rect(0, 0, ActualWidth, ActualHeight), r, r);
-            if (value > 0) dc.DrawRoundedRectangle(fill, null, new Rect(0, 0, Math.Max(ActualHeight, ActualWidth * value), ActualHeight), r, r);
-        }
-    }
-
-    /// <summary>One bar in several colours, for memory and for the disk.</summary>
-    public sealed class Segments : FrameworkElement
-    {
-        private KeyValuePair<double, Brush>[] parts = new KeyValuePair<double, Brush>[0];
-        public Segments(double height) { Height = height; }
-        public void Set(IEnumerable<KeyValuePair<double, Brush>> p) { parts = p.Where(x => x.Key > 0).ToArray(); InvalidateVisual(); }
-        protected override void OnRender(DrawingContext dc)
-        {
-            double sum = parts.Sum(p => p.Key), x = 0;
-            if (sum <= 0) return;
-            dc.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight), ActualHeight / 2, ActualHeight / 2));
-            foreach (KeyValuePair<double, Brush> p in parts)
-            {
-                double w = ActualWidth * p.Key / sum;
-                dc.DrawRectangle(p.Value, null, new Rect(x, 0, Math.Max(0, w - 2), ActualHeight));
-                x += w;
-            }
-            dc.Pop();
-        }
-    }
-
-    public sealed class Donut : FrameworkElement
-    {
-        private KeyValuePair<double, Brush>[] parts = new KeyValuePair<double, Brush>[0];
-        public void Set(IEnumerable<KeyValuePair<double, Brush>> p) { parts = p.Where(x => x.Key > 0).ToArray(); InvalidateVisual(); }
-        protected override void OnRender(DrawingContext dc)
-        {
-            double sum = parts.Sum(p => p.Key), at = -90, thick = 13, r = Math.Min(ActualWidth, ActualHeight) / 2 - thick / 2;
-            if (sum <= 0 || r <= 0) return;
-            var middle = new Point(ActualWidth / 2, ActualHeight / 2);
-            Func<double, Point> on = deg => new Point(middle.X + r * Math.Cos(deg * Math.PI / 180), middle.Y + r * Math.Sin(deg * Math.PI / 180));
-            foreach (KeyValuePair<double, Brush> p in parts)
-            {
-                double sweep = 360 * p.Key / sum, gap = Math.Min(2, sweep / 3);
-                var g = new StreamGeometry();
-                using (StreamGeometryContext c = g.Open())
+            if (softFor == Key) return soft;
+            Silk();
+            const int w = 300, h = 200;
+            var from = new float[w * h * 3];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
                 {
-                    c.BeginFigure(on(at + gap), false, false);
-                    c.ArcTo(on(at + Math.Min(sweep, 359.5) - gap), new Size(r, r), 0, sweep - 2 * gap > 180, SweepDirection.Clockwise, true, false);
+                    int x0 = x * W / w, x1 = (x + 1) * W / w, y0 = y * H / h, y1 = (y + 1) * H / h;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        float sum = 0;
+                        for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) sum += cloth[(j * W + i) * 4 + c];
+                        from[(y * w + x) * 3 + c] = sum / ((x1 - x0) * (y1 - y0));
+                    }
                 }
-                dc.DrawGeometry(null, new Pen(p.Value, thick), g);
-                at += sweep;
-            }
+            for (int pass = 0; pass < 3; pass++) { from = Smear(from, w, h, 3, 9, true); from = Smear(from, w, h, 3, 9, false); }
+            var pixels = new byte[w * h * 4];
+            for (int i = 0; i < w * h; i++) { for (int c = 0; c < 3; c++) pixels[i * 4 + c] = (byte)Math.Round(from[i * 3 + c]); pixels[i * 4 + 3] = 255; }
+            softFor = Key;
+            return soft = Bitmap(pixels, w, h);
         }
-    }
 
-    /// <summary>Memory over time. The highest bar stands out, and a gap is a time Boost was not running.</summary>
-    public sealed class Trend : FrameworkElement
-    {
-        private int[] points = new int[0];
-        public string From = "";
-        public void Set(int[] p, string from) { points = p; From = from; InvalidateVisual(); }
-        protected override void OnRender(DrawingContext dc)
+        /// <summary>The mean of each point's neighbours along one direction. Three of these are as good as a real blur.</summary>
+        internal static float[] Smear(float[] from, int w, int h, int channels, int r, bool across)
         {
-            const double left = 40, bottom = 22;
-            double w = ActualWidth - left, h = ActualHeight - bottom - 8;
-            if (w <= 0 || h <= 0) return;
-            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            Func<string, FormattedText> label = s => new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(UI.Digits, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 11, Look.Quiet, dpi);
-            var line = new Pen(Look.Line, 1);
-            for (int i = 0; i <= 4; i++)
-            {
-                double y = 8 + h * i / 4;
-                dc.DrawLine(line, new Point(left, y), new Point(ActualWidth, y));
-                FormattedText t = label(100 - i * 25 + "%");
-                dc.DrawText(t, new Point(left - 8 - t.Width, y - t.Height / 2));
-            }
-            dc.DrawText(label(From), new Point(left, ActualHeight - 14));
-            FormattedText now = label("now");
-            dc.DrawText(now, new Point(ActualWidth - now.Width, ActualHeight - 14));
-            if (points.Length == 0) return;
-            int top = Array.IndexOf(points, points.Max());
-            double step = w / points.Length;
-            for (int i = 0; i < points.Length; i++)
-            {
-                if (points[i] < 0) continue;
-                double tall = Math.Max(2, h * points[i] / 100);
-                Color c = ((SolidColorBrush)(i == top ? Look.Peak : Look.Brand)).Color;
-                var fill = new LinearGradientBrush(c, Color.FromArgb(120, c.R, c.G, c.B), 90);
-                dc.DrawRoundedRectangle(fill, null, new Rect(left + i * step + 1, 8 + h - tall, Math.Max(1, step - 3), tall), 2, 2);
-            }
+            var to = new float[from.Length];
+            int count = across ? w : h, lines = across ? h : w, step = across ? channels : w * channels, line = across ? w * channels : channels;
+            for (int l = 0; l < lines; l++)
+                for (int k = 0; k < channels; k++)
+                {
+                    int start = l * line + k;
+                    Func<int, float> at = i => from[start + Math.Min(count - 1, Math.Max(0, i)) * step];
+                    float sum = 0;
+                    for (int i = -r; i <= r; i++) sum += at(i);
+                    for (int i = 0; i < count; i++)
+                    {
+                        to[start + i * step] = sum / (2 * r + 1);
+                        sum += at(i + r + 1) - at(i - r);
+                    }
+                }
+            return to;
         }
     }
 }

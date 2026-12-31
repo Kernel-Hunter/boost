@@ -36,6 +36,7 @@ namespace Boost
         {
             if (args.Length > 0 && args[0] == StrayScan.ProbeArgument) return StrayScan.Probe(args.Skip(1).ToArray());
             if (args.Length == 4 && args[0] == "--watchdog") return Watchdog(int.Parse(args[1]), long.Parse(args[2]), args[3]);
+            if (args.Length == 1 && args[0] == Caches.Argument) return Caches.Clear();
             if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Draw(args[1], args.Skip(2).ToArray());
 
             // One per data folder: two would each resume what the other paused.
@@ -167,6 +168,7 @@ namespace Boost
         private readonly Dictionary<string, int> streaks = new Dictionary<string, int>();
         private readonly Dictionary<string, string> names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private readonly Alerts alerts = new Alerts();
+        private readonly PageAlerts pageAlerts = new PageAlerts();
         private Dictionary<ProcessKey, long> lastCpu = new Dictionary<ProcessKey, long>();
         private long lastStamp;
         /// <summary>The second is for Free Memory: one set of counters is not to be read from two threads at once.</summary>
@@ -189,9 +191,15 @@ namespace Boost
             try { History = History.Load(HistoryFile); historyRead = true; } catch (IOException) { } catch (UnauthorizedAccessException) { }
             Look.Theme = Look.Themes.FirstOrDefault(t => t.Name == Settings.Get("theme", "Silk")) ?? Look.Themes[0];
             Look.Accent = Look.Accents.ContainsKey(Settings.Get("accent", "Mint")) ? Settings.Get("accent", "Mint") : "Mint";
-            Look.Dark = Settings.Get("dark", "1") == "1";
+            Look.Dark = Settings.Get("dark", "1") == "auto" ? WindowsIsDark() : Settings.Get("dark", "1") == "1";
             Look.Matte = Settings.On("matte");
             Look.Simple = Settings.On("simple");
+        }
+
+        /// <summary>What the person chose for apps in Windows. Light, where it does not say.</summary>
+        public static bool WindowsIsDark()
+        {
+            using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")) return k != null && Equals(k.GetValue("AppsUseLightTheme"), 0);
         }
 
         /// <summary>
@@ -297,6 +305,8 @@ namespace Boost
                     Alert("Your PC is short on memory", "It has been for over a minute." + (most == null ? "" : " " + most.Name + " is using " + Format.Bytes(most.Bytes) + "."));
                 }
             }
+            if (pageAlerts.Evaluate(Memory.PageFileUsed, (ulong)Math.Max(1, Settings.Number("pageGB", 2)) << 30, DateTime.UtcNow) && Settings.On("pageAlerts"))
+                Alert("Windows is moving memory to the disk", Format.Bytes(Memory.PageFileUsed) + " is in the page file now. Closing something large helps.");
             if ((DateTime.UtcNow - lastSave).TotalMinutes > 5) SaveHistory();
             if ((DateTime.UtcNow - lastStrays).TotalSeconds > (IsVisible() ? 60 : 600)) CheckStrays();
             Updated();
@@ -444,19 +454,35 @@ namespace Boost
         public async void FreeMemory()
         {
             if (Busy != null) return;
-            if (Sample) { Say("Freed 512 MB from 9 idle apps."); return; }
+            if (Sample) { Say("Freed 512 MB from 9 idle processes."); return; }
+            if (!keepRead) { Say("The Keep list cannot be read just now, so nothing was touched. Another program is using keep.txt."); return; }
             Work("Freeing memory");
+            var keep = new HashSet<string>(Keep, StringComparer.OrdinalIgnoreCase);
+            bool deep = Settings.On("deep");
             try
             {
                 if (reclaimMeter == null) reclaimMeter = new Meter();
-                Reclaim.Outcome o = await Task.Run(() => Reclaim.Run(reclaimMeter));
-                string much = Format.Bytes((ulong)Math.Max(0, o.Freed));
-                if (o.StoppedOnPaging) Say("Stopped early, because Windows began writing memory to disk. Freed " + much + ".");
-                else if (o.Freed < 50 * 1048576) Say("There was little sitting idle to give back.");
-                else Say("Freed " + much + " from " + Format.Count(o.Asked, "idle process", "idle processes") + ".");
+                int caches = 0;
+                // First, while whoever pressed the button is still there to answer Windows.
+                if (deep) caches = await Task.Run(() => Caches.Ask(Program.Self));
+                Reclaim.Outcome o = await Task.Run(() => Reclaim.Run(reclaimMeter, keep));
+                Say(Freed(o, deep ? caches : (int?)null));
             }
             finally { Work(null); }
             Refresh();
+        }
+
+        /// <summary>What to say afterwards. caches is null when Windows' caches were not to be cleared.</summary>
+        internal static string Freed(Reclaim.Outcome o, int? caches)
+        {
+            string much = Format.Bytes((ulong)Math.Max(0, o.Freed));
+            string said = o.StoppedOnPaging ? "Stopped early, because Windows began writing memory to disk. Freed " + much + "."
+                : o.Freed < 50 * 1048576 ? "There was little sitting idle to give back."
+                : "Freed " + much + " from " + Format.Count(o.Asked, "idle process", "idle processes") + ".";
+            if (caches == null) return said;
+            return said + (caches == Caches.Refused ? " Windows' caches were left alone, because that was not allowed."
+                : caches < 0 ? " Windows' caches could not be cleared."
+                : " Windows' caches gave back " + Format.Bytes((ulong)caches.Value * 1048576) + ".");
         }
 
         public void Work(string what) { Busy = what; Changed(); }
@@ -532,6 +558,13 @@ namespace Boost
             return string.Join("\r\n", lines);
         }
 
+        /// <summary>What goes along with a word to the maker, shown before it is sent. No app names either: an issue is public.</summary>
+        public string Details()
+        {
+            return "Boost for Windows " + Program.Version + "\nWindows " + Environment.OSVersion.Version + ", " + Environment.ProcessorCount + " threads, " + Format.Whole(Memory.Total) +
+                "\nMemory " + Math.Round(Memory.Pressure * 100) + "% full, " + Format.Bytes(Memory.PageFileUsed) + " in the page file\nLook: " + Look.Theme.Name + ", " + (Look.Dark ? "dark" : "light") + ", " + (Look.Matte ? "matte" : "glass") + (Look.Simple ? ", simple" : "");
+        }
+
         // MARK: Start with Windows
 
         /// <summary>Not a constant, so that a test can point it at a key of its own.</summary>
@@ -548,6 +581,30 @@ namespace Boost
         }
     }
 
+    /// <summary>One clean: what went, when, and how much it was.</summary>
+    public sealed class Cleaned
+    {
+        public string What;
+        public DateTime When;
+        public ulong Bytes;
+        public bool ToBin;
+
+        public static List<Cleaned> Read(string[] lines)
+        {
+            var all = new List<Cleaned>();
+            foreach (string line in lines ?? new string[0])
+            {
+                string[] p = line.Split(new[] { '|' }, 4);
+                long ticks;
+                ulong bytes;
+                // Only what a clock can show: a broken line is left out, and does not stop the start.
+                if (p.Length == 4 && long.TryParse(p[0], out ticks) && ticks > 0 && ticks <= DateTime.MaxValue.Ticks && ulong.TryParse(p[1], out bytes)) all.Add(new Cleaned { When = new DateTime(ticks, DateTimeKind.Utc), Bytes = bytes, ToBin = p[2] == "bin", What = p[3] });
+            }
+            return all;
+        }
+        public override string ToString() { return When.Ticks + "|" + Bytes + "|" + (ToBin ? "bin" : "") + "|" + What.Replace('\r', ' ').Replace('\n', ' '); }
+    }
+
     /// <summary>What the Disk Space screens show, and the only place that removes anything.</summary>
     public sealed class DiskState
     {
@@ -558,9 +615,27 @@ namespace Boost
         public List<Installed> Apps = new List<Installed>();
         public readonly HashSet<string> Ticked = new HashSet<string>();
         public bool Scanned, Scanning;
+        /// <summary>The last cleans, oldest first.</summary>
+        public readonly List<Cleaned> Log = new List<Cleaned>();
         private volatile bool cancel;
+        private static string LogFile { get { return Path.Combine(Program.Data, "removed.txt"); } }
 
-        public DiskState(Engine engine, string home) { this.engine = engine; this.home = home; }
+        public DiskState(Engine engine, string home) { this.engine = engine; this.home = home; if (!engine.Sample) Log = Cleaned.Read(Settings.Lines(LogFile)); }
+
+        private void Note(string what, ulong bytes, bool toBin)
+        {
+            if (bytes == 0) return;
+            Log.Add(new Cleaned { What = what, When = DateTime.UtcNow, Bytes = bytes, ToBin = toBin });
+            if (Log.Count > 100) Log.RemoveRange(0, Log.Count - 100);
+            SaveLog();
+        }
+        private void SaveLog()
+        {
+            if (engine.Sample) return;
+            try { File.WriteAllLines(LogFile, Log.Select(c => c.ToString())); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        public void Forget() { Log.Clear(); SaveLog(); engine.Settings.Set("removed", "0"); }
+        public void DropRoot(string root) { engine.Settings.Set("roots", string.Join("|", ExtraRoots.Where(r => !r.Equals(root, StringComparison.OrdinalIgnoreCase)))); }
 
         public int IdleDays { get { return engine.Settings.Number("idleDays", 30); } }
         public int LargeMegabytes { get { return engine.Settings.Number("largeMB", 100); } }
@@ -636,6 +711,7 @@ namespace Boost
             engine.Work("Cleaning");
             ulong freed = 0;
             int skipped = 0;
+            var gone = new List<KeyValuePair<string, ulong>>();
             try
             {
                 await Task.Run(() =>
@@ -644,15 +720,17 @@ namespace Boost
                     List<KeyValuePair<string, string>> running = Boost.Disk.Running();
                     foreach (CleanupTarget t in rows)
                     {
-                        if (t.IsBin) { ulong before = Boost.Disk.BinBytes(); if (Boost.Disk.EmptyBin()) freed += before; continue; }
+                        if (t.IsBin) { ulong before = Boost.Disk.BinBytes(); if (Boost.Disk.EmptyBin()) { freed += before; gone.Add(new KeyValuePair<string, ulong>(t.Name, before)); } continue; }
                         CleanResult r = DiskScan.Clean(t, home, running, DateTime.UtcNow, Boost.Disk.Resolve);
                         freed += r.Bytes;
+                        gone.Add(new KeyValuePair<string, ulong>(t.Name, r.Bytes));
                         skipped += r.Skipped + r.Refused;
                     }
                 });
             }
             finally { engine.Work(null); }
             Count(freed);
+            foreach (var g in gone) Note(g.Key, g.Value, false);
             engine.Say("Freed " + Format.Bytes(freed) + "." + (skipped > 0 ? " " + Format.Count(skipped, "item is", "items are") + " in use and stayed." : ""));
             Scan();
         }
@@ -686,6 +764,7 @@ namespace Boost
             // Not counted as removed yet. That happens when the bin is emptied.
             foreach (List<DiskItem> list in new[] { Projects, Large, Models }) list.RemoveAll(i => gone.Contains(i.Path));
             Ticked.ExceptWith(gone);
+            if (moved > 0) Note(items.First(i => gone.Contains(i.Path)).Name + (moved > 1 ? " and " + (moved - 1) + " more" : ""), bytes, true);
             engine.Say((moved > 0 ? "Moved " + Format.Count(moved, "item", "items") + ", " + Format.Bytes(bytes) + ". Empty the Recycle Bin to get the space back. " : "") + (refused.Count > 0 ? "Not moved: " + string.Join("; ", refused.Take(2)) + "." : ""));
             engine.Touch();
             engine.DiskChanged();
@@ -727,15 +806,20 @@ namespace Boost
             catch (System.ComponentModel.Win32Exception) { }
             return Known[path] = image;
         }
-        public static ImageSource Boost
+        public static ImageSource Boost { get { return Own("icon.png"); } }
+        /// <summary>The mark alone, for the head of the side.</summary>
+        public static ImageSource Mark { get { return Own("mark.png"); } }
+        /// <summary>What a screen of Boost Pro looks like, or null when there is no picture of it.</summary>
+        public static ImageSource Example(string id) { return Own(id + "-dark.jpg"); }
+        private static ImageSource Own(string file)
         {
-            get
             {
                 ImageSource image;
-                if (Known.TryGetValue("", out image)) return image;
+                if (Known.TryGetValue("*" + file, out image)) return image;
                 var logo = new BitmapImage();
-                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.png"))
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(file))
                 {
+                    if (s == null) return Known["*" + file] = null;
                     logo.BeginInit();
                     logo.CacheOption = BitmapCacheOption.OnLoad;
                     logo.StreamSource = s;
@@ -743,7 +827,7 @@ namespace Boost
                 }
                 // Frozen, or only the thread that read it may use it.
                 logo.Freeze();
-                return Known[""] = logo;
+                return Known["*" + file] = logo;
             }
         }
     }
