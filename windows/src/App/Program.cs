@@ -15,7 +15,7 @@ using System.Windows.Threading;
 [assembly: AssemblyTitle("Boost")]
 [assembly: AssemblyProduct("Boost")]
 [assembly: AssemblyDescription("Boost")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion(Boost.Program.Version + ".0")]
 
 namespace Boost
 {
@@ -39,6 +39,7 @@ namespace Boost
             if (args.Length == 1 && args[0] == Caches.Argument) return Caches.Clear();
             if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Draw(args[1], args.Skip(2).ToArray());
 
+            Updates.WaitForOld(args);
             // One per data folder: two would each resume what the other paused.
             string id = "Boost-" + Data.ToLowerInvariant().Replace('\\', '/');
             bool first;
@@ -69,10 +70,12 @@ namespace Boost
                 engine.Recover();
                 var window = new MainWindow(engine);
                 var tray = new Tray(engine, window);
-                app.SessionEnding += (s, e) => { Quitting = true; engine.ResumeAll(); };
-                app.Exit += (s, e) => { engine.ResumeAll(); engine.SaveHistory(); tray.Dispose(); };
+                app.SessionEnding += (s, e) => { Quitting = engine.Updates.Ending = true; engine.ResumeAll(); };
+                app.Exit += (s, e) => { engine.ResumeAll(); engine.SaveHistory(); tray.Dispose(); engine.Updates.InstallAtExit(); };
                 ThreadPool.RegisterWaitForSingleObject(show, (s, late) => app.Dispatcher.BeginInvoke(new Action(window.Bring)), null, -1, false);
                 engine.Start();
+                window.Activated += (s, e) => engine.Updates.LookIfDue();
+                app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(engine.Updates.Start));
                 if (!args.Contains("--background")) window.Bring();
                 app.Run();
                 GC.KeepAlive(only);
@@ -143,6 +146,7 @@ namespace Boost
         public readonly bool Sample;
         public readonly Settings Settings;
         public readonly DiskState Disk;
+        public readonly Updates Updates;
         public List<AppItem> Items = new List<AppItem>();
         public MemoryStats Memory = new MemoryStats();
         public double Processor;
@@ -185,6 +189,7 @@ namespace Boost
             Sample = sample;
             Settings = new Settings(sample ? null : Path.Combine(Program.Data, "settings.txt"));
             Disk = new DiskState(this, home);
+            Updates = new Updates(this);
             if (sample) return;
             try { Directory.CreateDirectory(Program.Data); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             ReadKeep();
@@ -216,6 +221,8 @@ namespace Boost
         private bool keepRead, historyRead;
 
         public void Say(string message) { Said(message); }
+        /// <summary>Said by Windows, for when nobody is looking at Boost.</summary>
+        public void Tell(string title, string text) { Alert(title, text); }
         public void Touch() { Changed(); }
 
         // MARK: Reading

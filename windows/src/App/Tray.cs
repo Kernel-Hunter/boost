@@ -34,6 +34,7 @@ namespace Boost
             menu.Items.Add("Open Boost", null, (s, e) => window.Bring());
             menu.Items.Add("Free Memory", null, (s, e) => engine.FreeMemory());
             Forms.ToolStripItem resume = menu.Items.Add("Resume everything", null, (s, e) => engine.Resume(engine.Items));
+            menu.Items.Add("Check for Updates…", null, (s, e) => { window.Open("settings", "updates"); engine.Updates.Check(true); });
             menu.Items.Add("Quit Boost", null, (s, e) => Program.Quit());
             menu.Opening += (s, e) => resume.Enabled = engine.AnyPaused;
             icon.ContextMenuStrip = menu;
@@ -124,6 +125,8 @@ namespace Boost
 
             var cause = new Glass { Padding = new Thickness(12, 10, 12, 10), Radius = Look.Medium, Lift = 0 };
             var asleep = new Border { Padding = new Thickness(12, 8, 8, 8), CornerRadius = new CornerRadius(Look.Medium), Background = Look.Contrast() != null ? Look.Card : Look.NamedFill("Amber", 0.08) };
+            // A version somebody put off stays within reach here.
+            var newer = new Border { Padding = new Thickness(12, 8, 8, 8), CornerRadius = new CornerRadius(Look.Medium), Background = Look.Contrast() != null ? Look.Card : Look.Tint(0.06) };
             var apps = new StackPanel();
             StackPanel most = UI.Stack(4, UI.Text("Using the most memory", 11, Look.Quiet, true), apps);
 
@@ -141,14 +144,14 @@ namespace Boost
                 back.Start();
             };
             Grid foot = UI.Columns(new double[] { 0, -1, 0 }, UI.Pill(null, "Open Boost", () => main.Bring()), disk, UI.Row(6, copy, small(Sign.Settings, "Settings", () => main.Open("settings")), small(Sign.Power, "Quit Boost", Program.Quit)));
-            StackPanel all = UI.Stack(14, UI.Columns(new double[] { 0, -1 }, circle, words), Look.Simple ? null : bar, free, said, cause, asleep, most, foot);
+            StackPanel all = UI.Stack(14, UI.Columns(new double[] { 0, -1 }, circle, words), Look.Simple ? null : bar, free, said, newer, cause, asleep, most, foot);
             var card = new Border { Child = all, Padding = new Thickness(16), Margin = new Thickness(8), CornerRadius = new CornerRadius(Look.Matte ? 12 : 18), BorderBrush = Look.Tint(0.14), BorderThickness = new Thickness(1) };
             card.Background = Look.Matte || Look.Contrast() != null ? Look.Solid(((SolidColorBrush)Look.Card).Color) : (Brush)new ImageBrush(Look.Soft()) { Stretch = Stretch.UniformToFill };
             var frame = new Grid();
             frame.Children.Add(card);
             w.Content = frame;
 
-            string shown = null, listed = null;
+            string shown = null, listed = null, offered = null;
             Action<string> say = m => { if (string.IsNullOrEmpty(m)) return; said.Text = m; said.Visibility = Visibility.Visible; };
             engine.Said += say;
             w.Closed += (s, e) => engine.Said -= say;
@@ -167,6 +170,23 @@ namespace Boost
                 free.Busy = engine.Busy;
                 free.IsEnabled = engine.Busy == null;
                 disk.Text = Format.Whole(engine.DiskFree) + " free";
+
+                Updates u = engine.Updates;
+                bool fetching = u.News == News.Downloading;
+                string offer = !u.IsAvailable ? "" : u.Newest + "|" + u.IsReady + "|" + u.Finishing + "|" + u.ByHand + "|" + fetching;
+                if (offer != offered)
+                {
+                    offered = offer;
+                    newer.Visibility = offer == "" ? Visibility.Collapsed : Visibility.Visible;
+                    if (offer != "")
+                    {
+                        Key get = UI.Pill(null, u.Finishing ? "Finishing…" : u.IsReady ? "Restart Now" : fetching ? "Downloading…" : u.ByHand ? "Download" : "Update", main.ActOnUpdate, false, 24);
+                        get.IsEnabled = !u.Finishing && !fetching;
+                        TextBlock what = UI.Medium(UI.Text("Boost " + u.Newest + " is " + (u.IsReady ? "ready" : "available"), 12));
+                        what.Margin = new Thickness(9, 0, 9, 0);
+                        newer.Child = UI.Columns(new double[] { 0, -1, 0 }, UI.Icon(Sign.Down, 12, Look.Brand, 2.4), what, get);
+                    }
+                }
 
                 // The likeliest cause, unless the big button already is the cure.
                 Finding f = engine.Findings.FirstOrDefault(x => x.Fix != Fix.FreeMemory);

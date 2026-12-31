@@ -347,6 +347,9 @@ namespace Boost
             var bar = new Meterbar(Look.Brand);
             var memory = new Border { Child = UI.Stack(8, UI.Columns(new double[] { -1, 0 }, UI.Medium(UI.Text("Memory", 10, Look.Quiet)), percent), bar), Padding = new Thickness(12), Margin = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(Look.Matte ? 8 : 12), Background = Look.Contrast() != null ? Look.Card : Look.Tint(0.06) };
             var bottom = new StackPanel();
+            var news = new Border { Padding = new Thickness(11, 8, 8, 9), Margin = new Thickness(10, 6, 10, 6), CornerRadius = new CornerRadius(Look.Matte ? 8 : 12), Background = Look.Contrast() != null ? Look.Card : Look.Tint(0.06), Visibility = Visibility.Collapsed };
+            string carded = "";
+            bottom.Children.Add(news);
             Key settings = Nav("settings", Sign.Settings, "Settings", "Everything you can choose");
             bottom.Children.Add(settings);
             if (!Look.Simple) bottom.Children.Add(memory); else settings.Margin = new Thickness(10, 4, 10, 10);
@@ -380,6 +383,9 @@ namespace Boost
                     r.Row.Background = on && Look.Contrast() != null ? Look.Ink : Brushes.Transparent;
                     AutomationProperties.SetItemStatus(r.Row, on ? "Open" : "");
                 }
+                Updates u = engine.Updates;
+                string tell = u.News == News.None ? "" : u.News + "|" + u.Newest + "|" + u.Finishing + "|" + u.ByHand;
+                if (tell != carded) { carded = tell; news.Child = NewsCard(); news.Visibility = tell == "" ? Visibility.Collapsed : Visibility.Visible; }
                 crumb.Text = TitleOf(tab);
                 find.Visibility = tab == "memory" ? Visibility.Visible : Visibility.Collapsed;
                 hero.Busy = engine.Busy;

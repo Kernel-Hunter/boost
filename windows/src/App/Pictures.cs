@@ -24,8 +24,9 @@ namespace Boost
             Engine e = Sample();
             Func<string, bool> wanted = name => only.Length == 0 || only.Contains(name);
             var w = new MainWindow(e) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, Width = 1180, Height = 800, ShowInTaskbar = false, ShowActivated = false };
-            foreach (string name in new[] { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "settings", "settings-look", "pro|battery" }.Where(wanted))
+            foreach (string name in new[] { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "settings", "settings-look", "settings-updates", "pro|battery" }.Where(wanted))
             {
+                e.Updates.Pretend(name == "settings-updates" ? News.Ready : News.None, new Version(1, 0, 0));
                 string[] at = name.Split('-');
                 w.Open(at[0], at.Length > 1 ? at[1] : null);
                 Save(w, Path.Combine(folder, name.Replace("pro|", "pro-") + ".png"));

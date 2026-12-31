@@ -17,7 +17,7 @@ namespace Boost
         private string group = "general";
         internal static readonly string[][] SettingGroups = {
             new[] { "general", Sign.Settings, "General" }, new[] { "look", Sign.Palette, "Look" }, new[] { "free", Sign.Bolt, "Free Memory" }, new[] { "cleaning", Sign.Disk, "Disk Cleaning" },
-            new[] { "alerts", Sign.Alert, "Alerts" }, new[] { "kept", Sign.Pin, "Kept Apps" }, new[] { "about", Sign.Info, "About" },
+            new[] { "alerts", Sign.Alert, "Alerts" }, new[] { "kept", Sign.Pin, "Kept Apps" }, new[] { "about", Sign.Info, "About" }, new[] { "updates", Sign.Update, "Updates" },
         };
 
         private void SettingsPage()
@@ -52,7 +52,7 @@ namespace Boost
 
             string[] here = SettingGroups.First(s => s[0] == group);
             var lines = new List<UIElement> { UI.Text(here[2], 17, null, true) };
-            lines.AddRange(group == "look" ? LookLines() : group == "free" ? FreeLines() : group == "cleaning" ? CleaningLines() : group == "alerts" ? AlertLines() : group == "kept" ? KeptLines() : group == "about" ? AboutLines() : GeneralLines());
+            lines.AddRange(group == "look" ? LookLines() : group == "free" ? FreeLines() : group == "cleaning" ? CleaningLines() : group == "alerts" ? AlertLines() : group == "kept" ? KeptLines() : group == "about" ? AboutLines() : group == "updates" ? UpdateLines() : GeneralLines());
             Glass card = UI.Card(UI.Stack(16, lines.ToArray()), 22);
             var content = new StackPanel { Margin = new Thickness(0, 14, 0, 18) };
             content.Children.Add(card);
@@ -143,12 +143,62 @@ namespace Boost
         private UIElement[] AboutLines()
         {
             return new UIElement[] {
-                Line("Version", Program.Version + ". Updates are on GitHub. This version does not look for them, and makes no network connections.", null),
+                Line("Version", Program.Version + ". The only connection it makes is to look for updates, which you can turn off.", null),
                 Line("Source", "Free and open source, GPL-3.0.", UI.Pill(Sign.Globe, "GitHub", () => Browse(Home))),
                 UI.Rule(),
                 Line("Report a problem or an idea", "Opens GitHub in your browser, filled in.", UI.Pill(Sign.Bubble, "Tell Us", OpenFeedback)),
                 Line("Copy Report", "Memory figures and app names. No paths, no user name.", UI.Pill(Sign.Copy, "Copy", CopyReport)),
             };
+        }
+
+        private UIElement[] UpdateLines()
+        {
+            Updates u = engine.Updates;
+            Grid installs = Switch("Install updates by itself", "Installs new versions while you are not using Boost. It restarts by the clock.", u.Installs, on => { u.Installs = on; Show(tab); });
+            installs.IsEnabled = u.Looks;
+            installs.Opacity = u.Looks ? 1 : 0.5;
+            TextBlock status = UI.Wrapped("", 13, Look.Quiet);
+            status.Margin = new Thickness(0, 0, 24, 0);
+            status.VerticalAlignment = VerticalAlignment.Center;
+            bool act = u.IsReady || (u.IsAvailable && u.News != News.Downloading);
+            Key press = act ? UI.Pill(null, ActionOnUpdate(u.IsReady ? "Restart and Update" : "Update"), ActOnUpdate, true) : UI.Pill(null, "Check Now", () => u.Check(true));
+            press.IsEnabled = act ? !u.Finishing : !u.Checking && u.News != News.Downloading;
+            update = () => status.Text = u.Status(DateTime.UtcNow);
+            return new UIElement[] {
+                Switch("Check for updates", "When Boost opens and every five minutes.", u.Looks, on => { u.Looks = on; Show(tab); }),
+                installs,
+                UI.Rule(),
+                UI.Columns(new double[] { -1, 0 }, status, UI.Id(press, "update")),
+                Line("What is new", "The list of changes, on GitHub.", UI.Pill(Sign.Globe, "Open", () => Browse(u.Notes))),
+                UI.Rule(),
+                UI.Wrapped("Boost asks for one small file and sends nothing about you or this PC. A new version is only installed when it carries the signature of Boost's maker.", 12, Look.Quiet),
+            };
+        }
+        private string ActionOnUpdate(string otherwise) { return engine.Updates.Finishing ? "Finishing…" : engine.Updates.ByHand && !engine.Updates.IsReady ? "Download" : otherwise; }
+        internal void ActOnUpdate()
+        {
+            Updates u = engine.Updates;
+            if (u.IsReady) u.RestartNow(); else if (u.ByHand) Browse(u.Notes); else u.Fetch(true);
+        }
+
+        /// <summary>What there is to say about an update, at the foot of the side on every screen, where it covers nothing.</summary>
+        private UIElement NewsCard()
+        {
+            Updates u = engine.Updates;
+            if (u.News == News.None) return null;
+            bool act = u.News == News.Ready || u.News == News.Available;
+            Mark sign = UI.Icon(u.News == News.Updated ? Sign.Check : Sign.Down, 11, Look.Brand, 2.4);
+            TextBlock words = UI.Text(u.News == News.Downloading ? "Downloading " + u.Newest : u.News == News.Updated ? "Updated to " + u.Newest : u.Newest + (u.News == News.Ready ? " is ready" : " is available"), 12, null, true);
+            words.Margin = new Thickness(7, 0, 2, 0);
+            Key shut = u.News == News.Downloading ? null : UI.Id(UI.Dot(Sign.Close, act ? "Later" : "Close this message", u.Later, 20, 8), "news|later");
+            Key go = !act ? null : UI.Id(UI.Pill(null, ActionOnUpdate(u.IsReady ? "Restart Now" : "Update"), ActOnUpdate, true, 28), "news|go");
+            if (go != null)
+            {
+                go.HorizontalAlignment = HorizontalAlignment.Stretch;
+                go.IsEnabled = !u.Finishing;
+                go.ToolTip = u.Finishing ? "Restarts as soon as Boost has finished what it is doing." : u.IsReady ? "Restart Boost to use it. It takes a few seconds." : null;
+            }
+            return UI.Stack(8, UI.Columns(new double[] { 0, -1, 0 }, sign, words, shut), go);
         }
 
         private static Key Named(Key b, string name) { AutomationProperties.SetName(b, name); return b; }
@@ -212,7 +262,7 @@ namespace Boost
         public Action HotkeyChanged = delegate { };
         internal const string Home = "https://github.com/Kernel-Hunter/boost";
 
-        /// <summary>Hands an address to the browser. Boost itself connects to nothing.</summary>
+        /// <summary>Hands an address to the browser. Boost itself connects only to look for updates.</summary>
         private void Browse(string address)
         {
             if (engine.Sample) return;
