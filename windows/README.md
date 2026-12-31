@@ -72,6 +72,21 @@ available already, and the PC would only have to read it from the disk again.
 **Out of sight.** With its window closed Boost looks every ten seconds instead of every
 second, and hands back its own memory first: about 20 MB stay.
 
+**Updates.** As on the Mac, Boost looks for a new version when it opens, when you come back
+to it and every five minutes, and installs it while nobody is using Boost. It waits while
+its window is open, something is being cleaned or an app is paused, because the restart
+would wake that app. Settings, Updates has a switch for looking and one for installing.
+
+Sparkle does not exist for Windows, so this is Boost's own. `docs/windows-update.txt` names
+the newest version. Before anything is replaced, the new `Boost.exe` must carry a signature
+made with the key that signs the Mac's updates, and must say itself that it is Boost and
+that very version. The key is not on GitHub, so somebody who gets into the GitHub account
+can neither ship a program of their own nor bring back an old version. If Windows does not
+start the new version, the old one is put back.
+
+That is the only connection Boost makes. The request says which version of Boost asks, and
+nothing about you or the PC.
+
 **Pause.** Windows does not resume what a program has suspended when that program
 ends. So Boost writes down what it is about to pause, and a second copy of it waits
 for the first to end and wakes everything. Without that second copy nothing is paused.
@@ -94,8 +109,6 @@ always carries a warning, where the Mac app splits them in two.
 
 ## Not there yet
 
-- Updates by itself. There is no Windows feed, so Boost for Windows makes no network
-  requests at all.
 - Crash reports. Errors are written to `%LOCALAPPDATA%\Boost\errors.log` and sent nowhere.
 - Temperatures, which Windows only gives to a driver.
 - Leftovers of uninstalled apps. Uninstall opens the maker's own uninstaller.
@@ -109,12 +122,31 @@ It was written and tested on Windows 11. What nobody has tried:
 
 - **A real Windows 10 PC.** Everything it calls is in Windows 10, and the screens were
   drawn with Windows 10's fonts. That is not the same as running it.
+- An update from the real address, because there is no Windows release yet. It was tried
+  with two real builds, a key made for the test and a feed on the same PC.
 - The administrator part of Free Memory on a PC in use. Only a test has run it.
 - Emptying the Recycle Bin from Boost, because that would have emptied a real one.
 - Windows on ARM, several monitors with different scaling, and running as administrator
   beside other people's sessions.
 - Signing out or shutting down while something is paused. If a shutdown is cancelled,
   Boost has already resumed everything and ended, and must be started again.
+
+## Releasing
+
+1. Change `Version` in `windows/src/App/Program.cs`, commit and push to `main`.
+2. Push a tag: `git tag windows-v0.2.0`, then `git push origin windows-v0.2.0`.
+   `windows-release.yml` tests, builds and publishes `Boost.exe` with its SHA-256. It is
+   never marked as the latest release, because those links are for the Mac app.
+3. On the Mac that has the signing key, once the release is there:
+
+   ```bash
+   swift build                      # once, for Sparkle's sign_update
+   bash windows/offer.sh 0.2.0      # checks, signs, writes the feed and commits it
+   git push
+   ```
+
+Until step 3 is pushed, nobody is offered the version. The Mac app has its own feed and its
+own version numbers, and neither step touches them.
 
 ## Where things are
 

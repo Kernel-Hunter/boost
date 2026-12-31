@@ -37,7 +37,7 @@ foreach ($p in $pictures) {
 foreach ($p in $pictures) { $w.Write([byte[]]$p.Bytes) }
 [IO.File]::WriteAllBytes((Join-Path $out 'Boost.ico'), $ico.ToArray())
 
-$references = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll',
+$references = 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll',
     'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll', 'WPF\WindowsBase.dll', 'WPF\UIAutomationTypes.dll', 'WPF\UIAutomationProvider.dll' |
     ForEach-Object { '/reference:' + (Join-Path $net $_) }
 # The mark, and what the screens of Boost Pro look like.
