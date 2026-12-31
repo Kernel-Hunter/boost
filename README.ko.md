@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Boost" width="112" height="112">
+<img src="docs/images/logo.png" alt="Boost" width="112" height="112">
 
 # Boost
 
