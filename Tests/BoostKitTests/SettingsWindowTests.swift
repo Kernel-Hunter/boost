@@ -26,10 +26,10 @@ struct SettingsSectionTests {
     func updateChoices() throws {
         let name = "boost-test-\(UUID().uuidString)", store = try #require(UserDefaults(suiteName: name))
         defer { store.removePersistentDomain(forName: name) }
-        #expect(Updates.kept(in: store) == (true, false))
+        #expect(Updates.kept(in: store) == (true, true))
         store.set(false, forKey: "SUEnableAutomaticChecks")
-        store.set(true, forKey: "SUAutomaticallyUpdate")
-        #expect(Updates.kept(in: store) == (false, true))
+        store.set(false, forKey: "SUAutomaticallyUpdate")
+        #expect(Updates.kept(in: store) == (false, false))
     }
 }
 

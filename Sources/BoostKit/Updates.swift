@@ -17,11 +17,11 @@ import Sparkle
 ///   after it started.
 ///   (`SUEnableAutomaticChecks` is on in Info.plist). If a newer version
 ///   exists, Sparkle shows the release notes and an Install button.
-/// - It never installs without a click, until you turn on "Install updates
-///   by itself" in Settings (or tick the same box in Sparkle's window). Then a
-///   new version goes in as soon as nobody is using Boost, and Boost comes back
-///   in the menu bar.
-///   `SUAllowsAutomaticUpdates` is on so that choice exists; the default stays off.
+/// - A new version is downloaded and goes in as soon as nobody is using Boost,
+///   and Boost comes back in the menu bar. While the window is open it says so in
+///   the sidebar and waits for you. `SUAutomaticallyUpdate` in Info.plist makes
+///   that the default. "Install updates by itself" in Settings turns it off, and
+///   then Sparkle's window asks each time.
 /// - It sends no system profile. `SUEnableSystemProfiling` is never set.
 ///
 /// Every download is checked against the EdDSA key in Info.plist
@@ -103,7 +103,7 @@ public final class Updates: ObservableObject {
         }
     }
 
-    /// Download and install updates without asking each time. Off until chosen.
+    /// Download and install updates without asking each time. On until turned off.
     @Published public var automaticallyInstalls = false {
         didSet {
             if !isAvailable { UserDefaults.standard.set(automaticallyInstalls, forKey: Self.installsKey) }
@@ -117,7 +117,7 @@ public final class Updates: ObservableObject {
     nonisolated static let checksKey = "SUEnableAutomaticChecks", installsKey = "SUAutomaticallyUpdate"
 
     nonisolated static func kept(in store: UserDefaults) -> (checks: Bool, installs: Bool) {
-        (store.object(forKey: checksKey) as? Bool ?? true, store.bool(forKey: installsKey))
+        (store.object(forKey: checksKey) as? Bool ?? true, store.object(forKey: installsKey) as? Bool ?? true)
     }
 
     /// Whether this build can update itself at all. `swift run`, the snapshot

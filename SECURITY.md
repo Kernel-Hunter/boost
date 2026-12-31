@@ -41,11 +41,12 @@ an exact version in `Package.swift`.
   with Boost's and Sparkle's version numbers. If you install an update, the zip
   is downloaded from GitHub Releases.
 - **When.** When Boost opens, when you switch back to it, and every five minutes. If a newer version
-  exists, Boost tells you and shows an Install button.
+  exists, Boost downloads it and says so in its sidebar.
 - **How to turn it off.** Settings, Updates, "Check for updates
   automatically".
-- **What gets installed.** Nothing without your click, unless you turn on
-  "Install updates automatically" in Settings. It is off by default. Every update zip must carry an
+- **What gets installed.** New versions of Boost, by themselves, while you are
+  not using it. That is the default from 1.8.6 on. Turn off "Install updates by itself" in
+  Settings, Updates, and nothing goes in without your click. Every update zip must carry an
   EdDSA signature that matches the public key built into the app
   (`SUPublicEDKey`), or Sparkle refuses it before replacing anything. The
   private key never leaves the maintainer's Mac and is not stored in GitHub, so

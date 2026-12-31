@@ -47,10 +47,11 @@ Boost uses [Sparkle](https://sparkle-project.org) 2, pinned in
 - **Boost checks when it opens, when you switch back to it, and every five minutes.**
   `SUEnableAutomaticChecks` is on. A person can turn it off in Settings, and
   "Check for Updates…" in the Boost menu works at any time.
-- **Nothing is installed without a click, unless the person opts in.**
-  `SUAllowsAutomaticUpdates` is on so Settings can offer "Install updates
-  by itself", but the default is off. When it is on, an update goes in while Boost
-  is not in use, and Boost comes back in the menu bar.
+- **Updates install by themselves, unless the person turns that off.**
+  `SUAutomaticallyUpdate` is on from 1.8.6 on. An update goes in while Boost is
+  not in use, and Boost comes back in the menu bar. With the window open, the
+  sidebar says that a version is ready. With "Install updates by itself" off in
+  Settings, nothing is installed without a click. A choice made before stays.
 - **Every update must be signed with our EdDSA key.** The app refuses a zip
   whose signature does not match the public key it shipped with, before it
   replaces anything.

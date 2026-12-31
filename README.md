@@ -155,15 +155,13 @@ completely, with or without Boost.
 
 ## Updating
 
-From 1.5.0 on, Boost updates itself. Choose Check for Updates… in the Boost
-menu, or let it check when Boost opens and every five minutes. When a new version
-is out you see what changed and click Install. There is nothing to
-delete or download by hand, and this works the same if you installed with
-Homebrew.
+Boost updates itself. It looks for a new version when it opens and every five
+minutes, downloads it, and installs it while you are not using Boost. Then it comes
+back in the menu bar. If Boost is open, a card in the sidebar says when a version is
+ready, with a button to restart. This works the same if you installed with Homebrew.
 
-Turn on "Install updates by itself" in Settings, Updates, and new versions go in
-while you are not using Boost. It comes back in the menu bar. If Boost is open, a card in
-the sidebar says when a version is ready, with a button to restart.
+To decide each time, turn off "Install updates by itself" in Settings, Updates. You
+then see what changed and click Install.
 
 If you have 1.4.1 or older, update once the old way (`brew upgrade --cask boost`,
 or download the new zip). After that the app does it.
