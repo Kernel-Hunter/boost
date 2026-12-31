@@ -57,4 +57,49 @@ struct ClickTests {
         #expect(first.n == 1)
         #expect(second.n == 1)
     }
+
+    @Test("A row in the list of apps is reached over its whole height, not only at its top")
+    func rows() {
+        let counts = (0..<4).map { _ in Count() }
+        let view = ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<4, id: \.self) { i in
+                    Button { counts[i].n += 1 } label: {
+                        Color.clear.frame(height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                        .background(CardSlice(top: i == 0, bottom: i == 3))
+                }
+            }
+        }
+        // Near the top, in the middle and near the bottom of every row.
+        for place in [4.0, 22, 40] {
+            counts.forEach { $0.n = 0 }
+            clicks(at: (0..<4).map { CGPoint(x: 300, y: Double($0) * 44 + place) }, on: view)
+            #expect(counts.map(\.n) == [1, 1, 1, 1], "\(place) points down: \(counts.map(\.n))")
+        }
+    }
+
+    @Test("The boxes of real app rows are ticked by a click, near their top and near their bottom")
+    func boxes() {
+        for place in [15.0, 22, 29] {
+            // Its own engine, which ticks some real apps by itself: only the test's rows count.
+            let engine = Engine()
+            let items = (0..<3).map {
+                Item(baseID: "test.row.\($0)", id: "test.row.\($0)", name: "Row \($0)", category: .app, isAppleSoftware: false,
+                     pids: [999_990 + pid_t($0)], rssBytes: 1_000_000, rssKnown: true, cpu: 0, isPaused: false, bundlePath: nil, runningAppPID: nil)
+            }
+            let view = ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(items) { item in
+                        ItemRow(engine: engine, item: item, largest: 1, selected: false, kept: false, sleeps: false, growth: nil)
+                            .frame(height: 44).background(CardSlice())
+                    }
+                }
+            }
+            clicks(at: (0..<3).map { CGPoint(x: 44, y: Double($0) * 44 + place) }, on: view)
+            let ticked = engine.selection.filter { $0.hasPrefix("test.row.") }.sorted()
+            #expect(ticked == items.map(\.id), "\(place) points down: \(ticked)")
+        }
+    }
 }

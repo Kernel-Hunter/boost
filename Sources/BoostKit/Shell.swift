@@ -209,6 +209,9 @@ struct CardSlice: View {
             }
             .padding(.horizontal, 18)
             .clipped()
+            // Clipping hides the part over the other rows but still lets it catch
+            // the mouse, and then a row could only be reached near its top.
+            .allowsHitTesting(false)
     }
 
     private var edge: some View { Rectangle().fill(Color.primary.opacity(scheme == .dark ? 0.09 : 0.08)).frame(width: 1) }
