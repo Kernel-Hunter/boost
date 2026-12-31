@@ -90,6 +90,7 @@ namespace Boost
             e.StrayList = new List<Stray> { stray(StrayKind.DevServer, "node vite.js", "shop-frontend", 1, 3, 625), stray(StrayKind.DevServer, "python uvicorn", "notes-api", 2, 26, 246), stray(StrayKind.McpServer, "node server-filesystem", "notes-api", 3, 9, 184) };
             DiskState d = e.Disk;
             d.Scanned = true;
+            d.Drives = new List<Drive> { new Drive { Root = @"C:\", Name = "Windows (C:)", Total = 994 * GB, Free = 312 * GB, IsMain = true }, new Drive { Root = @"D:\", Name = "Data (D:)", Total = 1863 * GB, Free = 640 * GB }, new Drive { Root = @"E:\", Name = "Games (E:)", Total = 931 * GB, Free = 118 * GB } };
             Dictionary<string, ulong> sizes = new Dictionary<string, ulong> { { "js", 6700 }, { "nuget", 7200 }, { "browsers", 3900 }, { "inside-apps", 2100 }, { "python", 5300 }, { "gradle", 4100 }, { "temp", 1800 }, { "trash", 2600 }, { "test-browsers", 1400 }, { "npx", 420 }, { "shaders", 610 } };
             d.Caches = DiskScan.Targets(@"C:\none").Where(t => sizes.ContainsKey(t.Id)).ToList();
             foreach (CleanupTarget t in d.Caches) t.Bytes = sizes[t.Id] * MB;

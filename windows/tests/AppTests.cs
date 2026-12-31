@@ -431,6 +431,31 @@ namespace Boost
             });
         }
 
+        [Test("A drive counts only once it is chosen, and that is remembered")]
+        static void ChosenDrive()
+        {
+            UiTests.Sta(() =>
+            {
+                var engine = new Engine { DiskTotal = 1000, DiskFree = 400 };
+                DiskState disk = engine.Disk;
+                var main = new Drive { Root = @"C:\", Name = "C", Total = 1000, Free = 400, IsMain = true };
+                var data = new Drive { Root = @"Q:\", Name = "Q", Total = 5000, Free = 100 };
+                disk.Drives = new List<Drive> { main, data };
+                Check.True(disk.LooksOn(main) && !disk.LooksOn(data), "chosen by itself");
+                Check.Equal(1000UL, disk.Total);
+                disk.LookOn(data, true);
+                disk.LookOn(data, true);
+                Check.Equal(6000UL, disk.Total);
+                Check.Equal(500UL, disk.Free);
+                Check.True(new Engine().Disk.LooksOn(data), "forgotten");
+                // Pulled out: it no longer counts, and is still chosen when it comes back.
+                disk.Drives = new List<Drive> { main };
+                Check.Equal(1000UL, disk.Total);
+                disk.LookOn(data, false);
+                Check.True(!new Engine().Disk.LooksOn(data), "stayed");
+            });
+        }
+
         [Test("A project you went back to after the scan is not moved, and Boost says why")]
         static void Refused()
         {

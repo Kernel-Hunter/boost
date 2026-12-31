@@ -660,6 +660,39 @@ namespace Boost
             return true;
         }
 
+        // MARK: Other drives
+
+        public List<Drive> Drives = new List<Drive>();
+        private bool readingDrives;
+        private DateTime drivesRead;
+        /// <summary>By their letter. A stick with the same letter counts as the same: a scan only reads, and moving asks first.</summary>
+        private List<string> ChosenRoots { get { return engine.Settings.Get("drives", "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList(); } }
+        public bool LooksOn(Drive d) { return d.IsMain || ChosenRoots.Contains(d.Root); }
+        public void LookOn(Drive d, bool on)
+        {
+            engine.Settings.Set("drives", string.Join("|", ChosenRoots.Where(r => r != d.Root).Concat(on ? new[] { d.Root } : new string[0])));
+            if (Scanned) Scan();
+            engine.Touch();
+        }
+        private List<Drive> Others { get { return Drives.Where(d => !d.IsMain && LooksOn(d)).ToList(); } }
+        /// <summary>Of the main drive and the ones chosen beside it.</summary>
+        public ulong Total { get { return engine.DiskTotal + Sum(Others.Select(d => d.Total)); } }
+        public ulong Free { get { return engine.DiskFree + Sum(Others.Select(d => d.Free)); } }
+
+        /// <summary>Apart from the other readings: a drive that has to wake up, or is failing, takes its time.</summary>
+        public async void ReadDrives()
+        {
+            if (engine.Sample || readingDrives || (DateTime.UtcNow - drivesRead).TotalSeconds < 10) return;
+            readingDrives = true;
+            try
+            {
+                string before = string.Join("|", Drives.Select(d => d.Name));
+                Drives = await Task.Run(() => Boost.Disk.Drives());
+                if (before != string.Join("|", Drives.Select(d => d.Name))) engine.Touch();
+            }
+            finally { readingDrives = false; drivesRead = DateTime.UtcNow; }
+        }
+
         public void Stop() { cancel = true; }
 
         public async void Scan()
@@ -670,19 +703,17 @@ namespace Boost
             engine.Touch();
             int days = IdleDays;
             ulong min = (ulong)LargeMegabytes * 1048576;
-            List<string> extra = ExtraRoots;
+            List<string> extra = ExtraRoots, chosen = ChosenRoots;
             Func<bool> stop = () => cancel;
             try
             {
-                Task<List<CleanupTarget>> caches = Task.Run(() =>
+                Task<List<CleanupTarget>> caches = Task.Run(() => MeasureCaches(stop));
+                Task<List<DiskItem>> projects = Task.Run(() =>
                 {
-                    List<CleanupTarget> all = DiskScan.Targets(home);
-                    List<KeyValuePair<string, string>> running = Boost.Disk.Running();
-                    foreach (CleanupTarget t in all) if (t.IsBin) t.Bytes = Boost.Disk.BinBytes(); else DiskScan.Measure(t, running, DateTime.UtcNow, stop);
-                    return all.Where(t => t.Bytes > 0 || t.HeldBytes >= 10000000).ToList();
+                    List<string> there = chosen.SelectMany(WholeDrive.Folders).ToList();
+                    return ProjectScan.Scan(ProjectRoots(extra.Concat(there)), days, DateTime.UtcNow, stop, there);
                 });
-                Task<List<DiskItem>> projects = Task.Run(() => ProjectScan.Scan(ProjectRoots(extra), days, DateTime.UtcNow, stop));
-                Task<List<DiskItem>> large = Task.Run(() => LargeFileScan.Scan(LargeRoots(), min, DateTime.UtcNow, stop));
+                Task<List<DiskItem>> large = Task.Run(() => LargeFileScan.Scan(LargeRoots(chosen), min, DateTime.UtcNow, stop, chosen));
                 Task<List<DiskItem>> models = Task.Run(() => ModelScan.Scan(home, DateTime.UtcNow, stop));
                 Task<List<Installed>> apps = Task.Run(() => Installed.All());
                 await Task.WhenAll(caches, projects, large, models, apps);
@@ -696,20 +727,28 @@ namespace Boost
             engine.DiskChanged();
         }
 
-        private List<string> ProjectRoots(List<string> extra)
+        private List<CleanupTarget> MeasureCaches(Func<bool> stop)
+        {
+            List<CleanupTarget> all = DiskScan.Targets(home);
+            List<KeyValuePair<string, string>> running = Boost.Disk.Running();
+            Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 4 }, t => { if (t.IsBin) t.Bytes = Boost.Disk.BinBytes(); else DiskScan.Measure(t, running, DateTime.UtcNow, stop); });
+            return all.Where(t => t.Bytes > 0 || t.HeldBytes >= 10000000).ToList();
+        }
+
+        private List<string> ProjectRoots(IEnumerable<string> extra)
         {
             List<string> roots = ProjectScan.Roots(home).Concat(extra.Where(r => Directory.Exists(r) && ProjectScan.IsAcceptableRoot(r, home))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             return roots.Where(r => !roots.Any(o => Files.IsInside(r, o))).ToList();
         }
 
         /// <summary>Asked of Windows, because OneDrive moves Desktop, Documents and Pictures into its own folder.</summary>
-        private List<string> LargeRoots()
+        private List<string> LargeRoots(List<string> chosen)
         {
             var roots = new List<string> { Path.Combine(home, "Downloads") };
             foreach (var f in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.MyDocuments, Environment.SpecialFolder.MyMusic, Environment.SpecialFolder.MyPictures, Environment.SpecialFolder.MyVideos })
                 roots.Add(Environment.GetFolderPath(f));
-            // One moved to another drive, or into another person's folder, is not read.
-            return roots.Where(r => r.Length > 0 && Files.IsInside(r, home)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            // One moved into another person's folder is not read, and one on another drive only if that drive was chosen.
+            return roots.Where(r => r.Length > 0 && (Files.IsInside(r, home) || chosen.Any(d => Files.IsInside(r, d)))).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         public async void Clean(List<CleanupTarget> rows)
@@ -719,6 +758,7 @@ namespace Boost
             ulong freed = 0;
             int skipped = 0;
             var gone = new List<KeyValuePair<string, ulong>>();
+            Interlocked.Exchange(ref cleaned, 0);
             try
             {
                 await Task.Run(() =>
@@ -728,7 +768,7 @@ namespace Boost
                     foreach (CleanupTarget t in rows)
                     {
                         if (t.IsBin) { ulong before = Boost.Disk.BinBytes(); if (Boost.Disk.EmptyBin()) { freed += before; gone.Add(new KeyValuePair<string, ulong>(t.Name, before)); } continue; }
-                        CleanResult r = DiskScan.Clean(t, home, running, DateTime.UtcNow, Boost.Disk.Resolve);
+                        CleanResult r = DiskScan.Clean(t, home, running, DateTime.UtcNow, Boost.Disk.Resolve, n => Interlocked.Add(ref cleaned, (long)n));
                         freed += r.Bytes;
                         gone.Add(new KeyValuePair<string, ulong>(t.Name, r.Bytes));
                         skipped += r.Skipped + r.Refused;
@@ -739,8 +779,21 @@ namespace Boost
             Count(freed);
             foreach (var g in gone) Note(g.Key, g.Value, false);
             engine.Say("Freed " + Format.Bytes(freed) + "." + (skipped > 0 ? " " + Format.Count(skipped, "item is", "items are") + " in use and stayed." : ""));
-            Scan();
+            // Only what was cleaned has changed. Reading everything again took longer than the cleaning.
+            Scanning = true;
+            cancel = false;
+            engine.Touch();
+            try
+            {
+                List<CleanupTarget> now = await Task.Run(() => MeasureCaches(() => cancel));
+                if (!cancel) { Caches = now; Ticked.Clear(); }
+            }
+            finally { Scanning = false; engine.Touch(); }
+            engine.DiskChanged();
         }
+        private long cleaned;
+        /// <summary>What to say while it cleans, or null.</summary>
+        public string Progress { get { return engine.Busy != "Cleaning" ? null : "Cleaning, " + Format.Bytes((ulong)Interlocked.Read(ref cleaned)) + " so far. Many small files take a while."; } }
 
         public async void Recycle(List<DiskItem> items)
         {
