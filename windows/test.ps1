@@ -16,7 +16,7 @@ $references = 'System.dll', 'System.Core.dll', 'System.Numerics.dll', 'System.Dr
     'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll', 'WPF\WindowsBase.dll', 'WPF\UIAutomationTypes.dll', 'WPF\UIAutomationProvider.dll' |
     ForEach-Object { '/reference:' + (Join-Path $net $_) }
 $sources = 'src\Core\*.cs', 'src\System\*.cs', 'src\App\*.cs', 'tests\*.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
-$icon = Join-Path $PSScriptRoot '..\docs\images\icon.png'
+$icon = Join-Path $PSScriptRoot '..\docs\images\logo.png'
 $examples = @(Get-Item (Join-Path $PSScriptRoot '..\docs\assets\img\mark.png'), (Join-Path $PSScriptRoot '..\Resources\ProExamples\*-dark.jpg')) | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
 & $csc /nologo /target:exe /main:Boost.Runner /platform:x64 /optimize+ /warn:4 /warnaserror+ "/out:$exe" "/resource:$icon,icon.png" $examples $references $sources
 if ($LASTEXITCODE -ne 0) { throw 'The tests did not compile.' }

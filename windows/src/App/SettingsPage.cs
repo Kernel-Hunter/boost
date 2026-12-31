@@ -91,6 +91,7 @@ namespace Boost
         {
             return new UIElement[] {
                 Switch("Also clear Windows' own caches", "Asks for administrator rights each time. The file cache shrinks and identical memory is kept once. Files open slower for a while, so it is rarely worth it.", engine.Settings.On("deep"), on => engine.Settings.Set("deep", on)),
+                Switch("Also empty the memory cache", "Clears what Windows keeps in RAM to open things faster, shown as Cached. Asks for administrator rights each time. Windows gives this memory to apps anyway, so expect a slower minute, not a faster PC.", engine.Settings.On("ramCache"), on => engine.Settings.Set("ramCache", on)),
                 UI.Rule(),
                 UI.Wrapped("Free Memory never closes your apps and never deletes a file. It leaves the app in front, anything busy or paused, what you keep and Windows itself alone, and stops as soon as the page file starts to grow.", 12, Look.Quiet),
             };
