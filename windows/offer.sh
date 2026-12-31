@@ -3,7 +3,7 @@
 # Usage: bash windows/offer.sh <version>        e.g. bash windows/offer.sh 0.2.0
 #
 # Scripts/appcast.sh for Windows. Run it on the Mac that has the signing key, after
-# windows-release.yml has published windows-v<version>. It downloads that Boost.exe,
+# release.yml has published v<version>. It downloads that Boost.exe,
 # checks it against the SHA-256 in the release notes, signs it with the key in your login
 # Keychain, writes docs/windows-update.txt and commits it. Pushing that commit is what
 # makes installed copies see the update.
@@ -19,7 +19,7 @@ VERSION="${1:-}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "usage: bash windows/offer.sh <version>   (for example 0.2.0)"
 
 REPO="Kernel-Hunter/boost"
-TAG="windows-v$VERSION"
+TAG="v$VERSION"
 FEED="docs/windows-update.txt"
 EXE_URL="https://github.com/$REPO/releases/download/$TAG/Boost.exe"
 SPARKLE_BIN="${SPARKLE_BIN:-.build/artifacts/sparkle/Sparkle/bin}"
@@ -38,11 +38,11 @@ curl -fsSL "https://api.github.com/repos/$REPO/releases/tags/$TAG" -o "$WORK/rel
   || fail "No published release $TAG on GitHub yet."
 EXPECTED="$(python3 -I - "$WORK/release.json" <<'PY'
 import json, re, sys
-match = re.search(r"SHA-256:\s*`([0-9a-f]{64})`", json.load(open(sys.argv[1], encoding="utf-8")).get("body") or "")
+match = re.search(r"`Boost\.exe` SHA-256:\s*`([0-9a-f]{64})`", json.load(open(sys.argv[1], encoding="utf-8")).get("body") or "")
 print(match.group(1) if match else "")
 PY
 )"
-[ -n "$EXPECTED" ] || fail "The notes for $TAG have no SHA-256 line. Was it published by windows-release.yml?"
+[ -n "$EXPECTED" ] || fail "The notes for $TAG have no SHA-256 line for Boost.exe. Was it published by release.yml?"
 
 echo "downloading Boost.exe..."
 curl -fsSL "$EXE_URL" -o "$WORK/Boost.exe"

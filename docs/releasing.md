@@ -1,41 +1,47 @@
 # Releasing Boost
 
-A release has two halves. GitHub Actions builds and publishes the zip. Then
-the maintainer signs that zip on their own Mac and adds it to the update
-feed, which is what makes installed copies offer the update.
+The Mac and the Windows version are released together, on one page and with one
+version number. GitHub Actions builds and publishes both files. Then the
+maintainer signs them on their own Mac and adds them to the two update feeds,
+which is what makes installed copies offer the update.
 
 ## Steps
 
-1. Bump `VERSION` in `Scripts/build.sh`, commit, and push to `main`.
+1. Set the new version in `VERSION` in `Scripts/build.sh` and in `Version` in
+   `windows/src/App/Program.cs`. Commit and push to `main`.
 2. Tag and push the tag:
 
    ```bash
-   git tag v1.5.0
-   git push origin v1.5.0
+   git tag v1.9.0
+   git push origin v1.9.0
    ```
 
-   `.github/workflows/release.yml` checks that the tag matches `VERSION`, runs
-   the tests, builds `Boost.zip`, and publishes the release with the zip's
-   SHA-256 in the notes. Wait for it to finish.
-3. Add the release to the update feed:
+   `.github/workflows/release.yml` checks that both versions match the tag, runs
+   the tests of both, and publishes `Boost.zip` and `Boost.exe`, or nothing if
+   either fails. Running the workflow by hand does the same without publishing.
+3. Write what is new above the notes that are there. Keep the part about which
+   file to download, and the two SHA-256 lines, which the next step reads.
+4. Add the release to both update feeds:
 
    ```bash
-   swift build                # once, so Sparkle's tools are in .build/artifacts
-   ./Scripts/appcast.sh 1.5.0
+   swift build                      # once, so Sparkle's tools are in .build/artifacts
+   ./Scripts/appcast.sh 1.9.0
+   bash windows/offer.sh 1.9.0
    git push
    ```
 
-   The script downloads the published zip, checks it against the SHA-256 in
-   the release notes, checks that the app inside is 1.5.0 and carries our
-   public key, signs the zip with the EdDSA key from your login Keychain, and
-   commits the new item in `docs/appcast.xml`. The first time, macOS asks
-   whether `sign_update` may use the key. Choose Always Allow.
-4. GitHub Pages republishes `docs/` within a minute or two. Check that
-   <https://kernel-hunter.github.io/boost/appcast.xml> lists the new version.
-5. Update the Homebrew cask in `Kernel-Hunter/homebrew-boost` with the new
-   version and SHA-256, as before.
+   Each script downloads its published file, checks it against the SHA-256 in the
+   release notes, checks that the app is 1.9.0 and carries our public key, signs
+   it with the EdDSA key from your login Keychain, and commits the feed:
+   `docs/appcast.xml` for the Mac and `docs/windows-update.txt` for Windows. The
+   first time, macOS asks whether `sign_update` may use the key. Choose Always Allow.
+5. GitHub Pages republishes `docs/` within a minute or two. Check that
+   <https://kernel-hunter.github.io/boost/appcast.xml> and
+   <https://kernel-hunter.github.io/boost/windows-update.txt> have the new version.
+6. Update the Homebrew cask in `Kernel-Hunter/homebrew-boost` with the new
+   version and the SHA-256 of `Boost.zip`.
 
-Until step 3 is pushed, nobody is offered the update, so forgetting it only
+Until step 4 is pushed, nobody is offered the update, so forgetting it only
 means people update later.
 
 ## How updates work

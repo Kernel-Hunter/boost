@@ -118,12 +118,8 @@ always carries a warning, where the Mac app splits them in two.
 
 ## Not tested yet
 
-It was written and tested on Windows 11. What nobody has tried:
+It has been used on real PCs with Windows 11 and Windows 10. What nobody has tried:
 
-- **A real Windows 10 PC.** Everything it calls is in Windows 10, and the screens were
-  drawn with Windows 10's fonts. That is not the same as running it.
-- An update from the real address, because 0.2.0 is the first release. It was tried
-  with two real builds, a key made for the test and a feed on the same PC.
 - The administrator part of Free Memory on a PC in use. Only a test has run it.
 - Emptying the Recycle Bin from Boost, because that would have emptied a real one.
 - Windows on ARM, several monitors with different scaling, and running as administrator
@@ -133,20 +129,8 @@ It was written and tested on Windows 11. What nobody has tried:
 
 ## Releasing
 
-1. Change `Version` in `windows/src/App/Program.cs`, commit and push to `main`.
-2. Push a tag: `git tag windows-v0.2.0`, then `git push origin windows-v0.2.0`.
-   `windows-release.yml` tests, builds and publishes `Boost.exe` with its SHA-256. It is
-   never marked as the latest release, because those links are for the Mac app.
-3. On the Mac that has the signing key, once the release is there:
-
-   ```bash
-   swift build                      # once, for Sparkle's sign_update
-   bash windows/offer.sh 0.2.0      # checks, signs, writes the feed and commits it
-   git push
-   ```
-
-Until step 3 is pushed, nobody is offered the version. The Mac app has its own feed and its
-own version numbers, and neither step touches them.
+Together with the Mac app, on one page and with one version number: [docs/releasing.md](../docs/releasing.md).
+`windows/offer.sh` signs `Boost.exe` and writes the update feed.
 
 ## Where things are
 

@@ -103,7 +103,7 @@
 
   // The feed that installed copies read, on this same site, names the newest Windows version.
   if (section) fetch("windows-update.txt", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : "")).then((feed) => {
-    const found = feed.match(/^url=(https:\/\/github\.com\/Kernel-Hunter\/boost\/releases\/download\/windows-v[\d.]+\/Boost\.exe)\s*$/m);
+    const found = feed.match(/^url=(https:\/\/github\.com\/Kernel-Hunter\/boost\/releases\/download\/(?:windows-)?v[\d.]+\/Boost\.exe)\s*$/m);
     if (!found) return;
     $('[data-get="windows"]').href = found[1];
     if (os === "windows") $$("[data-install]").forEach((a) => { a.href = found[1]; });

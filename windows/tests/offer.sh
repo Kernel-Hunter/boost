@@ -13,13 +13,13 @@ trap 'rm -rf "$TRIAL"' EXIT
 export EXE TRIAL SPARKLE_BIN
 
 mkdir "$TRIAL/repo" "$TRIAL/bin" "$TRIAL/keychain"
-cp -R windows docs "$TRIAL/repo"
+cp -R windows docs Scripts "$TRIAL/repo"
 cat > "$TRIAL/bin/curl" <<'STUB'
 #!/bin/bash
 # Called as: curl -fsSL <address> -o <file>
 case "$2" in
-  https://api.github.com/repos/Kernel-Hunter/boost/releases/tags/windows-v*) cp "$TRIAL/release.json" "$4" ;;
-  https://github.com/Kernel-Hunter/boost/releases/download/windows-v*/Boost.exe) cp "$EXE" "$4" ;;
+  https://api.github.com/repos/Kernel-Hunter/boost/releases/tags/v*) cp "$TRIAL/release.json" "$4" ;;
+  https://github.com/Kernel-Hunter/boost/releases/download/v*/Boost.exe) cp "$EXE" "$4" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -36,7 +36,17 @@ git config user.email test@example.com
 git add -A
 git commit -q -m start
 
-notes() { printf '{"body": "What is new\\r\\n\\r\\nSHA-256: `%s`"}' "$1" > "$TRIAL/release.json"; }
+# The notes as Scripts/release-notes.sh writes them, with the checksum of another file for the Mac.
+bash Scripts/release-notes.sh docs/windows-update.txt "$EXE" > "$TRIAL/notes.md"
+notes() {
+  python3 -I - "$TRIAL" "$SHA" "$1" <<'PY'
+import json, sys
+trial, real, said = sys.argv[1:]
+text = open(trial + "/notes.md").read()
+assert text.count(real) == 1
+json.dump({"body": "What is new\r\n\r\n" + text.replace(real, said)}, open(trial + "/release.json", "w"))
+PY
+}
 refuses() {
   local said
   if said="$(bash windows/offer.sh "$2" 2>&1)"; then echo "FAIL  went through instead of: $1"; exit 1; fi
@@ -56,7 +66,7 @@ SPARKLE_BIN="$TRIAL/keychain" refuses "is not the key in your Keychain (somebody
 SPARKLE_KEY_FILE="$TRIAL/key" bash windows/offer.sh "$VERSION"
 cat docs/windows-update.txt
 grep -qx "version=$VERSION" docs/windows-update.txt
-grep -qx "url=https://github.com/Kernel-Hunter/boost/releases/download/windows-v$VERSION/Boost.exe" docs/windows-update.txt
+grep -qx "url=https://github.com/Kernel-Hunter/boost/releases/download/v$VERSION/Boost.exe" docs/windows-update.txt
 grep -qx "length=$(wc -c < "$EXE" | tr -d ' ')" docs/windows-update.txt
 grep -Eqx "signature=[A-Za-z0-9+/]{86}==" docs/windows-update.txt
 [ "$(git show --name-only --format= HEAD)" = "docs/windows-update.txt" ]

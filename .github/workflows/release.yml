@@ -1,31 +1,41 @@
 name: Release
 
-# Cutting a release is pushing a tag. Everything else — building the bundle,
-# zipping it, working out the checksum Homebrew needs, writing the notes — is
-# here, so a release cannot be half-done or built from a dirty working copy.
+# Cutting a release is pushing a tag like v1.9.0. It tests and builds the Mac and the
+# Windows version and publishes both on one page, or nothing at all when either fails.
+# Nobody is offered it as an update before Scripts/appcast.sh and windows/offer.sh have
+# signed the two files on the maintainer's Mac.
+#
+# Started by hand it is a rehearsal: everything but publishing, with the notes in the summary.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  # The tag and the two apps must not be able to disagree about the version.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that both apps have the version of the tag
+        run: |
+          MAC="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' Scripts/build.sh)"
+          WINDOWS="$(sed -n 's/.*const string Version = "\([^"]*\)".*/\1/p' windows/src/App/Program.cs)"
+          echo "Mac $MAC, Windows $WINDOWS, ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME}"
+          [ "$GITHUB_REF_TYPE" = tag ] || exit 0
+          if [ "v$MAC" != "$GITHUB_REF_NAME" ] || [ "v$WINDOWS" != "$GITHUB_REF_NAME" ]; then
+            echo "Change VERSION in Scripts/build.sh and Version in windows/src/App/Program.cs to match the tag." >&2
+            exit 1
+          fi
+
+  mac:
+    needs: version
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
-
-      # The tag and the bundle must not be able to disagree about the version.
-      - name: Check the tag matches the app
-        run: |
-          TAG="${GITHUB_REF_NAME#v}"
-          APP="$(./Scripts/build.sh --version)"
-          if [ "$TAG" != "$APP" ]; then
-            echo "Tag says $TAG, Scripts/build.sh says $APP." >&2
-            echo "Bump VERSION in Scripts/build.sh to match the tag." >&2
-            exit 1
-          fi
 
       - name: Test
         run: ./Scripts/test.sh
@@ -39,41 +49,60 @@ jobs:
         run: |
           cd build.noindex
           ditto -c -k --sequesterRsrc --keepParent Boost.app Boost.zip
-          shasum -a 256 Boost.zip | tee ../checksum.txt
 
-      - name: Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: build.noindex/Boost.zip
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test
+        shell: powershell
+        run: ./windows/test.ps1
+
+      - name: Build
+        shell: powershell
+        run: ./windows/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: windows/build/Boost.exe
+          if-no-files-found: error
+
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Write the notes
+        run: |
+          bash Scripts/release-notes.sh files/Boost.zip files/Boost.exe > notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      # What follows the # is the name shown on the page. The files keep theirs, because
+      # links to the latest release and Homebrew lead to them.
+      - name: Publish
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SHA="$(cut -d' ' -f1 checksum.txt)"
-          cat > notes.md <<EOF
-          ## Install
-
-          \`\`\`bash
-          brew install --cask kernel-hunter/boost/boost
-          \`\`\`
-
-          Or download \`Boost.zip\` below and drag it to Applications.
-
-          Already on Boost 1.5.0 or later? Choose Check for Updates in the Boost
-          menu and click Install.
-
-          Boost is **not notarized**, so a direct download will be stopped by
-          Gatekeeper the first time.
-          Homebrew handles this for you; if you downloaded the zip by hand,
-          right-click the app and choose *Open*.
-
-          Building it yourself avoids the question entirely:
-
-          \`\`\`bash
-          git clone https://github.com/Kernel-Hunter/boost.git
-          cd boost && ./Scripts/build.sh
-          \`\`\`
-
-          SHA-256: \`$SHA\`
-          EOF
-
           gh release create "$GITHUB_REF_NAME" \
-            build.noindex/Boost.zip \
+            "files/Boost.zip#Boost for Mac (macOS 14 or later, Apple Silicon and Intel)" \
+            "files/Boost.exe#Boost for Windows (Windows 10 and 11)" \
             --title "Boost $GITHUB_REF_NAME" \
             --notes-file notes.md
