@@ -879,6 +879,14 @@ namespace Boost
         }
     }
 
+    public sealed class Drive
+    {
+        public string Root, Name;
+        public ulong Free, Total;
+        /// <summary>The one Windows is on. Boost always looks there.</summary>
+        public bool IsMain;
+    }
+
     public static class Disk
     {
         /// <summary>Where a path really leads, every link followed, or null when it cannot be opened.</summary>
@@ -898,6 +906,25 @@ namespace Boost
                 return real.StartsWith("\\\\?\\") ? real.Substring(4) : real;
             }
             finally { Native.CloseHandle(h); }
+        }
+
+        /// <summary>The drives in this PC and on its USB ports. Not the network's, and not a disc.</summary>
+        public static List<Drive> Drives()
+        {
+            var all = new List<Drive>();
+            string main = Path.GetPathRoot(Environment.SystemDirectory);
+            foreach (DriveInfo d in DriveInfo.GetDrives())
+                try
+                {
+                    // An empty card reader is a drive too, and so is one BitLocker has locked.
+                    if ((d.DriveType != DriveType.Fixed && d.DriveType != DriveType.Removable) || !d.IsReady || d.TotalSize <= 0) continue;
+                    string label = d.VolumeLabel, letter = d.Name.TrimEnd('\\');
+                    all.Add(new Drive { Root = d.Name, Name = (string.IsNullOrWhiteSpace(label) ? d.DriveType == DriveType.Removable ? "USB Drive" : "Local Disk" : label.Trim()) + " (" + letter + ")",
+                        Free = (ulong)d.TotalFreeSpace, Total = (ulong)d.TotalSize, IsMain = d.Name.Equals(main, StringComparison.OrdinalIgnoreCase) });
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            return all.OrderByDescending(d => d.IsMain).ThenBy(d => d.Root).ToList();
         }
 
         /// <summary>

@@ -109,6 +109,13 @@ namespace Boost
                 string root = r;
                 all.Add(Line(Path.GetFileName(r), r, Named(UI.Pill(null, "Remove", () => { d.DropRoot(root); Show(tab); }, false, 24), "Stop looking in " + r)));
             }
+            d.ReadDrives();
+            if (d.Drives.Count > 1)
+            {
+                all.Add(UI.Rule());
+                all.Add(Line("Disks", "Where Boost looks for large files and old builds. Windows, programs and games are left out.", null));
+                all.AddRange(DriveLines());
+            }
             Key clear = UI.Pill(null, "Clear", () => { d.Forget(); Show(tab); });
             clear.IsEnabled = d.Removed > 0 || d.Log.Count > 0;
             all.Add(UI.Rule());

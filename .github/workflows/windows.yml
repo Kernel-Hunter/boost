@@ -35,6 +35,17 @@ jobs:
         shell: powershell
         run: ./windows/build.ps1
 
+      # So that a change can be looked at without a Windows PC.
+      - name: Draw the screens
+        if: matrix.os == 'windows-latest'
+        shell: powershell
+        run: Start-Process windows/build/Boost.exe '--pictures', "$pwd/pictures", 'disk-overview', 'disk-caches', 'settings', 'memory' -Wait
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-latest'
+        with:
+          name: pictures
+          path: pictures
+
       # So that a change can be tried without building it.
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'windows-latest'

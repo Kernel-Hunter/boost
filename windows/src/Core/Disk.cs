@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Boost
 {
@@ -95,7 +98,18 @@ namespace Boost
         public bool IsBin { get { return Id == "trash"; } }
     }
 
-    public sealed class CleanResult { public ulong Bytes; public int Removed, Skipped, Refused; }
+    /// <summary>Counted from several threads at once.</summary>
+    public sealed class CleanResult
+    {
+        private long bytes;
+        private int removed, skipped;
+        public int Refused;
+        public ulong Bytes { get { return (ulong)Interlocked.Read(ref bytes); } }
+        public int Removed { get { return removed; } }
+        public int Skipped { get { return skipped; } }
+        public void Went(ulong size) { Interlocked.Add(ref bytes, (long)size); Interlocked.Increment(ref removed); }
+        public void Skip() { Interlocked.Increment(ref skipped); }
+    }
 
     public static class DiskScan
     {
@@ -253,10 +267,12 @@ namespace Boost
             }
         }
 
-        public static CleanResult Clean(CleanupTarget t, string home, IList<KeyValuePair<string, string>> running, DateTime utc, Func<string, string> resolve)
+        /// <param name="gone">Told the size of each file as it goes, from several threads at once.</param>
+        public static CleanResult Clean(CleanupTarget t, string home, IList<KeyValuePair<string, string>> running, DateTime utc, Func<string, string> resolve, Action<ulong> gone = null)
         {
             var result = new CleanResult();
             string proven = null, provenFor = null;
+            var go = new List<FileSystemInfo>();
             foreach (FileSystemInfo f in Entries(t))
             {
                 string folder = Path.GetDirectoryName(f.FullName);
@@ -266,40 +282,71 @@ namespace Boost
                     proven = resolve(folder);
                     if (proven != null && !IsWebCache(proven)) proven = null;
                 }
-                if (Files.IsLink(f) || HeldBy(f.FullName, running) != null) { result.Skipped++; continue; }
+                if (Files.IsLink(f) || HeldBy(f.FullName, running) != null) { result.Skip(); continue; }
                 if (!IsSafeToDelete(f.FullName, home, resolve, proven)) { result.Refused++; continue; }
-                if (t.MinimumAgeDays > 0 && TooNew(t, f, Files.Measure(f.FullName, () => false), utc)) { result.Skipped++; continue; }
-                Remove(f, result);
+                if (t.MinimumAgeDays > 0 && TooNew(t, f, Files.Measure(f.FullName, () => false), utc)) { result.Skip(); continue; }
+                go.Add(f);
             }
+            Remove(go, result, gone ?? delegate { });
             return result;
         }
 
+        /// <summary>A cache is mostly tiny files, and Windows spends its time on each one, not on their size. So several go at once.</summary>
+        private static readonly ParallelOptions Several = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(2, Math.Min(8, Environment.ProcessorCount)) };
+
         /// <summary>
         /// By hand and not Directory.Delete(recursive), which stops at the first file
-        /// in use. A link is never entered: the walk ends at it and it is left there.
+        /// in use. One level of folders after the other: what is in a level is listed,
+        /// its files go, then the level below. A link is never entered: the walk ends at
+        /// it and it is left there. Each folder is asked again right before it is opened,
+        /// because it was listed a moment ago.
         /// </summary>
-        private static void Remove(FileSystemInfo f, CleanResult result)
+        private static void Remove(List<FileSystemInfo> start, CleanResult result, Action<ulong> gone)
         {
-            if (Files.IsLink(f)) { result.Skipped++; return; }
+            var folders = new List<string>();
+            IEnumerable<FileSystemInfo> level = start;
+            while (true)
+            {
+                var below = new List<string>();
+                var files = new List<FileInfo>();
+                foreach (FileSystemInfo f in level)
+                {
+                    if (Files.IsLink(f)) { result.Skip(); continue; }
+                    var file = f as FileInfo;
+                    if (file != null) files.Add(file); else below.Add(f.FullName);
+                }
+                Parallel.ForEach(files, Several, f => Remove(f, result, gone));
+                if (below.Count == 0) break;
+                folders.AddRange(below);
+                var found = new ConcurrentBag<FileSystemInfo>();
+                Parallel.ForEach(below, Several, folder =>
+                {
+                    if (Files.IsLink(new DirectoryInfo(folder))) { result.Skip(); return; }
+                    foreach (FileSystemInfo f in Files.Children(folder)) found.Add(f);
+                });
+                level = found;
+            }
+            // The deepest were found last. Not recursive, so a folder that kept something stays.
+            for (int i = folders.Count - 1; i >= 0; i--)
+                try { Directory.Delete(folders[i]); }
+                catch (IOException e) { if (e.HResult != NotEmpty) result.Skip(); }
+                catch (UnauthorizedAccessException) { result.Skip(); }
+        }
+        private const int NotEmpty = unchecked((int)0x80070091);
+
+        private static void Remove(FileInfo file, CleanResult result, Action<ulong> gone)
+        {
             try
             {
-                var file = f as FileInfo;
-                if (file != null)
-                {
-                    ulong size = (ulong)file.Length;
-                    // Go marks every module read-only.
-                    if (file.IsReadOnly) file.IsReadOnly = false;
-                    file.Delete();
-                    result.Bytes += size;
-                    result.Removed++;
-                    return;
-                }
-                foreach (FileSystemInfo child in Files.Children(f.FullName)) Remove(child, result);
-                // Not recursive, so a folder that kept something stays.
-                if (!Files.Children(f.FullName).Any()) f.Delete();
+                ulong size = (ulong)file.Length;
+                // Go marks every module read-only.
+                if (file.IsReadOnly) file.IsReadOnly = false;
+                file.Delete();
+                result.Went(size);
+                gone(size);
             }
-            catch (IOException) { result.Skipped++; }
-            catch (UnauthorizedAccessException) { result.Skipped++; }
+            catch (IOException) { result.Skip(); }
+            catch (UnauthorizedAccessException) { result.Skip(); }
         }
     }
 
@@ -311,6 +358,32 @@ namespace Boost
         public DateTime LastUsed;
         /// <summary>Every path that has to go for this one item. An Ollama model is several files.</summary>
         public List<string> Parts = new List<string>();
+    }
+
+    /// <summary>
+    /// What on a whole drive is nobody's to tidy up: Windows, programs and games. On the
+    /// main drive Boost only looks in your own folders. Another drive has no such folders,
+    /// so there it looks everywhere except here.
+    /// </summary>
+    public static class WholeDrive
+    {
+        private static readonly HashSet<string> Never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
+            "Windows", "Windows.old", "Program Files", "Program Files (x86)", "ProgramData", "Users", "$Recycle.Bin", "System Volume Information", "Recovery",
+            "PerfLogs", "MSOCache", "WindowsImageBackup", "WindowsApps", "WpSystem", "DeliveryOptimization", "Config.Msi",
+            // Where shops keep games. A large file from there is part of a game.
+            "steamapps", "SteamLibrary", "XboxGames", "Epic Games", "GOG Games", "Riot Games", "Battle.net", "EA Games", "Origin Games", "Ubisoft Game Launcher",
+        };
+        public static bool Skips(FileSystemInfo folder)
+        {
+            return folder.Name.StartsWith(".") || folder.Name.StartsWith("$") || Never.Contains(folder.Name) || (folder.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0;
+        }
+        /// <summary>A program lies beside its libraries, wherever somebody put it.</summary>
+        public static bool IsProgram(IEnumerable<FileSystemInfo> inside)
+        {
+            return inside.Any(f => f is FileInfo && f.Name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase));
+        }
+        /// <summary>The folders at the top of a drive that may hold projects.</summary>
+        public static IEnumerable<string> Folders(string drive) { return Files.Folders(drive).Where(f => !Skips(f)).Select(f => f.FullName); }
     }
 
     public static class ProjectScan
@@ -405,20 +478,25 @@ namespace Boost
             return Directory.GetLastWriteTimeUtc(folder) > cutoff || Files.Children(folder).Take(5000).Any(f => f.LastWriteTimeUtc > cutoff);
         }
 
-        public static List<DiskItem> Scan(IEnumerable<string> roots, int olderThanDays, DateTime utc, Func<bool> cancelled)
+        /// <param name="onDrives">Those of the roots that are on another drive, where programs can lie anywhere.</param>
+        public static List<DiskItem> Scan(IEnumerable<string> roots, int olderThanDays, DateTime utc, Func<bool> cancelled, ICollection<string> onDrives = null)
         {
             var found = new List<DiskItem>();
             foreach (string root in roots)
             {
+                bool drive = onDrives != null && onDrives.Contains(root);
                 int visited = 0;
                 var stack = new Stack<KeyValuePair<string, int>>();
                 stack.Push(new KeyValuePair<string, int>(root, 0));
                 while (stack.Count > 0 && visited < 200000 && !cancelled())
                 {
                     KeyValuePair<string, int> at = stack.Pop();
+                    // An app built like a browser keeps a package.json and node_modules too, and they are the app.
+                    if (drive && WholeDrive.IsProgram(Files.Children(at.Key))) continue;
                     foreach (DirectoryInfo f in Files.Folders(at.Key))
                     {
                         visited++;
+                        if (drive && WholeDrive.Skips(f) && Match(f.FullName) == null) continue;
                         string kind = Match(f.FullName);
                         if (kind == null)
                         {
@@ -462,26 +540,37 @@ namespace Boost
         /// <summary>Offline, RecallOnOpen, RecallOnDataAccess: only in the cloud, so it takes no space here.</summary>
         private const int CloudOnly = 0x1000 | 0x40000 | 0x400000;
 
-        public static List<DiskItem> Scan(IEnumerable<string> roots, ulong minBytes, DateTime utc, Func<bool> cancelled)
+        /// <param name="drives">Whole drives to look through as well.</param>
+        public static List<DiskItem> Scan(IEnumerable<string> roots, ulong minBytes, DateTime utc, Func<bool> cancelled, ICollection<string> drives = null)
         {
             var found = new List<DiskItem>();
-            foreach (string root in roots.Where(Directory.Exists))
+            // One of your own folders can be on such a drive, and is not to be listed twice.
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            drives = drives ?? new string[0];
+            foreach (string root in roots.Concat(drives).Where(Directory.Exists))
             {
+                bool drive = drives.Contains(root);
                 int visited = 0;
                 var stack = new Stack<string>();
                 stack.Push(root);
                 while (stack.Count > 0 && visited < 400000 && !cancelled())
-                    foreach (FileSystemInfo f in Files.Children(stack.Pop()))
+                {
+                    string folder = stack.Pop();
+                    IEnumerable<FileSystemInfo> inside = Files.Children(folder);
+                    if (drive && folder != root && WholeDrive.IsProgram(inside)) continue;
+                    foreach (FileSystemInfo f in inside)
                     {
                         visited++;
                         if (Files.IsLink(f) || f.Name.StartsWith(".") || f.Name == "node_modules" || (f.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
                         var file = f as FileInfo;
-                        if (file == null) { stack.Push(f.FullName); continue; }
+                        if (file == null) { if (!drive || !WholeDrive.Skips(f)) stack.Push(f.FullName); continue; }
                         if (((int)f.Attributes & CloudOnly) != 0 || (ulong)file.Length < minBytes || Never.Contains(file.Extension) || (utc - file.LastWriteTimeUtc).TotalMinutes < 1) continue;
+                        if (!seen.Add(file.FullName)) continue;
                         DateTime used = file.LastAccessTimeUtc > file.LastWriteTimeUtc ? file.LastAccessTimeUtc : file.LastWriteTimeUtc;
                         found.Add(new DiskItem { Path = file.FullName, Name = file.Name, Kind = "file", Root = root, Bytes = (ulong)file.Length, LastUsed = used,
                             Detail = Path.GetDirectoryName(file.FullName) + ", last used " + Format.Ago(utc - used) + " ago", Parts = { file.FullName } });
                     }
+                }
             }
             return found.OrderByDescending(i => i.Bytes).Take(200).ToList();
         }

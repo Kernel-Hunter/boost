@@ -425,15 +425,19 @@ namespace Boost
             TextBlock sub;
             content.Children.Add(Header("Disk Space", d.Scanning ? "Measuring what fills it…" : Look.Simple && d.Scanned ? Format.Bytes(d.SafeBytes) + " is safe to clean." : "What fills your disk, and what can go.", UI.Row(10, scan, d.Scanned ? clean : null), out sub));
             List<Group> groups = Groups(), found = groups.Where(g => g.Bytes > 0).OrderByDescending(g => g.Bytes).ToList();
-            Func<ulong> usedNow = () => engine.DiskTotal - engine.DiskFree;
+            Func<ulong> usedNow = () => d.Total - d.Free;
+            d.ReadDrives();
+            string about0 = sub.Text;
+            Action progress = () => { d.ReadDrives(); sub.Text = d.Progress ?? about0; };
 
             if (Look.Simple)
             {
                 TextBlock value, about;
                 Meterbar bar;
                 content.Children.Add(SimpleFigure(out value, out about, out bar));
+                if (d.Drives.Count > 1) content.Children.Add(DrivesCard());
                 content.Children.Add(WhereToLook(groups));
-                return () => { value.Text = Format.Whole(usedNow()) + " used"; about.Text = "of " + Format.Whole(engine.DiskTotal) + ", " + Format.Whole(engine.DiskFree) + " free"; bar.Set(engine.DiskTotal == 0 ? 0 : (double)usedNow() / engine.DiskTotal); };
+                return () => { progress(); value.Text = Format.Whole(usedNow()) + " used"; about.Text = "of " + Format.Whole(d.Total) + ", " + Format.Whole(d.Free) + " free"; bar.Set(d.Total == 0 ? 0 : (double)usedNow() / d.Total); };
             }
 
             var grid = new DotGrid(Look.Paper);
@@ -446,6 +450,7 @@ namespace Boost
             var segments = new Segments(12);
             var legend = new WrapPanel();
             content.Children.Add(UI.Card(UI.Stack(12, segments, legend), 16));
+            if (d.Drives.Count > 1) content.Children.Add(DrivesCard());
             if (found.Count > 0) content.Children.Add(Mosaic(found));
             else content.Children.Add(d.Scanning ? Nothing(Sign.Disk, "Measuring what fills it…", "Caches, old builds, large files, AI models and apps. Boost only reads, it changes nothing.")
                 : d.Scanned ? Nothing(Sign.Seal, "Nothing worth cleaning", "No caches, old builds, large files or AI models were found.") : Nothing(Sign.Disk, "Not measured yet", "Scan to see what fills your disk. A scan only reads, it changes nothing."));
@@ -455,8 +460,9 @@ namespace Boost
 
             return () =>
             {
-                ulong total = engine.DiskTotal, full = usedNow();
-                used.Set(Format.Whole(full), "of " + Format.Whole(total), Format.Whole(engine.DiskFree) + " free");
+                progress();
+                ulong total = d.Total, full = usedNow();
+                used.Set(Format.Whole(full), "of " + Format.Whole(total), Format.Whole(d.Free) + " free");
                 grid.Set(total == 0 ? 0 : (double)full / total);
                 safe.Set(d.Scanned ? Format.Bytes(d.SafeBytes) : "–", "", d.Scanned ? "Comes back when needed" : "Not measured yet");
                 largest.Set(found.Count == 0 ? "–" : Format.Whole(found[0].Bytes), "", found.Count > 0 ? found[0].Section[2] : d.Scanned ? "Nothing found" : "Not measured yet");
@@ -464,7 +470,7 @@ namespace Boost
                 ulong known = DiskState.Sum(found.Select(g => g.Bytes)), other = full > known ? full - known : 0;
                 var parts = found.Select(g => new { Name = g.Section[2], g.Bytes, Brush = Look.NamedFill(g.Section[3], 1) }).ToList();
                 parts.Add(new { Name = "Windows and other", Bytes = other, Brush = Look.Tint(0.28) });
-                parts.Add(new { Name = "Free", Bytes = engine.DiskFree, Brush = Look.Tint(Look.Dark ? 0.08 : 0.12) });
+                parts.Add(new { Name = "Free", Bytes = d.Free, Brush = Look.Tint(Look.Dark ? 0.08 : 0.12) });
                 segments.Set(parts.Select(p => new KeyValuePair<double, Brush>(p.Bytes, p.Brush)));
                 legend.Children.Clear();
                 foreach (var p in parts)
@@ -474,6 +480,27 @@ namespace Boost
                     legend.Children.Add(one);
                 }
             };
+        }
+
+        /// <summary>One line for each drive. The main one is always part of it, the others when somebody says so.</summary>
+        private Glass DrivesCard()
+        {
+            var rows = new List<UIElement> { UI.Heavy(UI.Text("Disks", 14)), UI.Wrapped("Boost looks for large files and old builds on the ones you switch on. Windows, programs and games there are left out.", 11, Look.Quiet) };
+            rows.AddRange(DriveLines());
+            return UI.Card(UI.Stack(8, rows.ToArray()), 14);
+        }
+        private IEnumerable<UIElement> DriveLines()
+        {
+            DiskState d = engine.Disk;
+            foreach (Drive each in d.Drives)
+            {
+                Drive drive = each;
+                string about = Format.Whole(drive.Total - drive.Free) + " used of " + Format.Whole(drive.Total) + ", " + Format.Whole(drive.Free) + " free";
+                if (drive.IsMain) { yield return Line(drive.Name, about, UI.Text("Always on", 11, Look.Quiet)); continue; }
+                Grid line = Switch(drive.Name, about, d.LooksOn(drive), on => { if (engine.Busy == null) d.LookOn(drive, on); });
+                line.IsEnabled = engine.Busy == null && !d.Scanning;
+                yield return line;
+            }
         }
 
         /// <summary>Everything found at once: a box for each kind, with its biggest things inside.</summary>
@@ -607,7 +634,8 @@ namespace Boost
             Key safe = UI.Tip(UI.Pill(null, "Choose Safe", () => { d.Ticked.Clear(); d.Ticked.UnionWith(d.Caches.Where(c => c.Caution == null && c.Bytes > 0).Select(c => c.Id)); update(); }, false, 28), "Only what comes back by itself");
             Key both = AllOrNone(() => chosen().Count == items.Count(i => !i.Fixed), on => { d.Ticked.Clear(); if (on) d.Ticked.UnionWith(items.Where(i => !i.Fixed).Select(i => i.Id)); }, out every);
             Grid actions = BoardBar(UI.Row(8, safe, both), "Click what you want to remove", "Remove…", Sign.Bin, () => ConfirmClean(chosen()), () => Total(chosen().Select(c => c.Bytes)), out bar);
-            refresh = board + bar + every;
+            string about = sub.Text;
+            refresh = board + bar + every + (() => sub.Text = d.Progress ?? about);
             return actions;
         }
 

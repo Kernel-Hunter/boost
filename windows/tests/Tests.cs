@@ -600,6 +600,73 @@ namespace Boost
             });
         }
 
+        [Test("A file in use stays with its folder while the rest of the cache goes")]
+        static void HeldFile()
+        {
+            Home(home =>
+            {
+                string held = Put(home, @"AppData\Local\pip\Cache\a\b\held", 700);
+                for (int i = 0; i < 30; i++) Put(home, @"AppData\Local\pip\Cache\a\b\" + i, 10);
+                Put(home, @"AppData\Local\pip\Cache\a\c\d", 10);
+                ulong told = 0;
+                object one = new object();
+                using (new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None))
+                {
+                    CleanResult r = DiskScan.Clean(Row(home, "python"), home, Nobody, Now, Disk.Resolve, n => { lock (one) told += n; });
+                    Check.Equal(31, r.Removed);
+                    Check.Equal(1, r.Skipped);
+                    Check.Equal(310UL, r.Bytes);
+                    Check.Equal(310UL, told);
+                }
+                Check.True(File.Exists(held), "it went");
+                Check.True(!Directory.Exists(Path.Combine(home, @"AppData\Local\pip\Cache\a\c")), "an empty folder stayed");
+            });
+        }
+
+        [Test("On another drive large files are found, and Windows, programs and games are left out")]
+        static void WholeDriveFiles()
+        {
+            Home(drive =>
+            {
+                foreach (string file in new[] { "film.mkv", @"Backup\old\photos.zip", @"Documents\thesis.zip",
+                    @"Windows\a.bin", @"Program Files\App\b.bin", @"Users\somebody\c.bin", @"SteamLibrary\steamapps\common\Game\d.pak", @"Stuff\steamapps\e.pak",
+                    @"Portable\Editor\data\f.bin", @"$RECYCLE.BIN\g.bin", @"Machines\pc.vhdx" }) Put(drive, file, 5000, 30);
+                Put(drive, @"Portable\Editor\editor.dll", 10, 30);
+                Func<ICollection<string>, string[]> names = drives => LargeFileScan.Scan(new[] { Path.Combine(drive, "Documents") }, 4000, Now, () => false, drives).Select(i => i.Name).OrderBy(n => n).ToArray();
+                Check.Same(new[] { "thesis.zip" }, names(null));
+                // The one in Documents once, although both ways lead there.
+                Check.Same(new[] { "film.mkv", "photos.zip", "thesis.zip" }, names(new[] { drive }));
+                DiskItem film = LargeFileScan.Scan(new string[0], 4000, Now, () => false, new[] { drive }).Single(i => i.Name == "film.mkv");
+                Check.Equal(null, LargeFileScan.Verify(film, Now, Disk.Resolve));
+            });
+        }
+
+        [Test("On another drive an old build is found, and the parts of an installed app are not taken for one")]
+        static void WholeDriveProjects()
+        {
+            Home(drive =>
+            {
+                foreach (string project in new[] { @"work\site", @"Tools\Chat\resources\app", @"SteamLibrary\game" })
+                {
+                    Put(drive, project + @"\package.json", 10, 90);
+                    Put(drive, project + @"\node_modules\x\index.js", 5000, 90);
+                }
+                Put(drive, @"Tools\Chat\ffmpeg.dll", 10, 90);
+                Age(drive, 90);
+                List<string> roots = WholeDrive.Folders(drive).ToList();
+                Check.Same(new[] { "Tools", "work" }, roots.Select(Path.GetFileName).OrderBy(n => n));
+                Check.Same(new[] { "site" }, ProjectScan.Scan(roots, 30, Now, () => false, roots).Select(i => i.Name));
+            });
+        }
+
+        [Test("The drives of this PC are read, with the one Windows is on first")]
+        static void Drives()
+        {
+            List<Drive> all = Disk.Drives();
+            Check.True(all.Count > 0 && all[0].IsMain && all.Count(d => d.IsMain) == 1, "no main drive");
+            foreach (Drive d in all) Check.True(d.Total > 0 && d.Free <= d.Total && d.Name.Contains("(" + d.Root.TrimEnd('\\') + ")"), d.Name);
+        }
+
         [Test("A whole cache folder that is really a link is not cleaned")]
         static void LinkedRoot()
         {
