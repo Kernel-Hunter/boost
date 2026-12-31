@@ -401,6 +401,27 @@ namespace Boost
             });
         }
 
+        [Test("A look that ends during a download does not leave a version ready that nobody knows")]
+        static void Overlap()
+        {
+            With(r =>
+            {
+                r.Updates.Installs = false;
+                r.Offer(Real, Program.Version);
+                r.Look();
+                Check.Equal(News.Available, r.Updates.News);
+                // The feed takes it back just as somebody presses Update.
+                r.Pages["/feed"] = Encoding.UTF8.GetBytes("version=none");
+                r.Updates.Check(true);
+                r.Updates.Fetch(true);
+                UiTests.Pump(() => false, 4);
+                Check.True(!r.Updates.Checking && r.Updates.News != News.Downloading, "took too long");
+                Check.Equal(r.Updates.IsAvailable, r.Updates.IsReady);
+                r.Updates.RestartNow();
+                Check.Equal(r.Left ? 0 : 1, File.ReadAllText(r.Exe) == "the old one" ? 1 : 0);
+            });
+        }
+
         [Test("Nobody is interrupted: a window, a setting and a shutdown each hold it back")]
         static void HeldBack()
         {
