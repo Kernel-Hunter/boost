@@ -36,7 +36,7 @@ namespace Boost
         {
             if (args.Length > 0 && args[0] == StrayScan.ProbeArgument) return StrayScan.Probe(args.Skip(1).ToArray());
             if (args.Length == 4 && args[0] == "--watchdog") return Watchdog(int.Parse(args[1]), long.Parse(args[2]), args[3]);
-            if (args.Length == 1 && args[0] == Caches.Argument) return Caches.Clear();
+            if (args.Length > 0 && args.All(a => a == Caches.Argument || a == Caches.EverythingArgument)) return Caches.Clear(args.Contains(Caches.Argument), args.Contains(Caches.EverythingArgument));
             if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Draw(args[1], args.Skip(2).ToArray());
 
             Updates.WaitForOld(args);
@@ -465,22 +465,29 @@ namespace Boost
             if (!keepRead) { Say("The Keep list cannot be read just now, so nothing was touched. Another program is using keep.txt."); return; }
             Work("Freeing memory");
             var keep = new HashSet<string>(Keep, StringComparer.OrdinalIgnoreCase);
-            bool deep = Settings.On("deep");
+            bool deep = Settings.On("deep"), everything = Settings.On("ramCache");
             try
             {
                 if (reclaimMeter == null) reclaimMeter = new Meter();
                 int caches = 0;
+                ulong emptied = 0;
                 // First, while whoever pressed the button is still there to answer Windows.
-                if (deep) caches = await Task.Run(() => Caches.Ask(Program.Self));
+                if (deep || everything) await Task.Run(() =>
+                {
+                    ulong before = reclaimMeter.Read(new List<Proc>()).Cached;
+                    caches = Caches.Ask(Program.Self, deep, everything);
+                    ulong after = reclaimMeter.Read(new List<Proc>()).Cached;
+                    emptied = before > after ? before - after : 0;
+                });
                 Reclaim.Outcome o = await Task.Run(() => Reclaim.Run(reclaimMeter, keep));
-                Say(Freed(o, deep ? caches : (int?)null));
+                Say(Freed(o, deep || everything ? caches : (int?)null, everything ? emptied : (ulong?)null));
             }
             finally { Work(null); }
             Refresh();
         }
 
         /// <summary>What to say afterwards. caches is null when Windows' caches were not to be cleared.</summary>
-        internal static string Freed(Reclaim.Outcome o, int? caches)
+        internal static string Freed(Reclaim.Outcome o, int? caches, ulong? emptied = null)
         {
             string much = Format.Bytes((ulong)Math.Max(0, o.Freed));
             string said = o.StoppedOnPaging ? "Stopped early, because Windows began writing memory to disk. Freed " + much + "."
@@ -489,6 +496,7 @@ namespace Boost
             if (caches == null) return said;
             return said + (caches == Caches.Refused ? " Windows' caches were left alone, because that was not allowed."
                 : caches < 0 ? " Windows' caches could not be cleared."
+                : emptied != null ? " Emptied " + Format.Bytes(emptied.Value) + " of memory cache."
                 : " Windows' caches gave back " + Format.Bytes((ulong)caches.Value * 1048576) + ".");
         }
 
@@ -558,7 +566,7 @@ namespace Boost
                 "Boost for Windows " + Program.Version + " memory report",
                 "Windows " + Environment.OSVersion.Version + ", " + Environment.ProcessorCount + " threads, " + Format.Bytes(Memory.Total), "",
                 "Memory " + Math.Round(Memory.Pressure * 100) + "% full, " + Memory.StatusText.ToLowerInvariant(),
-                "Cached " + Format.Bytes(Memory.Cached) + ", compressed " + Format.Bytes(Memory.Compressed) + ", page file " + Format.Bytes(Memory.PageFileUsed),
+                "Cached " + Format.Bytes(Memory.Cached) + ", compressed " + Format.Bytes(Memory.Compressed) + ", page file " + Format.Bytes(Memory.PageFileUsed) + ", Windows " + Memory.KernelParts,
                 "Committed " + Format.Bytes(Memory.Commit) + " of " + Format.Bytes(Memory.CommitLimit), "", "Biggest apps",
             };
             lines.AddRange(Items.Where(i => i.Category == Category.App).OrderByDescending(i => i.Bytes).Take(8).Select(i => "  " + i.Name + " " + Format.Bytes(i.Bytes)));

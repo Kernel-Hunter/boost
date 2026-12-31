@@ -460,7 +460,7 @@ namespace Boost
             if (Native.PdhOpenQuery(null, IntPtr.Zero, out query) != 0) return;
             // The English names, because the counters are called something else on a German or Arabic Windows.
             foreach (string name in new[] { "Standby Cache Normal Priority Bytes", "Standby Cache Reserve Bytes", "Standby Cache Core Bytes", "Modified Page List Bytes",
-                "Free & Zero Page List Bytes", "Pool Nonpaged Bytes", "Pool Paged Resident Bytes", "System Driver Resident Bytes" }) Add(name, "\\Memory\\" + name);
+                "Free & Zero Page List Bytes", "Pool Paged Resident Bytes", "System Driver Resident Bytes" }) Add(name, "\\Memory\\" + name);
             Add("gpu", "\\GPU Engine(*)\\Utilization Percentage");
         }
 
@@ -480,6 +480,7 @@ namespace Boost
         public MemoryStats Read(List<Proc> all)
         {
             var m = new MemoryStats();
+            ulong paged = 0, fixedPool = 0;
             Native.PerformanceInformation info;
             if (Native.K32GetPerformanceInfo(out info, Marshal.SizeOf(typeof(Native.PerformanceInformation))))
             {
@@ -489,6 +490,8 @@ namespace Boost
                 m.Commit = info.CommitTotal.ToUInt64() * page;
                 m.CommitLimit = info.CommitLimit.ToUInt64() * page;
                 m.PageFileUsed = PageFile() * page;
+                paged = info.KernelPaged.ToUInt64() * page;
+                fixedPool = info.KernelNonpaged.ToUInt64() * page;
             }
             bool signal;
             m.LowSignal = Native.QueryMemoryResourceNotification(low, out signal) && signal;
@@ -496,8 +499,11 @@ namespace Boost
             m.Cached = Value("Standby Cache Normal Priority Bytes") + Value("Standby Cache Reserve Bytes") + Value("Standby Cache Core Bytes") + Value("Modified Page List Bytes");
             m.Modified = Value("Modified Page List Bytes");
             m.Free = Value("Free & Zero Page List Bytes");
-            m.Kernel = Value("Pool Nonpaged Bytes") + Value("Pool Paged Resident Bytes") + Value("System Driver Resident Bytes");
             foreach (Proc p in all) if (p.Name == "Memory Compression") m.Compressed += p.WorkingSet; else m.App += p.Private;
+            // The part of the paged pool that is in memory cannot be larger than all of it.
+            ulong resident = Value("Pool Paged Resident Bytes"), drivers = Value("System Driver Resident Bytes");
+            m.Kernel = MemoryStats.Holds(m.Used > m.Compressed ? m.Used - m.Compressed : 0, fixedPool, Math.Min(resident, paged), drivers);
+            m.KernelParts = Format.Bytes(fixedPool) + " fixed, " + Format.Bytes(resident) + " of " + Format.Bytes(paged) + " paged, " + Format.Bytes(drivers) + " drivers";
             Graphics = Engines();
 
             long nowIdle, kernel, user;
@@ -633,36 +639,36 @@ namespace Boost
     /// <summary>
     /// The part of Free Memory that only an administrator may ask for, and off until
     /// somebody turns it on. Windows asks each time, starts a second copy of Boost, and
-    /// that copy does the three things below and ends. It is told nothing and reads
-    /// nothing, so there is nothing to talk it into.
+    /// that copy does what is below and ends. It is told only which of the two parts to
+    /// do and reads nothing, so there is nothing to talk it into.
     ///
-    /// Two things other tools offer are left out. Emptying every program at once hits the
-    /// one in use as well. And throwing away all that Windows keeps ready frees nothing,
-    /// because that memory already counts as available; it only makes the PC read
-    /// everything from the disk again.
+    /// Emptying the memory cache throws away all that Windows keeps ready. That memory
+    /// already counts as available, and the PC reads everything from the disk again, so
+    /// it is a choice of its own and its text says so. Emptying every program at once is
+    /// left out, because it hits the one in use as well.
     /// </summary>
     public static class Caches
     {
-        public const string Argument = "--clear-caches";
+        public const string Argument = "--clear-caches", EverythingArgument = "--empty-memory-cache";
         public const int Refused = -5, Failed = -1;
 
         /// <summary>Megabytes given back, or one of the two above.</summary>
-        public static int Clear()
+        public static int Clear(bool own, bool everything)
         {
             if (!Allow("SeIncreaseQuotaPrivilege") || !Allow("SeProfileSingleProcessPrivilege")) return Refused;
             ulong before = Available();
             // The file cache lets go of what it holds. Windows keeps it at hand until something else needs the room.
-            bool ok = Native.SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0);
+            bool ok = !own || Native.SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0);
             IntPtr buffer = Marshal.AllocHGlobal(24);
             try
             {
-                // What Windows itself gave the lowest priority, and would have thrown away first.
-                Marshal.WriteInt32(buffer, 5);
+                // All that is kept ready, or only what Windows would have thrown away first.
+                Marshal.WriteInt32(buffer, everything ? 4 : 5);
                 ok &= Native.NtSetSystemInformation(80, buffer, 4) == 0;
                 // Pages that are the same in several places are kept once. Windows does this by itself
                 // now and then, and some editions never, so a no is not a failure.
                 for (int i = 0; i < 24; i += 8) Marshal.WriteInt64(buffer, i, 0);
-                Native.NtSetSystemInformation(130, buffer, 24);
+                if (own) Native.NtSetSystemInformation(130, buffer, 24);
             }
             finally { Marshal.FreeHGlobal(buffer); }
             if (!ok) return Failed;
@@ -672,11 +678,11 @@ namespace Boost
         }
 
         /// <summary>Lets Windows ask, and waits for the copy to end.</summary>
-        public static int Ask(string program)
+        public static int Ask(string program, bool own, bool everything)
         {
             try
             {
-                using (Process p = Process.Start(new ProcessStartInfo(program, Argument) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }))
+                using (Process p = Process.Start(new ProcessStartInfo(program, ((own ? Argument : "") + " " + (everything ? EverythingArgument : "")).Trim()) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }))
                     return p == null || !p.WaitForExit(60000) ? Failed : p.ExitCode;
             }
             catch (System.ComponentModel.Win32Exception) { return Refused; }        // the answer was no

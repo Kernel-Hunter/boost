@@ -9,7 +9,7 @@ $exe = Join-Path $out 'Boost.exe'
 
 # The icon is made from the Mac app's picture, so there is one drawing to change.
 Add-Type -AssemblyName System.Drawing
-$source = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot '..\docs\images\icon.png'))
+$source = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot '..\docs\images\logo.png'))
 $pictures = foreach ($size in 16, 20, 24, 32, 48, 64, 128, 256) {
     $small = New-Object Drawing.Bitmap $size, $size
     $g = [Drawing.Graphics]::FromImage($small)

@@ -80,6 +80,21 @@ namespace Boost
         /// <summary>Windows' own low-memory signal, the one it sends to every app.</summary>
         public bool LowSignal;
 
+        /// <summary>What Windows said about its own memory, for a report.</summary>
+        public string KernelParts = "";
+
+        /// <summary>
+        /// Adds up what Windows holds itself, and leaves out a figure that cannot be true.
+        /// On a PC whose caches had just been cleared, these counters came to more than 60 GB
+        /// with 6 GB in use. What is left out shows as Other.
+        /// </summary>
+        public static ulong Holds(ulong inUse, params ulong[] parts)
+        {
+            ulong sum = 0;
+            foreach (ulong part in parts) if (part <= inUse - sum) sum += part;
+            return sum;
+        }
+
         public ulong Used { get { return Total > Available ? Total - Available : 0; } }
         public double Pressure { get { return Total == 0 ? 0 : (double)Used / Total; } }
         public ulong Other

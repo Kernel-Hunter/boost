@@ -492,6 +492,8 @@ namespace Boost
             var o = new Reclaim.Outcome { Freed = 803L << 20, Asked = 38 };
             Check.Equal("Freed 803 MB from 38 idle processes.", Engine.Freed(o, null));
             Check.Equal("Freed 803 MB from 38 idle processes. Windows' caches gave back 120 MB.", Engine.Freed(o, 120));
+            Check.Equal("Freed 803 MB from 38 idle processes. Emptied 2.00 GB of memory cache.", Engine.Freed(o, 120, 2UL << 30));
+            Check.True(Engine.Freed(o, Caches.Refused, 5).EndsWith("left alone, because that was not allowed."), "refused, and still said it emptied");
             Check.True(Engine.Freed(o, Caches.Refused).EndsWith("left alone, because that was not allowed."), "refused");
             Check.True(Engine.Freed(o, Caches.Failed).EndsWith("could not be cleared."), "failed");
             Check.Equal("There was little sitting idle to give back.", Engine.Freed(new Reclaim.Outcome { Freed = -5L << 20, Asked = 3 }, null));
@@ -1111,9 +1113,32 @@ namespace Boost
         static void AdministratorsOnly()
         {
             bool may = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
-            int got = Caches.Clear();
+            int got = Caches.Clear(true, false);
             Console.WriteLine("        " + (may ? "as an administrator: " : "as somebody else: ") + got);
             Check.True(may ? got >= 0 : got == Caches.Refused, may + ": " + got);
+        }
+
+        [Test("The memory cache is emptied when that is asked for, and the reading still adds up")]
+        static void EmptyMemoryCache()
+        {
+            var meter = new Meter();
+            ulong before = meter.Read(Processes.Snapshot()).Cached;
+            int got = Caches.Clear(false, true);
+            if (got == Caches.Refused) return;
+            Check.True(got >= 0, "said " + got);
+            MemoryStats m = meter.Read(Processes.Snapshot());
+            Console.WriteLine("        cache " + Format.Bytes(before) + ", then " + Format.Bytes(m.Cached) + "; Windows " + m.KernelParts);
+            Check.True(m.Cached < before / 2, "the cache stayed");
+            Check.True(m.Kernel > 0 && m.Kernel < m.Used, "Windows");
+        }
+
+        [Test("A figure larger than the memory in use is not shown as Windows'")]
+        static void Impossible()
+        {
+            Check.Equal(6UL, MemoryStats.Holds(10, 1, 2, 3));
+            Check.Equal(4UL, MemoryStats.Holds(10, 1, 60, 3));
+            Check.Equal(1UL, MemoryStats.Holds(10, 1, 60, ulong.MaxValue));
+            Check.Equal(0UL, MemoryStats.Holds(0, 1, 2, 3));
         }
 
         [Test("Neither itself nor a protected process can be acted on")]
