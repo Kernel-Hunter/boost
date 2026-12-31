@@ -338,3 +338,5 @@ GPL-3.0. See [LICENSE](LICENSE).
 Built by <a href="https://github.com/Kernel-Hunter">Karim Masmoudi</a>. If Boost is useful to you, please tell a friend who could use it.<br>
 A star helps other people find it too. Thank you.
 </div>
+
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
