@@ -260,6 +260,22 @@ namespace Boost
             return found;
         }
 
+        /// <summary>
+        /// Whose window lies on top, not counting this program's own: to press its button
+        /// somebody has just put Boost in front of what they are really working in.
+        /// </summary>
+        public static int InFront(Dictionary<int, List<IntPtr>> windows, int self)
+        {
+            int front = 0;
+            Native.EnumWindows((window, _) =>       // from the top down
+            {
+                if (Native.IsIconic(window)) return true;
+                front = windows.FirstOrDefault(w => w.Key != self && w.Value.Contains(window)).Key;
+                return front == 0;
+            }, IntPtr.Zero);
+            return front;
+        }
+
         private static string ClassOf(IntPtr window)
         {
             var name = new StringBuilder(256);
@@ -477,6 +493,7 @@ namespace Boost
             m.LowSignal = Native.QueryMemoryResourceNotification(low, out signal) && signal;
             if (query != IntPtr.Zero) Native.PdhCollectQueryData(query);
             m.Cached = Value("Standby Cache Normal Priority Bytes") + Value("Standby Cache Reserve Bytes") + Value("Standby Cache Core Bytes") + Value("Modified Page List Bytes");
+            m.Modified = Value("Modified Page List Bytes");
             m.Free = Value("Free & Zero Page List Bytes");
             m.Kernel = Value("Pool Nonpaged Bytes") + Value("Pool Paged Resident Bytes") + Value("System Driver Resident Bytes");
             foreach (Proc p in all) if (p.Name == "Memory Compression") m.Compressed += p.WorkingSet; else m.App += p.Private;
@@ -545,34 +562,49 @@ namespace Boost
     ///
     /// The well-known tools call EmptyWorkingSet on every process at once. The number
     /// drops, everything is then read back, and the PC is slower for it. This asks only
-    /// apps that sat idle while it watched, never the one in front, one at a time, and
-    /// stops as soon as Windows starts writing to the page file: paging is the failure,
-    /// not a price worth paying for a nicer number.
+    /// apps that sat idle while it watched, never the one in front and never a kept one.
+    /// It goes one at a time and waits for Windows to squeeze what came back, because all
+    /// at once is more than it can squeeze and the rest goes to the disk. And it stops as
+    /// soon as the page file grows: paging is the failure, not a price worth paying for a
+    /// nicer number.
     /// </summary>
     public static class Reclaim
     {
         public sealed class Outcome { public long Freed; public int Asked; public bool StoppedOnPaging; }
         public const ulong PagingLimit = 32 * 1048576;
-        private const ulong Worthwhile = 20 * 1048576;
+        private const ulong Worthwhile = 20 * 1048576, Backlog = 64 * 1048576;
+        /// <summary>Milliseconds to wait for Windows, all in all.</summary>
+        private const int Patience = 15000;
 
-        /// <summary>Pure, so the rule can be tested: who was idle between two readings.</summary>
-        public static List<Proc> Idle(List<Proc> before, List<Proc> after, string front)
+        /// <summary>Pure, so the rule can be tested: who was idle between two readings, and may be asked.</summary>
+        public static List<Proc> Idle(List<Proc> before, List<Proc> after, HashSet<ProcessKey> leave)
         {
             Dictionary<ProcessKey, long> cpu = before.ToDictionary(p => p.Key, p => p.Cpu);
-            return after.Where(p => p.Mine && !p.Suspended && p.Private >= Worthwhile && !Guard.IsProtected(p.Path) && !Guard.IsSystemPath(p.Path)
-                && !string.Equals(p.Path, front, StringComparison.OrdinalIgnoreCase) && cpu.ContainsKey(p.Key) && p.Cpu - cpu[p.Key] <= 160000)   // 16 ms, one tick
+            return after.Where(p => p.Mine && !p.Suspended && p.Private >= Worthwhile && p.Path.Length > 0 && !Guard.IsProtected(p.Path) && !Guard.IsSystemPath(p.Path)
+                && !leave.Contains(p.Key) && cpu.ContainsKey(p.Key) && p.Cpu - cpu[p.Key] <= 160000)   // 16 ms, one tick
                 .OrderByDescending(p => p.Private).ToList();
+        }
+
+        /// <summary>The app in front and the ones on the Keep list, each with all its helpers, whatever those are called.</summary>
+        public static HashSet<ProcessKey> Leave(List<Proc> all, Dictionary<int, List<IntPtr>> windows, int front, HashSet<string> keep)
+        {
+            Dictionary<int, string> paths = all.ToDictionary(p => p.Pid, p => p.Path);
+            return new HashSet<ProcessKey>(AppList.Build(all, windows, new Dictionary<ProcessKey, double>(), path => path)
+                .Where(i => keep.Contains(i.Id) || i.Members.Any(k => k.Pid == front || keep.Contains(paths[k.Pid]))).SelectMany(i => i.Members));
         }
 
         public static Outcome Run(Func<MemoryStats> read, Func<List<Proc>> idle, Func<ProcessKey, bool> trim, Action<int> wait)
         {
             var o = new Outcome();
             MemoryStats before = read();
+            int waited = 0;
             foreach (Proc p in idle())
             {
                 if (trim(p.Key)) o.Asked++;
-                wait(60);
-                if (read().PageFileUsed <= before.PageFileUsed + PagingLimit) continue;
+                MemoryStats now;
+                do { wait(60); waited += 60; now = read(); }
+                while (now.Modified > before.Modified + Backlog && now.PageFileUsed <= before.PageFileUsed + PagingLimit && waited < Patience);
+                if (now.PageFileUsed <= before.PageFileUsed + PagingLimit) continue;
                 o.StoppedOnPaging = true;
                 break;
             }
@@ -582,18 +614,90 @@ namespace Boost
             return o;
         }
 
-        public static Outcome Run(Meter meter)
+        public static Outcome Run(Meter meter, HashSet<string> keep)
         {
             return Run(() => meter.Read(new List<Proc>()), () =>
             {
-                int pid;
-                Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out pid);
                 List<Proc> before = Processes.Snapshot();
                 Thread.Sleep(1500);
                 List<Proc> after = Processes.Snapshot();
-                Proc front = after.FirstOrDefault(p => p.Pid == pid);
-                return Idle(before, after, front == null ? null : front.Path);
+                Dictionary<int, List<IntPtr>> windows = Processes.Windows();
+                int self;
+                using (Process me = Process.GetCurrentProcess()) self = me.Id;
+                return Idle(before, after, Leave(after, windows, Processes.InFront(windows, self), keep));
             }, Processes.Trim, Thread.Sleep);
+        }
+    }
+
+    /// <summary>
+    /// The part of Free Memory that only an administrator may ask for, and off until
+    /// somebody turns it on. Windows asks each time, starts a second copy of Boost, and
+    /// that copy does the three things below and ends. It is told nothing and reads
+    /// nothing, so there is nothing to talk it into.
+    ///
+    /// Two things other tools offer are left out. Emptying every program at once hits the
+    /// one in use as well. And throwing away all that Windows keeps ready frees nothing,
+    /// because that memory already counts as available; it only makes the PC read
+    /// everything from the disk again.
+    /// </summary>
+    public static class Caches
+    {
+        public const string Argument = "--clear-caches";
+        public const int Refused = -5, Failed = -1;
+
+        /// <summary>Megabytes given back, or one of the two above.</summary>
+        public static int Clear()
+        {
+            if (!Allow("SeIncreaseQuotaPrivilege") || !Allow("SeProfileSingleProcessPrivilege")) return Refused;
+            ulong before = Available();
+            // The file cache lets go of what it holds. Windows keeps it at hand until something else needs the room.
+            bool ok = Native.SetSystemFileCacheSize(new IntPtr(-1), new IntPtr(-1), 0);
+            IntPtr buffer = Marshal.AllocHGlobal(24);
+            try
+            {
+                // What Windows itself gave the lowest priority, and would have thrown away first.
+                Marshal.WriteInt32(buffer, 5);
+                ok &= Native.NtSetSystemInformation(80, buffer, 4) == 0;
+                // Pages that are the same in several places are kept once. Windows does this by itself
+                // now and then, and some editions never, so a no is not a failure.
+                for (int i = 0; i < 24; i += 8) Marshal.WriteInt64(buffer, i, 0);
+                Native.NtSetSystemInformation(130, buffer, 24);
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+            if (!ok) return Failed;
+            Thread.Sleep(1000);
+            ulong after = Available();
+            return after > before ? (int)((after - before) / 1048576) : 0;
+        }
+
+        /// <summary>Lets Windows ask, and waits for the copy to end.</summary>
+        public static int Ask(string program)
+        {
+            try
+            {
+                using (Process p = Process.Start(new ProcessStartInfo(program, Argument) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden }))
+                    return p == null || !p.WaitForExit(60000) ? Failed : p.ExitCode;
+            }
+            catch (System.ComponentModel.Win32Exception) { return Refused; }        // the answer was no
+        }
+
+        private static bool Allow(string name)
+        {
+            IntPtr token;
+            if (!Native.OpenProcessToken(Native.GetCurrentProcess(), 0x28, out token)) return false;
+            try
+            {
+                var p = new Native.Privilege { Count = 1, Attributes = 2 };
+                // It says yes even when it gave nothing, and only the error tells.
+                return Native.LookupPrivilegeValue(null, name, out p.Id) && Native.AdjustTokenPrivileges(token, false, ref p, 0, IntPtr.Zero, IntPtr.Zero) && Marshal.GetLastWin32Error() == 0;
+            }
+            finally { Native.CloseHandle(token); }
+        }
+
+        private static ulong Available()
+        {
+            Native.PerformanceInformation info;
+            return Native.K32GetPerformanceInfo(out info, Marshal.SizeOf(typeof(Native.PerformanceInformation))) ? info.PhysicalAvailable.ToUInt64() * info.PageSize.ToUInt64() : 0;
         }
     }
 
@@ -677,8 +781,19 @@ namespace Boost
     /// <summary>What "Installed apps" lists, read from the same place, and the maker's own uninstaller.</summary>
     public sealed class Installed
     {
-        public string Name, Publisher, Command, Id;
+        public string Name, Publisher, Command, Id, Icon;
         public ulong Bytes;
+
+        /// <summary>"C:\App\app.exe,0" names a file and which of its pictures. Null unless it is a whole path.</summary>
+        public static string IconFile(string said)
+        {
+            if (string.IsNullOrWhiteSpace(said)) return null;
+            int comma = said.LastIndexOf(',');
+            int number;
+            string path = (comma > 2 && int.TryParse(said.Substring(comma + 1).Trim(), out number) ? said.Substring(0, comma) : said).Trim().Trim('"');
+            // Never over the network: asking a server that is gone takes half a minute.
+            return path.Length > 3 && path[1] == ':' && path[2] == '\\' && path.IndexOfAny(System.IO.Path.GetInvalidPathChars()) < 0 ? path : null;
+        }
 
         /// <summary>
         /// The size is whatever the maker wrote there. Acrobat has been seen claiming
@@ -715,7 +830,7 @@ namespace Boost
                                 // Parts and updates of other programs are hidden there too.
                                 if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(command) || Equals(key.GetValue("SystemComponent"), 1) || key.GetValue("ParentKeyName") != null) continue;
                                 object kb = key.GetValue("EstimatedSize");
-                                found[name] = new Installed { Id = id, Name = name.Trim(), Publisher = key.GetValue("Publisher") as string ?? "", Command = command, Bytes = kb is int ? Believable((ulong)(uint)(int)kb * 1024, used) : 0 };
+                                found[name] = new Installed { Id = id, Name = name.Trim(), Publisher = key.GetValue("Publisher") as string ?? "", Command = command, Icon = IconFile(key.GetValue("DisplayIcon") as string), Bytes = kb is int ? Believable((ulong)(uint)(int)kb * 1024, used) : 0 };
                             }
                     }
             return found.Values.OrderByDescending(a => a.Bytes).ThenBy(a => a.Name).ToList();

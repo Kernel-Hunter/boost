@@ -14,6 +14,7 @@ namespace Boost
         public const uint QueryLimited = 0x1000, QueryInfo = 0x400, VmRead = 0x10, Terminate = 1, SuspendResume = 0x800, SetQuota = 0x100, Synchronize = 0x100000;
 
         [DllImport("ntdll.dll")] public static extern int NtQuerySystemInformation(int kind, IntPtr buffer, int length, out int needed);
+        [DllImport("ntdll.dll")] public static extern int NtSetSystemInformation(int kind, IntPtr buffer, int length);
         [DllImport("ntdll.dll")] public static extern int NtQueryInformationProcess(IntPtr process, int kind, IntPtr buffer, int length, out int needed);
         [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr process);
         [DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr process);
@@ -27,6 +28,8 @@ namespace Boost
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
         [DllImport("kernel32.dll")] public static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, IntPtr size, out IntPtr read);
         [DllImport("kernel32.dll")] public static extern bool K32EmptyWorkingSet(IntPtr process);
+        [DllImport("kernel32.dll")] public static extern bool SetSystemFileCacheSize(IntPtr least, IntPtr most, int flags);
+        [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
         [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr p);
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CommandLineToArgvW(string line, out int count);
 
@@ -53,6 +56,9 @@ namespace Boost
         [DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(IntPtr handler, bool add);
 
         [DllImport("advapi32.dll")] public static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] public static extern bool LookupPrivilegeValue(string machine, string name, out long id);
+        [StructLayout(LayoutKind.Sequential, Pack = 4)] public struct Privilege { public int Count; public long Id; public int Attributes; }
+        [DllImport("advapi32.dll", SetLastError = true)] public static extern bool AdjustTokenPrivileges(IntPtr token, bool none, ref Privilege wanted, int size, IntPtr was, IntPtr wasSize);
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr OpenSCManager(string machine, string database, uint access);
         [DllImport("advapi32.dll")] public static extern bool CloseServiceHandle(IntPtr h);
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -65,7 +71,7 @@ namespace Boost
         [DllImport("user32.dll")] public static extern int GetWindowTextLength(IntPtr window);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr window, StringBuilder name, int size);
         [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr window, out int pid);
-        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
         [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, int message, IntPtr w, IntPtr l);
