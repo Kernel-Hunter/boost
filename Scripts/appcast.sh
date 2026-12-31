@@ -53,18 +53,18 @@ echo "reading release $TAG…"
 curl -fsSL "https://api.github.com/repos/$REPO/releases/tags/$TAG" -o "$WORK/release.json" \
   || { echo "No published release $TAG on GitHub yet." >&2; exit 1; }
 
-# The release notes carry a line "SHA-256: `<hash>`", written by release.yml
+# The release notes carry a line "`Boost.zip` SHA-256: `<hash>`", written by release.yml
 # from the zip it built. Checking against it means the file signed here is the
 # one CI built, not whatever a redirect or a cache happened to hand back.
 read -r EXPECTED PUBLISHED < <(python3 -I - "$WORK/release.json" <<'PY'
 import json, re, sys
 release = json.load(open(sys.argv[1]))
-match = re.search(r"SHA-256:\s*`([0-9a-f]{64})`", release.get("body") or "")
+match = re.search(r"`Boost\.zip` SHA-256:\s*`([0-9a-f]{64})`", release.get("body") or "")
 print(match.group(1) if match else "-", release.get("published_at") or "-")
 PY
 )
 if [ "$EXPECTED" = "-" ]; then
-  echo "The notes for $TAG have no SHA-256 line. Was it published by release.yml?" >&2
+  echo "The notes for $TAG have no SHA-256 line for Boost.zip. Was it published by release.yml?" >&2
   exit 1
 fi
 
