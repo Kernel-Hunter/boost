@@ -1,4 +1,5 @@
 import Foundation
+import Sparkle
 import Testing
 @testable import BoostKit
 
@@ -92,5 +93,44 @@ struct UpdateNoticeTests {
         #expect(Updates.tellsOfDownload(inBackground: true, byItself: true))
         #expect(!Updates.tellsOfDownload(inBackground: false, byItself: true))
         #expect(!Updates.tellsOfDownload(inBackground: true, byItself: false))
+    }
+}
+
+/// Who gets updates that install by themselves, asked of Sparkle itself with an
+/// app made for the test. Only a choice somebody made may count as "off".
+@Suite("Updates that install by themselves, for people who had Boost before")
+@MainActor
+struct UpdateDefaultTests {
+    /// The answer for an app with this Info.plist and this stored choice.
+    private func installs(byDefault: Bool, chosen: Bool?) throws -> (answer: Bool, stored: Bool) {
+        let id = "boost.tests.sparkle.\(UUID().uuidString)"
+        let app = FileManager.default.temporaryDirectory.appendingPathComponent("\(id).app")
+        let contents = app.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: app) }
+        var info: [String: Any] = ["CFBundleIdentifier": id, "CFBundleName": "Test", "CFBundleVersion": "1", "CFBundlePackageType": "APPL",
+                                   "SUEnableAutomaticChecks": true, "SUAllowsAutomaticUpdates": true]
+        if byDefault { info["SUAutomaticallyUpdate"] = true }
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+        let store = try #require(UserDefaults(suiteName: id)), bundle = try #require(Bundle(url: app))
+        defer { store.removePersistentDomain(forName: id) }
+        if let chosen { store.set(chosen, forKey: Updates.installsKey) }
+        let updater = SPUUpdater(hostBundle: bundle, applicationBundle: bundle,
+                                 userDriver: SPUStandardUserDriver(hostBundle: bundle, delegate: nil), delegate: nil)
+        let answer = updater.automaticallyDownloadsUpdates
+        return (answer, store.object(forKey: Updates.installsKey) != nil)
+    }
+
+    @Test("Off only because it was the default is not a choice: nothing is stored, and the new default counts")
+    func untouched() throws {
+        let before = try installs(byDefault: false, chosen: nil), after = try installs(byDefault: true, chosen: nil)
+        #expect(!before.answer && !before.stored)
+        #expect(after.answer && !after.stored)
+    }
+
+    @Test("Somebody who turned it off keeps it off, and on stays on")
+    func chosen() throws {
+        #expect(try !installs(byDefault: true, chosen: false).answer)
+        #expect(try installs(byDefault: false, chosen: true).answer)
     }
 }
