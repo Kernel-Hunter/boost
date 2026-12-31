@@ -101,6 +101,8 @@ namespace Boost
             try
             {
                 Release r = await Task.Run(() => Release.Read(Encoding.UTF8.GetString(Get(feed, 100000))));
+                // Somebody pressed Update meanwhile. What is being fetched is not to be forgotten under it.
+                if (News == News.Downloading) return;
                 Checked = DateTime.UtcNow;
                 Problem = null;
                 if (r == null || r.Version <= current) Forget();
@@ -114,6 +116,7 @@ namespace Boost
             catch (IOException) { Problem = "The update server could not be reached."; }
             catch (FormatException) { Problem = "The answer of the update server could not be read."; }
             finally { Checking = false; }
+            if (News == News.Downloading) return;
             if (found != null && !ready)
             {
                 bool again = !found.Version.Equals(failedVersion) || UpdateRules.TriesAgain(failed, DateTime.UtcNow);
