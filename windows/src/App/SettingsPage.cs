@@ -68,6 +68,7 @@ namespace Boost
                 Switch("Open Boost with Ctrl+Alt+B", "From anywhere.", engine.Settings.On("hotkey"), on => { engine.Settings.Set("hotkey", on); HotkeyChanged(); }),
                 Switch("Show what belongs to Windows", "In the list on the Memory screen. It cannot be closed from there.", engine.Settings.On("showSystem"), on => engine.Settings.Set("showSystem", on)),
                 Switch("Show what Boost Pro adds", "Its screens appear in the sidebar with a lock.", engine.Settings.Get("pro", "1") == "1", on => { engine.Settings.Set("pro", on); Build(); }),
+                Switch("Report faults by itself", "After a crash, a freeze or a figure that cannot be true, sends what broke, the version, your Windows version, and how much memory and how many processors this PC has. Never your name, files or apps.", engine.Reporting, on => engine.Reporting = on),
                 UI.Rule(),
                 Line("Quit Boost", "Closing the window keeps it by the clock. Quitting resumes everything it paused.", UI.Pill(Sign.Power, "Quit", Program.Quit)),
             };

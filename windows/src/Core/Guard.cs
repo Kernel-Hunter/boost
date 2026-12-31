@@ -95,6 +95,21 @@ namespace Boost
             return sum;
         }
 
+        /// <summary>
+        /// What in this reading cannot be true, with the figures, or null. Generous, because
+        /// the parts are read a moment apart: an app can end in between.
+        /// </summary>
+        public string Odd(ulong kernelSaid)
+        {
+            if (Total == 0) return null;
+            string what = Available > Total ? "More available than there is" : kernelSaid > Kernel + Total / 50 ? "Windows' own memory"
+                : App + Kernel + Compressed + Cached + Free > Total + Total / 4 ? "The parts are more than the whole" : null;
+            return what == null ? null : what + ". Total " + Format.Bytes(Total) + ", available " + Format.Bytes(Available) + ", apps " + Format.Bytes(App) + ", compressed " + Format.Bytes(Compressed)
+                + ", cached " + Format.Bytes(Cached) + ", free " + Format.Bytes(Free) + ", Windows: " + KernelParts;
+        }
+        /// <summary>As Odd found it when this was read.</summary>
+        public string Impossible;
+
         public ulong Used { get { return Total > Available ? Total - Available : 0; } }
         public double Pressure { get { return Total == 0 ? 0 : (double)Used / Total; } }
         public ulong Other
