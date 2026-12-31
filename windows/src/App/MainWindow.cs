@@ -273,11 +273,13 @@ namespace Boost
             {
                 if (v.ScrollableHeight <= 0) return;
                 e.Handled = true;
-                // While it still glides, the next step counts from where it is going.
-                bool gliding = Look.Moves && (DateTime.UtcNow - last).TotalSeconds < 0.25;
-                to = Math.Max(0, Math.Min(v.ScrollableHeight, (gliding ? to : v.VerticalOffset) + WheelStep(e.Delta, SystemParameters.WheelScrollLines, v.ViewportHeight)));
+                // The next step counts from where the last one is going. It is not there yet,
+                // gliding or not: without a glide it gets there when the window is next drawn.
+                bool going = (DateTime.UtcNow - last).TotalSeconds < 0.25;
+                last = DateTime.UtcNow;
+                to = Math.Max(0, Math.Min(v.ScrollableHeight, (going ? to : v.VerticalOffset) + WheelStep(e.Delta, SystemParameters.WheelScrollLines, v.ViewportHeight)));
                 // A wheel turns in notches and wants a glide. A touchpad sends many small steps, which are one already.
-                if (Look.Moves && Math.Abs(e.Delta) >= 120) { last = DateTime.UtcNow; v.SetValue(OffsetProperty, v.VerticalOffset); UI.Glide(v, OffsetProperty, to, 0.25); }
+                if (Look.Moves && Math.Abs(e.Delta) >= 120) { v.SetValue(OffsetProperty, v.VerticalOffset); UI.Glide(v, OffsetProperty, to, 0.25); }
                 else { v.BeginAnimation(OffsetProperty, null); v.ScrollToVerticalOffset(to); }
             };
             // Or the whole window is dragged along at the end of a list.

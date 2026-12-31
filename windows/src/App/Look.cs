@@ -47,10 +47,10 @@ namespace Boost
         public static ThemeColors Theme = Themes[0];
         public static string Accent = "Mint";
         public static bool Dark = true, Matte, Simple;
-        /// <summary>For pictures and tests: everything is where it ends up at once.</summary>
-        public static bool Still;
+        /// <summary>For pictures and tests: true, and everything is where it ends up at once. Null asks Windows.</summary>
+        public static bool? Still;
         /// <summary>Whether things may move. Windows has a switch for people whom that bothers.</summary>
-        public static bool Moves { get { return !Still && SystemParameters.ClientAreaAnimation; } }
+        public static bool Moves { get { return Still.HasValue ? !Still.Value : SystemParameters.ClientAreaAnimation; } }
 
         private static Color C(double r, double g, double b) { return Color.FromRgb(B(r), B(g), B(b)); }
         public static Color Hex(int v) { return Color.FromRgb((byte)(v >> 16), (byte)(v >> 8), (byte)v); }
