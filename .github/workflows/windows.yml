@@ -13,7 +13,12 @@ permissions:
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The first is of the generation of Windows 10, the second of Windows 11.
+        os: [windows-2022, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +37,7 @@ jobs:
 
       # So that a change can be tried without building it.
       - uses: actions/upload-artifact@v4
+        if: matrix.os == 'windows-latest'
         with:
           name: Boost-Windows
           path: windows/build/Boost.exe
