@@ -86,8 +86,9 @@ that very version. The key is not on GitHub, so somebody who gets into the GitHu
 can neither ship a program of their own nor bring back an old version. If Windows does not
 start the new version, the old one is put back.
 
-The other connection Boost makes is a fault report, described in [SECURITY.md](../SECURITY.md). The request says which version of Boost asks, and
-nothing about you or the PC.
+The request says which version of Boost asks, and
+nothing about you or the PC. The only other connection is a fault report, which you can
+turn off: see [SECURITY.md](../SECURITY.md).
 
 **Pause.** Windows does not resume what a program has suspended when that program
 ends. So Boost writes down what it is about to pause, and a second copy of it waits
