@@ -1,0 +1,53 @@
+name: Windows release
+
+# Pushing a tag like windows-v0.2.0 builds Boost.exe and publishes it. It has numbers of its
+# own, because the Mac app and this one do not change together. Nobody is offered the new
+# version as an update before windows/offer.sh has signed it on the maintainer's Mac.
+on:
+  push:
+    tags: ['windows-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tag and the program must not be able to disagree about the version.
+      - name: Check the tag matches the app
+        shell: powershell
+        run: |
+          $tag = $env:GITHUB_REF_NAME -replace '^windows-v', ''
+          $app = [regex]::Match((Get-Content -Raw windows/src/App/Program.cs), 'const string Version = "([^"]+)"').Groups[1].Value
+          if ($tag -ne $app) { throw "The tag says $tag, windows/src/App/Program.cs says $app. Change Version there to match the tag." }
+
+      - name: Test
+        shell: powershell
+        run: ./windows/test.ps1
+
+      - name: Build
+        shell: powershell
+        run: ./windows/build.ps1
+
+      # Not "latest": links to the latest release are for the Mac app.
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#windows-v}"
+          SHA="$(sha256sum windows/build/Boost.exe | cut -d' ' -f1)"
+          cat > notes.md <<EOF
+          Boost for Windows 10 and 11. Download \`Boost.exe\` below, put it where it may stay,
+          and open it. There is no installer.
+
+          It is not signed for Windows, so SmartScreen warns the first time: choose *More info*,
+          then *Run anyway*. Already have it? It updates by itself.
+
+          SHA-256: \`$SHA\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" windows/build/Boost.exe --title "Boost for Windows $VERSION" --notes-file notes.md --latest=false

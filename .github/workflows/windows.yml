@@ -4,9 +4,9 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', 'docs/windows-update.txt', '.github/workflows/windows.yml']
   pull_request:
-    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', 'docs/windows-update.txt', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
@@ -21,6 +21,9 @@ jobs:
       # Windows PowerShell and not pwsh: it is the one every PC has.
       - name: Test
         shell: powershell
+        env:
+          # Checks the newest update of the Mac app with the built-in key, which takes a download.
+          BOOST_NETWORK: 1
         run: ./windows/test.ps1
 
       - name: Build
@@ -32,3 +35,19 @@ jobs:
         with:
           name: Boost-Windows
           path: windows/build/Boost.exe
+
+  # What offers a release runs on the maintainer's Mac, so it is tried on a Mac.
+  offer:
+    needs: test
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Boost-Windows
+          path: built
+      - name: Get Sparkle's sign_update
+        run: swift package resolve
+      - name: Try windows/offer.sh
+        run: bash windows/tests/offer.sh built/Boost.exe
