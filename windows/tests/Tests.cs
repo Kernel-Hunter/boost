@@ -24,6 +24,7 @@ namespace Boost
             // Copies of this program stand in for a leftover server, see LiveTests.
             if (args.Length > 0 && args[0] == "--sleep") { Thread.Sleep(60000); return 0; }
             if (args.Length > 0 && args[0] == "--remember") return LiveTests.Remember();
+            if (args.Length > 0 && args[0] == "--updated") return UpdateTests.Started(args);
             if (args.Length > 0 && args[0] == "--watchdog") return Program.Main(args);
             if (args.Length == 1 && args[0].StartsWith("--window")) { UiTests.Sta(() => EngineTests.ShowWindow(args[0])); return 0; }
             if (args.Length == 2 && args[0] == "--hold") { EngineTests.Hold(args[1]); return 0; }
@@ -33,6 +34,7 @@ namespace Boost
             string data = Path.Combine(Path.GetTempPath(), "boost-data-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(data);
             Environment.SetEnvironmentVariable("BOOST_DATA", data);
+            if (!IsApart(data)) { Console.WriteLine("Stopped: these tests would write into the real settings of Boost."); return 1; }
             var wanted = args.Length == 0 ? null : args[0];
             int failed = 0, run = 0;
             Stopwatch took = Stopwatch.StartNew();
@@ -55,6 +57,14 @@ namespace Boost
             // Nothing run is a failure too: a typo in a name must not look like success.
             return failed == 0 && run > 0 ? 0 : 1;
         }
+
+        /// <summary>
+        /// Program decides where its data lies as soon as anything needs one of its fields, and a
+        /// method that names one needs it before its first line runs. So this is a method of its
+        /// own, and Main must not name any: it once did, and the tests wrote into real settings.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool IsApart(string data) { return Program.Data == data; }
     }
 
     public static class Check

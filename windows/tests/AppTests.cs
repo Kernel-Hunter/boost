@@ -327,7 +327,11 @@ namespace Boost
             EngineTests.Listed("--sleep", (engine, item, key, process, said) =>
             {
                 Check.Equal(Category.Background, item.Category);
+                engine.Updates.Pretend(News.Ready, new Version(9, 0, 0));
+                Check.True(engine.Updates.IsQuiet, "an update would never install by itself");
                 engine.Pause(new[] { item });
+                // Restarting would wake it.
+                Check.True(!engine.Updates.IsQuiet, "an update would restart Boost and wake what is paused");
                 Check.True(engine.IsPaused(item) && LiveTests.Until(() => EngineTests.Asleep(key)), "not paused: " + string.Join("; ", said));
                 Check.Same(new[] { key }, Lease.Read(Program.LeaseFile));
                 // Windows counts pauses. A second one would need a second resume.
@@ -489,7 +493,7 @@ namespace Boost
     public static class PressSettingsTests
     {
         [Test("Everything in the other settings can be pressed")]
-        static void Others() { UiTests.PressAll(50, "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about"); }
+        static void Others() { UiTests.PressAll(60, "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about", "settings-updates"); }
     }
 
     /// <summary>The screens, with made-up figures and off the screen.</summary>
@@ -525,7 +529,7 @@ namespace Boost
         }
         private static void Settle(Window w) { Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { })); w.UpdateLayout(); }
 
-        private static readonly string[] Screens = { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "disk-pro|docker", "pro|battery", "settings-general", "settings-look", "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about" };
+        private static readonly string[] Screens = { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "disk-pro|docker", "pro|battery", "settings-general", "settings-look", "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about", "settings-updates" };
         private static void Open(MainWindow w, string screen)
         {
             string[] at = screen.Split('-');
@@ -908,6 +912,42 @@ namespace Boost
                 ((Action)p.Tag)();
                 Check.True(MainWindow.Below((DependencyObject)p.Content).OfType<TextBlock>().Any(t => t.Text == "Out of room"), "did not follow");
                 p.Close();
+            });
+        }
+
+        [Test("An update is said in the window, in Settings and by the clock, and Later puts it away")]
+        static void UpdateShown()
+        {
+            Sta(() =>
+            {
+                Engine e = Pictures.Sample();
+                MainWindow w = Window(e);
+                Open(w, "settings-updates");
+                Window p = Tray.Panel(e, w);
+                p.Left = -9000;
+                p.ShowActivated = false;
+                p.Show();
+                Func<Window, string, bool> has = (where, name) => Buttons(where).Any(b => AutomationProperties.GetName(b) == name);
+                Action<News> now = news => { e.Updates.Pretend(news, new Version(2, 0, 0)); e.Touch(); ((Action)p.Tag)(); Settle(w); Settle(p); };
+                now(News.None);
+                Check.True(has(w, "Check Now") && !has(w, "Restart Now") && !has(p, "Restart Now") && !has(p, "Update"), "something without an update");
+                now(News.Available);
+                Check.True(!has(w, "Check Now") && has(p, "Update"), "available");
+                Check.Equal(2, Buttons(w).Count(b => AutomationProperties.GetName(b) == "Update"));
+                now(News.Downloading);
+                Check.True(!has(w, "Update") && !Buttons(w).Single(b => AutomationProperties.GetName(b) == "Check Now").IsEnabled, "downloading");
+                now(News.Ready);
+                Check.True(has(w, "Restart and Update") && has(w, "Restart Now") && has(p, "Restart Now"), "ready");
+                Press(Buttons(w).Single(b => AutomationProperties.GetName(b) == "Later"));
+                ((Action)p.Tag)();
+                Settle(w); Settle(p);
+                Check.True(!has(w, "Restart Now"), "the card stays");
+                Check.True(has(w, "Restart and Update") && has(p, "Restart Now"), "nowhere to find it again");
+                now(News.Updated);
+                Check.True(MainWindow.Below((DependencyObject)w.Content).OfType<TextBlock>().Any(t => t.IsVisible && t.Text == "Updated to 2.0.0"), "does not say so afterwards");
+                Check.True(!has(p, "Restart Now"), "still offered");
+                p.Close();
+                w.Close();
             });
         }
 
