@@ -584,6 +584,22 @@ namespace Boost
             });
         }
 
+        [Test("A cache of many small files is emptied, and the time it takes is shown")]
+        static void ManyFiles()
+        {
+            Home(home =>
+            {
+                const int folders = 300, each = 40;
+                System.Threading.Tasks.Parallel.For(0, folders, i => { for (int n = 0; n < each; n++) Put(home, @"AppData\Local\pip\Cache\" + i % 5 + "\\" + i + "\\" + n, 4096); });
+                Stopwatch watch = Stopwatch.StartNew();
+                CleanResult r = DiskScan.Clean(Row(home, "python"), home, Nobody, Now, Disk.Resolve);
+                Console.WriteLine("        (" + folders * each + " files in " + watch.ElapsedMilliseconds + " ms)");
+                Check.Equal(folders * each, r.Removed);
+                Check.Equal((ulong)(folders * each * 4096), r.Bytes);
+                Check.Equal(0, Directory.GetFileSystemEntries(Path.Combine(home, @"AppData\Local\pip\Cache")).Length);
+            });
+        }
+
         [Test("A whole cache folder that is really a link is not cleaned")]
         static void LinkedRoot()
         {
