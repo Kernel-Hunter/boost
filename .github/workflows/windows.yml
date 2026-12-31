@@ -4,9 +4,9 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths: ['windows/**', 'docs/images/icon.png', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', '.github/workflows/windows.yml']
   pull_request:
-    paths: ['windows/**', 'docs/images/icon.png', '.github/workflows/windows.yml']
+    paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', '.github/workflows/windows.yml']
 
 permissions:
   contents: read
