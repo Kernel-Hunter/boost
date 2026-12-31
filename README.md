@@ -16,7 +16,7 @@ Boost finds dev servers, MCP servers and coding agents that were left behind, an
 [![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 
-[**Download**](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
+[**Download**](https://kernel-hunter.github.io/boost/#install) &nbsp;·&nbsp;
 [Website](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [Features](#features) &nbsp;·&nbsp;
 [Guides](https://kernel-hunter.github.io/boost/guides/) &nbsp;·&nbsp;
@@ -33,6 +33,16 @@ brew install --cask kernel-hunter/boost/boost
 
 macOS 14 or later, Apple Silicon and Intel. Boost [updates itself](#updating) after that.
 No account, no tracking.
+
+### On Windows 10 and 11
+
+Download `Boost.exe` from the newest [Boost for Windows release](https://github.com/Kernel-Hunter/boost/releases?q=Boost+for+Windows&expanded=true),
+put it in a folder where it can stay, and open it. There is no installer. It updates itself too.
+
+It is not signed for Windows, so SmartScreen warns the first time. Choose **More info**, then **Run anyway**.
+
+This is the first Windows release. It has Memory, Left Running and Disk Space, but not everything the
+Mac app has, and it has been used on Windows 11 more than on Windows 10. [What it does and what is missing](windows/README.md).
 
 ## See it
 

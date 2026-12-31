@@ -22,12 +22,16 @@
 <link rel="apple-touch-icon" href="assets/img/icon.png">
 <link rel="preload" href="assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/base.css?v=2">
-<link rel="stylesheet" href="assets/css/home.css?v=4">
-<script>document.documentElement.classList.add('js');</script>
+<link rel="stylesheet" href="assets/css/home.css?v=5">
+<script>(function (d, n) {
+  d.classList.add('js');
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  d.dataset.os = /Windows NT/.test(n.userAgent) ? 'windows' : /Macintosh/.test(n.userAgent) && !(n.maxTouchPoints > 1) ? 'mac' : 'other';
+})(document.documentElement, navigator);</script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Boost","alternateName":"Boost for Mac","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14 or later","description":"A free, open source Mac app that shows what is using your memory and why your Mac is slow, keeps a week of history, pauses idle apps, finds developer tools left running, and maps caches, projects, large files, AI models and apps by size.","url":"https://kernel-hunter.github.io/boost/","downloadUrl":"https://github.com/Kernel-Hunter/boost/releases/latest","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Karim Masmoudi","url":"https://github.com/Kernel-Hunter"},"codeRepository":"https://github.com/Kernel-Hunter/boost"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Boost","alternateName":"Boost for Mac","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14 or later, Windows 10, Windows 11","description":"A free, open source Mac app that shows what is using your memory and why your Mac is slow, keeps a week of history, pauses idle apps, finds developer tools left running, and maps caches, projects, large files, AI models and apps by size.","url":"https://kernel-hunter.github.io/boost/","downloadUrl":"https://github.com/Kernel-Hunter/boost/releases/latest","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Karim Masmoudi","url":"https://github.com/Kernel-Hunter"},"codeRepository":"https://github.com/Kernel-Hunter/boost"}
 </script>
-<script src="assets/js/site.js?v=3" defer></script>
+<script src="assets/js/site.js?v=4" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -58,7 +62,7 @@
       <a href="guides/">Guides</a>
     </nav>
     <div class="dots" role="group" aria-label="Theme of this page"><button type="button" data-set-theme="silk" aria-pressed="true" aria-label="Silk" title="Silk"><i style="--dot:#62deae"></i></button><button type="button" data-set-theme="midnight" aria-pressed="false" aria-label="Midnight" title="Midnight"><i style="--dot:#62bcfa"></i></button><button type="button" data-set-theme="forest" aria-pressed="false" aria-label="Forest" title="Forest"><i style="--dot:#c9e65a"></i></button><button type="button" data-set-theme="plum" aria-pressed="false" aria-label="Plum" title="Plum"><i style="--dot:#fa90c1"></i></button><button type="button" data-set-theme="ember" aria-pressed="false" aria-label="Ember" title="Ember"><i style="--dot:#fac154"></i></button><button type="button" data-set-theme="graphite" aria-pressed="false" aria-label="Graphite" title="Graphite"><i style="--dot:#ff9079"></i></button></div>
-    <a class="btn btn-main" href="#install">Install</a>
+    <a class="btn btn-main" href="https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip" data-install>Install</a>
   </div></div>
 </header>
 
@@ -70,13 +74,14 @@
       <h1 id="hero-title">You closed the terminal. <span>It kept running.</span></h1>
       <p class="lede">Dev servers, MCP servers and coding agents can outlive the window that started them, and hold memory for days. Boost finds them. It also shows what else fills your memory and disk. Free and open source.</p>
       <div class="hero-actions">
+          <a class="btn btn-main" href="https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip" data-install data-long>Download for Mac</a>
           <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
             <code>brew install --cask kernel-hunter/boost/boost</code>
             <span class="copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-label>Copy</span></span>
           </button>
       </div>
-      <p class="hero-links"><a class="link" href="#install">No Homebrew? Other ways to install</a> <a class="link" href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">Read the source</a></p>
-      <p class="micro">macOS 14 or later, Apple Silicon and Intel. No account, no tracking.</p>
+      <p class="hero-links"><a class="link" href="#install">All ways to install</a> <a class="link" href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">Read the source</a></p>
+      <p class="micro">macOS 14 or later, Apple Silicon and Intel, or Windows 10 and 11. No account, no tracking.</p>
     </div>
 
     <div class="hero-pop">
@@ -473,8 +478,8 @@
 <section class="install" id="install" aria-labelledby="install-title">
   <div class="wrap install-grid">
     <div>
-      <h2 id="install-title">Free, and one line away.</h2>
-      <p class="lede">macOS 14 or later, Apple Silicon and Intel. After this, Boost updates itself.</p>
+      <h2 id="install-title">Free, and one click away.</h2>
+      <p class="lede">macOS 14 or later, Apple Silicon and Intel, or Windows 10 and 11. After this, Boost updates itself.</p>
       <ul class="install-links">
         <li><a class="link" href="https://github.com/Kernel-Hunter/boost" target="_blank" rel="noopener">GitHub</a></li>
         <li><a class="link" href="https://github.com/Kernel-Hunter/boost/releases/latest" target="_blank" rel="noopener">What's new</a></li>
@@ -482,17 +487,33 @@
       </ul>
     </div>
     <ul class="ways">
+      <li data-for="mac">
+        <h3>On your Mac</h3>
+        <a class="btn btn-main" href="https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip" data-get="mac">Download for Mac</a>
+        <p class="started" role="status"></p>
+        <ol>
+          <li>Open Boost.zip in your Downloads folder.</li>
+          <li>Drag Boost to Applications and open it. macOS stops it this first time, because Boost is not notarized by Apple.</li>
+          <li>Go to System Settings, Privacy &amp; Security, and click Open Anyway. On macOS 14, right-click the app and choose Open.</li>
+        </ol>
+      </li>
+      <li data-for="windows">
+        <h3>On Windows 10 and 11</h3>
+        <a class="btn btn-main" href="https://github.com/Kernel-Hunter/boost/releases/download/windows-v0.2.0/Boost.exe" data-get="windows">Download for Windows</a>
+        <p class="started" role="status"></p>
+        <ol>
+          <li>Move Boost.exe from Downloads to a folder where it can stay. There is no installer.</li>
+          <li>Open it. It is not signed for Windows, so SmartScreen warns the first time: choose More info, then Run anyway.</li>
+        </ol>
+        <p>The Windows version is new, and <a href="https://github.com/Kernel-Hunter/boost/tree/main/windows#readme" target="_blank" rel="noopener">not everything in the Mac app is there yet</a>.</p>
+      </li>
       <li>
         <h3>With Homebrew</h3>
-        <p>The simplest way. It also spares you the Gatekeeper warning.</p>
+        <p>For the Mac, in Terminal. It also spares you the Gatekeeper warning.</p>
         <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
             <code>brew install --cask kernel-hunter/boost/boost</code>
             <span class="copy"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span data-label>Copy</span></span>
           </button>
-      </li>
-      <li>
-        <h3>Download the app</h3>
-        <p>Get the zip from the <a href="https://github.com/Kernel-Hunter/boost/releases/latest" target="_blank" rel="noopener">latest release</a>. Boost is not notarized, because that needs a paid Apple Developer account, so macOS stops it the first time. On macOS 15 and later, open it once, then go to System Settings, Privacy &amp; Security, and click Open Anyway. On macOS 14, right-click the app and choose Open.</p>
       </li>
       <li>
         <h3>Build it yourself</h3>

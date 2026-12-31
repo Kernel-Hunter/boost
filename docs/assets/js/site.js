@@ -85,6 +85,30 @@
     });
   });
 
+  /* ---------------------------------------------------- install */
+  // One click downloads the newest Boost for this computer and shows what to do next.
+  const os = root.dataset.os, card = $(`.ways > [data-for="${os}"]`), section = $("#install");
+  const started = (li) => { $(".started", li).textContent = "Your download has started. When it is done:"; };
+  if (card) card.parentElement.prepend(card);
+  $$("[data-install]").forEach((a) => {
+    a.setAttribute("href", card ? $("[data-get]", card).href : "#install");
+    if (a.hasAttribute("data-long")) a.textContent = os === "windows" ? "Download for Windows" : os === "mac" ? "Download for Mac" : "How to install";
+    a.addEventListener("click", () => {
+      if (!card) return;
+      started(card);
+      section.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    });
+  });
+  $$("[data-get]").forEach((a) => a.addEventListener("click", () => started(a.closest("li"))));
+
+  // The feed that installed copies read, on this same site, names the newest Windows version.
+  if (section) fetch("windows-update.txt", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : "")).then((feed) => {
+    const found = feed.match(/^url=(https:\/\/github\.com\/Kernel-Hunter\/boost\/releases\/download\/windows-v[\d.]+\/Boost\.exe)\s*$/m);
+    if (!found) return;
+    $('[data-get="windows"]').href = found[1];
+    if (os === "windows") $$("[data-install]").forEach((a) => { a.href = found[1]; });
+  }).catch(() => {});
+
   /* ---------------------------------------------------- themes */
   const finishButtons = $$("[data-set-finish]");
   const finishNotes = { glass: "Frosted glass over folds of silk.", matte: "Solid surfaces and quieter colors, with no glass and no glow." };

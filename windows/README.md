@@ -122,7 +122,7 @@ It was written and tested on Windows 11. What nobody has tried:
 
 - **A real Windows 10 PC.** Everything it calls is in Windows 10, and the screens were
   drawn with Windows 10's fonts. That is not the same as running it.
-- An update from the real address, because there is no Windows release yet. It was tried
+- An update from the real address, because 0.2.0 is the first release. It was tried
   with two real builds, a key made for the test and a feed on the same PC.
 - The administrator part of Free Memory on a PC in use. Only a test has run it.
 - Emptying the Recycle Bin from Boost, because that would have emptied a real one.
