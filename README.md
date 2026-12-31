@@ -6,8 +6,8 @@
 
 <h1>Boost</h1>
 
-**A free, open source Mac app for memory and disk space.**<br>
-It shows what is really using your Mac, pauses apps instead of closing them, and finds what is safe to remove. It also finds dev servers, MCP servers and coding agents still running after you closed their terminal.
+**You closed the terminal. The servers it started may still be running.**<br>
+Boost finds dev servers, MCP servers and coding agents that were left behind, and shows the memory each one holds. It also shows what else fills your Mac's memory and disk. Free and open source.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
@@ -40,6 +40,14 @@ No account, no tracking.
 
 ## Features
 
+### Find what kept running
+
+<img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed" width="100%">
+
+- **Left Running** finds MCP servers, dev servers and coding agents that outlived their terminal, and the memory each one holds.
+- You see which project each one belongs to and how long it has been running. Nothing is chosen until you choose it.
+- Services run by launchd or `brew services` are never listed.
+
 ### Know why your Mac is slow
 
 <img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it and the biggest apps" width="100%">
@@ -58,14 +66,8 @@ No account, no tracking.
 - Old `node_modules`, build folders and virtualenvs in projects you have not touched for months.
 - Uninstall an app with its leftovers, and undo it.
 
-### Made for developers too
+<img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with their sizes" width="100%">
 
-<p>
-<img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed" width="49%">
-<img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with their sizes" width="49%">
-</p>
-
-- **Left Running** finds MCP servers, dev servers and coding agents that outlived their terminal, and the memory each one holds.
 - **AI Models** lists what Ollama, Hugging Face and LM Studio downloaded, and what removing each one frees.
 - Caches of Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright and Xcode.
 
@@ -160,7 +162,8 @@ delete or download by hand, and this works the same if you installed with
 Homebrew.
 
 Turn on "Install updates by itself" in Settings, Updates, and new versions go in
-while you are not using Boost. It comes back in the menu bar.
+while you are not using Boost. It comes back in the menu bar. If Boost is open, a card in
+the sidebar says when a version is ready, with a button to restart.
 
 If you have 1.4.1 or older, update once the old way (`brew upgrade --cask boost`,
 or download the new zip). After that the app does it.

@@ -104,6 +104,32 @@
   }));
 
   /* ---------------------------------------------------- menu bar panel */
+  // Left Running, in the hero.
+  const left = $("#left");
+  if (left) {
+    const rows = $$(".left-list li", left);
+    const total = rows.reduce((sum, li) => sum + Number(li.dataset.mb), 0);
+    const size = (mb) => (mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb} MB`);
+    const say = () => {
+      const on = rows.filter((li) => !li.classList.contains("is-gone"));
+      const held = on.reduce((sum, li) => sum + Number(li.dataset.mb), 0);
+      $("#leftSum").textContent = size(held);
+      $("#leftText").textContent = on.length ? `held by ${on.length} program${on.length === 1 ? "" : "s"} left behind` : "nothing left behind";
+      $("#leftResult").textContent = `${size(total - held)} is free again. Nothing on your Mac was touched.`;
+    };
+    rows.forEach((li) => {
+      const button = $(".left-quit", li);
+      button.addEventListener("click", () => {
+        li.classList.add("is-gone");
+        button.disabled = true;
+        button.textContent = "Done";
+        say();
+        const next = $(".left-quit:not(:disabled)", left);
+        if (next) next.focus({ preventScroll: true });
+      });
+    });
+  }
+
   const pop = $("#pop");
   if (pop) {
     const kinds = ["App", "Wired", "Compressed", "Cached", "Free", "Other"];

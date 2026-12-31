@@ -4,30 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boost for Mac: a free, open source memory and disk utility</title>
-<meta name="description" content="Free, open source Mac app for memory and disk space. See what slows your Mac, pause apps, and find what fills your disk. No subscription, no tracking.">
+<meta name="description" content="Free, open source Mac app. Finds dev servers, MCP servers and coding agents still running after you closed the terminal, and shows what fills your memory and disk.">
 <link rel="canonical" href="https://kernel-hunter.github.io/boost/">
 <meta name="theme-color" content="#090a0a">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://kernel-hunter.github.io/boost/">
-<meta property="og:title" content="Boost for Mac: your Mac isn't full. It's working.">
-<meta property="og:description" content="A free, open source Mac app for memory and disk space. It tells you when there is nothing to do.">
+<meta property="og:title" content="Boost for Mac: you closed the terminal, it kept running">
+<meta property="og:description" content="Finds the dev servers, MCP servers and coding agents still holding your memory, and shows what fills your disk. Free and open source.">
 <meta property="og:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1280">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Boost for Mac: your Mac isn't full. It's working.">
-<meta name="twitter:description" content="A free, open source Mac app for memory and disk space. No subscription, no tracking.">
+<meta name="twitter:title" content="Boost for Mac: you closed the terminal, it kept running">
+<meta name="twitter:description" content="Finds the dev servers, MCP servers and coding agents still holding your memory, and shows what fills your disk. Free and open source.">
 <meta name="twitter:image" content="https://kernel-hunter.github.io/boost/assets/img/social-preview.png">
 <link rel="icon" href="assets/img/icon.png">
 <link rel="apple-touch-icon" href="assets/img/icon.png">
 <link rel="preload" href="assets/fonts/archivo-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/base.css?v=2">
-<link rel="stylesheet" href="assets/css/home.css?v=3">
+<link rel="stylesheet" href="assets/css/home.css?v=4">
 <script>document.documentElement.classList.add('js');</script>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Boost","alternateName":"Boost for Mac","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 14 or later","description":"A free, open source Mac app that shows what is using your memory and why your Mac is slow, keeps a week of history, pauses idle apps, finds developer tools left running, and maps caches, projects, large files, AI models and apps by size.","url":"https://kernel-hunter.github.io/boost/","downloadUrl":"https://github.com/Kernel-Hunter/boost/releases/latest","license":"https://www.gnu.org/licenses/gpl-3.0.html","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Karim Masmoudi","url":"https://github.com/Kernel-Hunter"},"codeRepository":"https://github.com/Kernel-Hunter/boost"}
 </script>
-<script src="assets/js/site.js?v=2" defer></script>
+<script src="assets/js/site.js?v=3" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -67,8 +67,8 @@
   <div class="hero-art" aria-hidden="true"><picture><source media="(max-width: 640px)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="assets/shots/hero.webp?v=5" width="2480" height="1816" alt="" fetchpriority="high"></picture></div>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <h1 id="hero-title">Your Mac isn't full. <span>It's working.</span></h1>
-      <p class="lede">Boost shows what is really using your memory and disk, pauses apps without closing them, and finds what is safe to remove. It is free and open source.</p>
+      <h1 id="hero-title">You closed the terminal. <span>It kept running.</span></h1>
+      <p class="lede">Dev servers, MCP servers and coding agents can outlive the window that started them, and hold memory for days. Boost finds them. It also shows what else fills your memory and disk. Free and open source.</p>
       <div class="hero-actions">
           <button class="cmd" type="button" data-copy="brew install --cask kernel-hunter/boost/boost" aria-label="Copy the Homebrew install command">
             <code>brew install --cask kernel-hunter/boost/boost</code>
@@ -80,30 +80,14 @@
     </div>
 
     <div class="hero-pop">
-      <div class="pop rim" id="pop" role="group" aria-label="A working copy of Boost's menu bar panel, with sample figures">
-        <div class="pop-top">
-          <div class="gauge">
-            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="g-track" cx="50" cy="50" r="43"/><circle class="g-val" id="gaugeVal" cx="50" cy="50" r="43" pathLength="100"/></svg>
-            <b id="gaugePct">84%</b>
-          </div>
-          <div>
-            <p class="pop-status" id="popStatus">Getting busy</p>
-            <p class="pop-sub"><span id="popUsed">13.40</span> GB of 16.00 GB, 1.20 GB swap</p>
-          </div>
-        </div>
-        <div class="split" id="popSplit" aria-hidden="true"><i class="c-app"></i><i class="c-wired"></i><i class="c-squeezed"></i><i class="c-cached"></i><i class="c-free"></i><i class="c-other"></i></div>
-        <ul class="split-key" id="popKey">
-          <li class="c-app">App <b>7.20 GB</b></li><li class="c-wired">Wired <b>2.30 GB</b></li><li class="c-squeezed">Compressed <b>3.90 GB</b></li>
-          <li class="c-cached">Cached <b>1.60 GB</b></li><li class="c-free">Free <b>307 MB</b></li><li class="c-other">Other <b>717 MB</b></li>
+      <div class="pop rim" id="left" role="group" aria-label="A working copy of Boost's Left Running screen, with sample figures">
+        <p class="left-head"><b id="leftSum">1.03 GB</b> <span id="leftText">held by 3 programs left behind</span></p>
+        <ul class="left-list">
+          <li data-mb="625"><div><b>vite</b><span>Dev server for shop-frontend, 3&nbsp;hours</span></div><strong>625 MB</strong><button type="button" class="left-quit" aria-label="Quit vite">Quit</button></li>
+          <li data-mb="246"><div><b>uvicorn</b><span>Dev server for notes-api, 1 day</span></div><strong>246 MB</strong><button type="button" class="left-quit" aria-label="Quit uvicorn">Quit</button></li>
+          <li data-mb="184"><div><b>filesystem</b><span>MCP server for notes-api, 9 hours</span></div><strong>184 MB</strong><button type="button" class="left-quit" aria-label="Quit the filesystem MCP server">Quit</button></li>
         </ul>
-        <button class="btn btn-main free-btn" type="button" id="freeBtn"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Free Memory</span></button>
-        <p class="pop-result" id="popResult" aria-live="polite">Try it. Nothing on your Mac is touched.</p>
-        <ul class="pop-apps" id="popApps">
-          <li><img src="assets/shots/icon-safari.webp?v=5" width="22" height="22" alt="">Safari <b>3.40 GB</b></li>
-          <li><img src="assets/shots/icon-xcode.webp?v=5" width="22" height="22" alt="">Xcode <b>2.60 GB</b></li>
-          <li><img src="assets/shots/icon-photos.webp?v=5" width="22" height="22" alt="">Photos <b>1.30 GB</b></li>
-          <li><img src="assets/shots/icon-music.webp?v=5" width="22" height="22" alt="">Music <b>492 MB</b></li>
-        </ul>
+        <p class="pop-result" id="leftResult" aria-live="polite">Try it. Nothing on your Mac is touched.</p>
       </div>
     </div>
   </div>
@@ -251,17 +235,39 @@
   </div>
 </section>
 
-<section class="sec" id="strays" aria-labelledby="strays-title">
+<section class="sec" id="free" aria-labelledby="free-title">
   <div class="wrap strays">
     <div class="strays-copy">
-      <h2 id="strays-title">You closed the terminal. These kept running.</h2>
-      <p class="lede">Left Running finds MCP servers, dev servers and coding agents that outlived what started them, and the memory each one holds. You choose what to quit. Services run by launchd or <code>brew services</code> are never listed.</p>
+      <h2 id="free-title">Your Mac isn't full. It's working.</h2>
+      <p class="lede">The menu bar panel shows how tight memory really is and which apps use the most. Free Memory asks macOS for idle memory back. It closes none of your apps and asks for no password.</p>
     </div>
-    <ul class="stray-tiles" aria-label="Sample of what Left Running shows">
-      <li><b>Dev server for shop-frontend</b><span>vite, running for 3 hours</span><strong>625 MB</strong></li>
-      <li><b>Dev server for notes-api</b><span>uvicorn, running for 1 day</span><strong>246 MB</strong></li>
-      <li><b>MCP server for notes-api</b><span>filesystem, running for 9 hours</span><strong>184 MB</strong></li>
-    </ul>
+    <div class="free-pop">
+      <div class="pop rim" id="pop" role="group" aria-label="A working copy of Boost's menu bar panel, with sample figures">
+        <div class="pop-top">
+          <div class="gauge">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="g-track" cx="50" cy="50" r="43"/><circle class="g-val" id="gaugeVal" cx="50" cy="50" r="43" pathLength="100"/></svg>
+            <b id="gaugePct">84%</b>
+          </div>
+          <div>
+            <p class="pop-status" id="popStatus">Getting busy</p>
+            <p class="pop-sub"><span id="popUsed">13.40</span> GB of 16.00 GB, 1.20 GB swap</p>
+          </div>
+        </div>
+        <div class="split" id="popSplit" aria-hidden="true"><i class="c-app"></i><i class="c-wired"></i><i class="c-squeezed"></i><i class="c-cached"></i><i class="c-free"></i><i class="c-other"></i></div>
+        <ul class="split-key" id="popKey">
+          <li class="c-app">App <b>7.20 GB</b></li><li class="c-wired">Wired <b>2.30 GB</b></li><li class="c-squeezed">Compressed <b>3.90 GB</b></li>
+          <li class="c-cached">Cached <b>1.60 GB</b></li><li class="c-free">Free <b>307 MB</b></li><li class="c-other">Other <b>717 MB</b></li>
+        </ul>
+        <button class="btn btn-main free-btn" type="button" id="freeBtn"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Free Memory</span></button>
+        <p class="pop-result" id="popResult" aria-live="polite">Try it. Nothing on your Mac is touched.</p>
+        <ul class="pop-apps" id="popApps">
+          <li><img src="assets/shots/icon-safari.webp?v=5" width="22" height="22" alt="">Safari <b>3.40 GB</b></li>
+          <li><img src="assets/shots/icon-xcode.webp?v=5" width="22" height="22" alt="">Xcode <b>2.60 GB</b></li>
+          <li><img src="assets/shots/icon-photos.webp?v=5" width="22" height="22" alt="">Photos <b>1.30 GB</b></li>
+          <li><img src="assets/shots/icon-music.webp?v=5" width="22" height="22" alt="">Music <b>492 MB</b></li>
+        </ul>
+      </div>
+    </div>
   </div>
 </section>
 
