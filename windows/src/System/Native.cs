@@ -27,6 +27,7 @@ namespace Boost
         [DllImport("kernel32.dll")] public static extern uint WaitForSingleObject(IntPtr h, uint ms);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
         [DllImport("kernel32.dll")] public static extern bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, IntPtr size, out IntPtr read);
+        [DllImport("kernel32.dll")] public static extern bool QueryUnbiasedInterruptTime(out ulong time);
         [DllImport("kernel32.dll")] public static extern bool K32EmptyWorkingSet(IntPtr process);
         [DllImport("kernel32.dll")] public static extern bool SetSystemFileCacheSize(IntPtr least, IntPtr most, int flags);
         [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();

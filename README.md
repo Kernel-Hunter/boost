@@ -249,8 +249,9 @@ happens only after you say yes to automatic checks, or when you click Check for
 Updates. Turn it off in Settings, under Updates.
 
 The second is a crash report. If Boost crashes or freezes, it sends what broke, its
-own version, the macOS version and the Mac's model, so the fault can be fixed. No
-name, no files, no list of apps. Boost tells you before the first one, and a switch
+own version, the macOS version and the Mac's model, so the fault can be fixed. On
+Windows it does the same, also for a figure that cannot be true, and sends the Windows
+version, the amount of memory and the number of processors. No name, no files, no list of apps. Boost tells you before the first one, and a switch
 in Settings stops them. See [SECURITY.md](SECURITY.md).
 
 Once, after real use (your third launch, or about a minute of active use with

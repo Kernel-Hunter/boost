@@ -63,6 +63,11 @@ before that message has been shown.
   Boost's version, the macOS version and the Mac's model. No name, no file, no
   list of apps, and nothing that ties two reports to the same Mac. The home
   folder's name and email addresses are taken out before sending.
+- **On Windows**, from version 1.9.0, the same after a crash, a freeze or a figure that
+  cannot be true, such as more memory in use than the PC has. It sends the functions
+  involved or those figures, Boost's version, the Windows version, the amount of memory
+  and the number of processors. The words of an error are left out, because they can
+  hold a path.
 - **Where.** One HTTPS POST to a small service run by the maintainer on
   Cloudflare. Like any request it carries your IP address. The service uses it for
   a moment to limit floods and does not store it. Faults are kept for 180 days.

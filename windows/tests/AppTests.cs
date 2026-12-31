@@ -431,6 +431,58 @@ namespace Boost
             });
         }
 
+        [Test("A fault is sent once, without anything personal, and only when that is allowed")]
+        static void FaultReports()
+        {
+            DiskTests.Home(home =>
+            {
+                var sent = new List<string>();
+                bool answers = false;
+                var r = new Reports(home, "PC, 16 GB, 8 threads", json => { if (!answers) return false; sent.Add(json); return true; });
+                Exception e;
+                try { File.ReadAllText(Path.Combine(home, "secret name.txt")); e = null; } catch (IOException x) { e = x; }
+                r.Error(e, false);
+                Check.Equal(0, Directory.GetFiles(home).Length);        // not allowed yet, so not even noted
+                r.On = true;
+                r.Error(e, false);
+                r.Send();
+                Check.Equal(0, sent.Count);                             // no connection
+                answers = true;
+                r.Send();
+                r.Error(e, false);
+                r.Send();
+                Check.Equal(1, sent.Count);
+                Check.True(sent[0].Contains("System.IO.FileNotFoundException") && sent[0].Contains("ReadAllText"), sent[0]);
+                Check.True(!sent[0].Contains("secret") && !sent[0].Contains(Environment.UserName + "\\"), "personal: " + sent[0]);
+                Check.True(sent[0].StartsWith("{\"app\":\"Boost\",\"version\":\"") && sent[0].Contains("\"kind\":\"crash\""), sent[0]);
+                for (int i = 0; i < 20; i++) r.Note("freeze", "Screen " + (char)('a' + i), false);
+                r.Send();
+                Check.Equal(5, sent.Count);
+                r.Note("freeze", "Waited 4.5 seconds", false);
+                int files = Directory.GetFiles(home).Length;
+                r.Note("freeze", "Waited 9 seconds", false);
+                Check.Equal(files, Directory.GetFiles(home).Length);    // the same fault
+                Check.Equal("\"a\\\"\\\\\\u000a\\u00e9\"", Reports.Quote("a\"\\\n\u00e9"));
+            });
+        }
+
+        [Test("Boost says that it reports faults before it does, and the switch stops it")]
+        static void ReportsAreAnnounced()
+        {
+            UiTests.Sta(() =>
+            {
+                var engine = new Engine();
+                engine.Settings.Set("reportsTold", "0");
+                engine.Reporting = true;
+                Check.True(!engine.Reports.On, "before it was said");
+                engine.ToldAboutReports();
+                Check.True(engine.Reports.On && new Engine().Reports.On, "after");
+                engine.Reporting = false;
+                Check.True(!engine.Reports.On && !new Engine().Reports.On, "turned off");
+                engine.Reporting = true;
+            });
+        }
+
         [Test("A drive counts only once it is chosen, and that is remembered")]
         static void ChosenDrive()
         {

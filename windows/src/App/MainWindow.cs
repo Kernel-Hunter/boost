@@ -58,6 +58,8 @@ namespace Boost
         private Border toast;
         private Grid overlay;
         private Backdrop cloth;
+        /// <summary>For a report of a freeze.</summary>
+        internal string Screen { get { return tab == "disk" ? "disk " + section : tab == "settings" ? "settings " + group : tab; } }
         private string tab = "memory", section = "overview", search = "";
         /// <summary>New figures for the screen that is open, and for the frame around it.</summary>
         private Action update = delegate { }, chrome = delegate { };

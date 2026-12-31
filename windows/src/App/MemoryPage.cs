@@ -91,6 +91,8 @@ namespace Boost
             parts.Add(findings);
             FrameworkElement first = Welcome();
             if (first != null) { parts.Add(first); above.Add(first); }
+            FrameworkElement reports = AboutReports();
+            if (reports != null) { parts.Add(reports); above.Add(reports); }
 
             TextBlock pausedCount = UI.Medium(UI.Text("", 11, Look.Named("Amber")));
             var pausedPill = new Border { Child = pausedCount, Padding = new Thickness(9, 3, 9, 4), CornerRadius = new CornerRadius(Look.Matte ? 5 : 11), Background = Look.Contrast() != null ? null : Look.NamedFill("Amber", 0.14), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -259,6 +261,21 @@ namespace Boost
         }
 
         /// <summary>Shown until it is put away: what the main button does, and that the rest is a choice.</summary>
+        /// <summary>Said before the first report is sent, whichever look is chosen, and there until somebody answers.</summary>
+        private FrameworkElement AboutReports()
+        {
+            if (engine.Sample || engine.Settings.On("reportsSeen")) return null;
+            Action<bool> answer = on => { engine.ToldAboutReports(); engine.Reporting = on; engine.Settings.Set("reportsSeen", true); Show(tab); };
+            StackPanel words = UI.Stack(8, UI.Text("Boost now reports its own faults", 13, null, true),
+                UI.Wrapped("After a crash, a freeze or a figure that cannot be true, it sends what broke, its version, your Windows version, and how much memory and how many processors this PC has. Never your name, files or apps. You can change this in Settings, General.", 12, Look.Quiet),
+                UI.Row(8, UI.Pill(null, "Got it", () => answer(true), false, 24), UI.Pill(null, "Turn it off", () => answer(false), false, 24)));
+            var card = new Border { Child = words, Padding = new Thickness(16, 13, 16, 14), CornerRadius = new CornerRadius(Look.Medium), Background = Look.Card, BorderBrush = Look.Tint(0.12), BorderThickness = new Thickness(1) };
+            // Really on screen, and not only drawn for a window that is closed.
+            card.Loaded += delegate { if (card.IsVisible) engine.ToldAboutReports(); };
+            card.IsVisibleChanged += delegate { if (card.IsVisible) engine.ToldAboutReports(); };
+            return card;
+        }
+
         private FrameworkElement Welcome()
         {
             if (Look.Simple || engine.Settings.Get("welcomed", engine.Sample ? "1" : "0") == "1") return null;

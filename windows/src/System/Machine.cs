@@ -504,6 +504,7 @@ namespace Boost
             ulong resident = Value("Pool Paged Resident Bytes"), drivers = Value("System Driver Resident Bytes");
             m.Kernel = MemoryStats.Holds(m.Used > m.Compressed ? m.Used - m.Compressed : 0, fixedPool, Math.Min(resident, paged), drivers);
             m.KernelParts = Format.Bytes(fixedPool) + " fixed, " + Format.Bytes(resident) + " of " + Format.Bytes(paged) + " paged, " + Format.Bytes(drivers) + " drivers";
+            m.Impossible = m.Odd(fixedPool + resident + drivers);
             Graphics = Engines();
 
             long nowIdle, kernel, user;

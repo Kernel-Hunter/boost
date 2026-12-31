@@ -341,7 +341,7 @@ namespace Boost
             catch (System.ComponentModel.Win32Exception) { }
         }
 
-        // MARK: The only connection Boost makes
+        // MARK: The connection
 
         /// <summary>Reads an address, and no more of it than it should have.</summary>
         internal static byte[] Get(string url, int most)

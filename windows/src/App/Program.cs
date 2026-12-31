@@ -21,7 +21,7 @@ namespace Boost
 {
     public static class Program
     {
-        public const string Version = "0.2.0";
+        public const string Version = "1.9.0";
         public static readonly string Self = Assembly.GetExecutingAssembly().Location;
         /// <summary>BOOST_DATA moves it, so a test run never touches real settings.</summary>
         public static readonly string Data = Environment.GetEnvironmentVariable("BOOST_DATA")
@@ -58,15 +58,17 @@ namespace Boost
                 string lastError = null;
                 app.DispatcherUnhandledException += (s, e) =>
                 {
-                    // Written down here and sent nowhere.
+                    // Written down here in full. What may be sent is less, see Reports.
                     e.Handled = true;
                     // One that comes back every second is written and said once.
                     string error = e.Exception.ToString();
                     if (error == lastError) return;
                     lastError = error;
+                    engine.Reports.Error(e.Exception, true);
                     try { File.AppendAllText(Path.Combine(Data, "errors.log"), DateTime.UtcNow.ToString("s") + "Z " + error + "\r\n\r\n"); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                     engine.Say("Something went wrong in Boost. Details are in errors.log.");
                 };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => { var end = e.ExceptionObject as Exception; if (end != null) engine.Reports.Error(end, false); };
                 engine.Recover();
                 var window = new MainWindow(engine);
                 var tray = new Tray(engine, window);
@@ -74,6 +76,8 @@ namespace Boost
                 app.Exit += (s, e) => { engine.ResumeAll(); engine.SaveHistory(); tray.Dispose(); engine.Updates.InstallAtExit(); };
                 ThreadPool.RegisterWaitForSingleObject(show, (s, late) => app.Dispatcher.BeginInvoke(new Action(window.Bring)), null, -1, false);
                 engine.Start();
+                Task.Run(() => engine.Reports.Send());
+                engine.Reports.Watch(app.Dispatcher, () => window.Screen);
                 window.Activated += (s, e) => engine.Updates.LookIfDue();
                 app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(engine.Updates.Start));
                 if (!args.Contains("--background")) window.Bring();
@@ -180,6 +184,14 @@ namespace Boost
         private Process watchdog;
         private DispatcherTimer timer;
         private bool reading, strayScanning;
+        /// <summary>What broke, for the people who make Boost.</summary>
+        public Reports Reports { get; private set; }
+        /// <summary>Asked for by the switch, and on until somebody turns it off.</summary>
+        public bool Reporting { get { return Settings.Get("reports", "1") == "1"; } set { Settings.Set("reports", value); Reports.On = value && Settings.On("reportsTold"); } }
+        /// <summary>The message was on screen, so from now on it may.</summary>
+        public void ToldAboutReports() { if (Settings.On("reportsTold")) return; Settings.Set("reportsTold", true); Reports.On = Reporting; }
+        private int oddReadings;
+
         private DateTime lastStrays, lastDisk, lastSave = DateTime.UtcNow;
         private static string KeepFile { get { return Path.Combine(Program.Data, "keep.txt"); } }
         private static string HistoryFile { get { return Path.Combine(Program.Data, "history.txt"); } }
@@ -190,7 +202,13 @@ namespace Boost
             Settings = new Settings(sample ? null : Path.Combine(Program.Data, "settings.txt"));
             Disk = new DiskState(this, home);
             Updates = new Updates(this);
+            Native.PerformanceInformation pc;
+            bool known = Native.K32GetPerformanceInfo(out pc, System.Runtime.InteropServices.Marshal.SizeOf(typeof(Native.PerformanceInformation)));
+            string about = "PC, " + (known ? Math.Round(pc.PhysicalTotal.ToUInt64() * pc.PageSize.ToUInt64() / 1073741824.0) + " GB, " : "") + Environment.ProcessorCount + " threads";
+            // With a data folder of its own it is a test, and a test tells nobody.
+            Reports = new Reports(Path.Combine(Program.Data, "reports"), about, sample || Environment.GetEnvironmentVariable("BOOST_DATA") != null ? (Func<string, bool>)null : Reports.Post);
             if (sample) return;
+            Reports.On = Reporting && Settings.On("reportsTold");
             try { Directory.CreateDirectory(Program.Data); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             ReadKeep();
             try { History = History.Load(HistoryFile); historyRead = true; } catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -293,6 +311,9 @@ namespace Boost
         private void Take()
         {
             ReadKeep();
+            // One reading can go wrong. Three in a row are a fault.
+            oddReadings = Memory.Impossible == null ? 0 : oddReadings + 1;
+            if (oddReadings == 3) Reports.Odd(Memory.Impossible);
             foreach (AppItem i in Items.Where(i => i.Category != Category.System))
             {
                 int n;
