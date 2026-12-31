@@ -660,12 +660,12 @@ namespace Boost
             });
         }
 
-        [Test("The wheel glides down and all the way back up, in one turn or in thirty")]
+        [Test("The wheel goes down and all the way back up, in one turn or in thirty, gliding or not")]
         static void Glides()
         {
-            Sta(() =>
+            foreach (bool still in new[] { false, true }) Sta(() =>
             {
-                Look.Still = false;
+                Look.Still = still;
                 try
                 {
                     MainWindow w = Window(Pictures.Sample());
@@ -676,10 +676,10 @@ namespace Boost
                         for (int again = 0; again < 2; again++)
                         {
                             turn(-3600 / times, times);
-                            Check.True(Pump(() => view().VerticalOffset >= view().ScrollableHeight - 0.5, 3), times + " down: " + view().VerticalOffset);
+                            Check.True(Pump(() => view().VerticalOffset >= view().ScrollableHeight - 0.5, 3), (still ? "still, " : "") + times + " down: " + view().VerticalOffset);
                             Pump(() => false, 0.4);
                             turn(3600 / times, times);
-                            Check.True(Pump(() => view().VerticalOffset < 0.5, 3), times + " up: " + view().VerticalOffset);
+                            Check.True(Pump(() => view().VerticalOffset < 0.5, 3), (still ? "still, " : "") + times + " up: " + view().VerticalOffset);
                             Pump(() => false, 0.4);
                         }
                     w.Close();
