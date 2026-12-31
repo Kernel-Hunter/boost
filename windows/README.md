@@ -40,16 +40,37 @@ something really arrives there can only be tested by sending it.
   files, AI models and apps.
 - The panel by the clock, six themes, eight colors, light and dark, Glass and Matte,
   Full and Simple.
+- The locked Boost Pro screens, which can be hidden in Settings. The note on them says
+  that Pro runs on the Mac.
+
+The signs are drawn by Boost itself, because Apple's may only be used on Apple's systems.
+The buttons of the window are where Windows has them, at the right.
 
 ## What works differently, and why
 
 **Free Memory.** The main README explains why Boost does not do what Mem Reduct does.
 Windows has no gentler call than `EmptyWorkingSet`, so what differs is how it is used.
 Asking every process at once makes the number drop, but everything is read back a
-moment later and the PC is slower for it. Boost watches for a second and a half, asks
-only your own apps that did nothing in that time, never the one in front, one at a
-time, and stops as soon as 32 MB have gone to the page file. The result is measured
-after a pause, so what an app took straight back is not counted as freed.
+moment later and the PC is slower for it. Boost
+
+- watches for a second and a half and asks only your own apps that did nothing in that time,
+- leaves out the app in front and the ones you keep, each with all its helpers, whatever
+  is paused, and Windows itself,
+- goes one at a time and waits for Windows to squeeze what came back before the next,
+- stops as soon as 32 MB have gone to the page file, and says so,
+- measures after a pause, so what an app took straight back is not counted as freed.
+
+It closes nothing and deletes nothing. On the 16 GB PC it was written on, it gave back
+between 0.2 and 1.1 GB, depending on what was open and on when it had to stop.
+
+It needs no administrator rights. A switch in Settings, off at first, adds the part that
+does: Windows asks each time, and then the file cache shrinks, the pages Windows values
+least are let go, and pages that are the same in several places are kept once. Throwing
+away everything Windows keeps ready is left out on purpose. That memory counts as
+available already, and the PC would only have to read it from the disk again.
+
+**Out of sight.** With its window closed Boost looks every ten seconds instead of every
+second, and hands back its own memory first: about 20 MB stay.
 
 **Pause.** Windows does not resume what a program has suspended when that program
 ends. So Boost writes down what it is about to pause, and a second copy of it waits
@@ -78,17 +99,17 @@ always carries a warning, where the Mac app splits them in two.
 - Crash reports. Errors are written to `%LOCALAPPDATA%\Boost\errors.log` and sent nowhere.
 - Temperatures, which Windows only gives to a driver.
 - Leftovers of uninstalled apps. Uninstall opens the maker's own uninstaller.
-- Pausing apps automatically in the background.
-- The locked Pro rows.
+- Pausing apps automatically in the background, and cleaning on a schedule. Switching to a
+  paused app may not wake it on Windows, so somebody could find it frozen.
 - Languages other than English.
 
 ## Not tested yet
 
 It was written and tested on Windows 11. What nobody has tried:
 
-- **A real Windows 10 PC.** Everything it calls is in Windows 10, a test checks that its
-  icon font has every sign used, and the screens were drawn with Windows 10's fonts.
-  That is not the same as running it.
+- **A real Windows 10 PC.** Everything it calls is in Windows 10, and the screens were
+  drawn with Windows 10's fonts. That is not the same as running it.
+- The administrator part of Free Memory on a PC in use. Only a test has run it.
 - Emptying the Recycle Bin from Boost, because that would have emptied a real one.
 - Windows on ARM, several monitors with different scaling, and running as administrator
   beside other people's sessions.

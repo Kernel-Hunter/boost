@@ -40,8 +40,10 @@ foreach ($p in $pictures) { $w.Write([byte[]]$p.Bytes) }
 $references = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll',
     'WPF\PresentationCore.dll', 'WPF\PresentationFramework.dll', 'WPF\WindowsBase.dll', 'WPF\UIAutomationTypes.dll', 'WPF\UIAutomationProvider.dll' |
     ForEach-Object { '/reference:' + (Join-Path $net $_) }
+# The mark, and what the screens of Boost Pro look like.
+$examples = @(Get-Item (Join-Path $PSScriptRoot '..\docs\assets\img\mark.png'), (Join-Path $PSScriptRoot '..\Resources\ProExamples\*-dark.jpg')) | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
 $files = 'Core', 'System', 'App' | ForEach-Object { Join-Path $PSScriptRoot "src\$_\*.cs" }
 & (Join-Path $net 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /warn:4 /warnaserror+ "/out:$exe" "/win32icon:$out\Boost.ico" `
-    "/win32manifest:$PSScriptRoot\boost.manifest" "/resource:$out\icon.png,icon.png" $references $files
+    "/win32manifest:$PSScriptRoot\boost.manifest" "/resource:$out\icon.png,icon.png" $examples $references $files
 if ($LASTEXITCODE -ne 0) { throw 'Boost did not compile.' }
 Write-Host "Built $exe"
