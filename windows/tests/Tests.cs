@@ -670,6 +670,8 @@ namespace Boost
                 Check.True(t.Paths.Contains(Path.Combine(home, @"AppData\Local\Temp")), "not the row for old temporary files");
                 foreach (string name in new[] { "a", "b" }) Put(home, @"AppData\Local\Temp\" + name + @"\old", 10, 30);
                 Age(Path.Combine(home, @"AppData\Local\Temp"), 30);
+                // A folder made today counts as new, whatever is in it.
+                foreach (string name in new[] { "a", "b" }) Directory.SetCreationTimeUtc(Path.Combine(home, @"AppData\Local\Temp\" + name), Now.AddDays(-30));
                 string second = null;
                 // As soon as the first folder goes, a program writes into the other one.
                 DiskScan.Clean(t, home, Nobody, Now, Disk.Resolve, n =>
@@ -678,6 +680,7 @@ namespace Boost
                     second = Directory.Exists(Path.Combine(home, @"AppData\Local\Temp\b")) && !File.Exists(Path.Combine(home, @"AppData\Local\Temp\a\old")) ? "b" : "a";
                     Put(home, @"AppData\Local\Temp\" + second + @"\new", 10);
                 });
+                Check.True(second != null, "nothing was cleaned");
                 Check.True(File.Exists(Path.Combine(home, @"AppData\Local\Temp\" + second + @"\new")), "the new file went");
             });
         }
