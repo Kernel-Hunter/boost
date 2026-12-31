@@ -788,13 +788,16 @@ namespace Boost
             foreach (var g in gone) Note(g.Key, g.Value, false);
             engine.Say("Freed " + Format.Bytes(freed) + "." + (skipped > 0 ? " " + Format.Count(skipped, "item is", "items are") + " in use and stayed." : ""));
             // Only what was cleaned has changed. Reading everything again took longer than the cleaning.
+            // Until then, or when that is stopped, no old sizes.
+            Caches = Caches.Where(c => !rows.Contains(c)).ToList();
+            Ticked.Clear();
             Scanning = true;
             cancel = false;
             engine.Touch();
             try
             {
                 List<CleanupTarget> now = await Task.Run(() => MeasureCaches(() => cancel));
-                if (!cancel) { Caches = now; Ticked.Clear(); }
+                if (!cancel) Caches = now;
             }
             finally { Scanning = false; engine.Touch(); }
             engine.DiskChanged();
@@ -820,6 +823,7 @@ namespace Boost
                         DateTime now = DateTime.UtcNow;
                         string why = Models.Contains(i) ? ModelScan.Verify(i, home, now, Boost.Disk.Resolve)
                             : i.Kind == "file" ? LargeFileScan.Verify(i, now, Boost.Disk.Resolve) : ProjectScan.Verify(i, days, now, Boost.Disk.Resolve);
+                        if (why == null && !i.Parts.All(Boost.Disk.HasBin)) why = "its drive has no Recycle Bin, so delete it in File Explorer if you are sure";
                         if (why == null && !Boost.Disk.Recycle(i.Parts)) why = "in use, or not moved";
                         if (why != null) { refused.Add(i.Name + ": " + why); continue; }
                         moved++;
