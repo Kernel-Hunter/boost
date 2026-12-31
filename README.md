@@ -41,8 +41,8 @@ put it in a folder where it can stay, and open it. There is no installer. It upd
 
 It is not signed for Windows, so SmartScreen warns the first time. Choose **More info**, then **Run anyway**.
 
-This is the first Windows release. It has Memory, Left Running and Disk Space, but not everything the
-Mac app has, and it has been used on Windows 11 more than on Windows 10. [What it does and what is missing](windows/README.md).
+It has Memory, Left Running and Disk Space, but not everything the Mac app has. It has been used on
+real PCs with Windows 10 and Windows 11. [What it does and what is missing](windows/README.md).
 
 ## See it
 
