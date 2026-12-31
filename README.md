@@ -27,17 +27,21 @@ Boost finds dev servers, MCP servers and coding agents that were left behind, an
 
 ## Install
 
+| Your computer | Download | Then |
+| --- | --- | --- |
+| **Mac**, macOS 14 or later, Apple Silicon or Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | Open it and drag Boost to Applications |
+| **Windows** 10 or 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | Put it where it can stay and open it |
+
+Both are on the [latest release](https://github.com/Kernel-Hunter/boost/releases/latest). Boost [updates itself](#updating) after that.
+No account, no tracking.
+
+On a Mac you can also use Homebrew:
+
 ```bash
 brew install --cask kernel-hunter/boost/boost
 ```
 
-macOS 14 or later, Apple Silicon and Intel. Boost [updates itself](#updating) after that.
-No account, no tracking.
-
 ### On Windows 10 and 11
-
-Download `Boost.exe` from the newest [Boost for Windows release](https://github.com/Kernel-Hunter/boost/releases?q=Boost+for+Windows&expanded=true),
-put it in a folder where it can stay, and open it. There is no installer. It updates itself too.
 
 It is not signed for Windows, so SmartScreen warns the first time. Choose **More info**, then **Run anyway**.
 
@@ -74,6 +78,7 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 - A bigger tile is a bigger folder. One scan covers caches, projects, large files, AI models and apps.
 - **Choose Safe** picks only what comes back by itself. Tools that a program is running from stay, and browsers can stay open.
 - Old `node_modules`, build folders and virtualenvs in projects you have not touched for months.
+- More than one disk? Switch on the others and Boost looks there too. Systems, programs, games and backups on them are left out.
 - Uninstall an app with its leftovers, and undo it.
 
 <img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with their sizes" width="100%">
@@ -98,6 +103,7 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 
 - The panel shows how tight memory is, the likeliest cause of a slow Mac, and the apps using the most.
 - Six themes in light and dark, or any of eight colors.
+- Eleven app icons, by themselves or on a light or dark background.
 - Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
 - A Simple view, if you want less on screen: one figure and your apps, without the charts.
 - An alert when swap grows or memory stays tight, with the name of the app behind it.
@@ -131,6 +137,7 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 | **One scan for everything** | Every Scan button measures caches, projects, large files, AI models and apps together, so no page shows old figures. |
 | **Projects** | Old `node_modules`, Rust `target`, SwiftPM `.build`, virtualenvs and CocoaPods in projects you have not touched for 30 to 180 days. |
 | **Large Files** | The biggest files in Downloads, Desktop, Documents, Movies, Music and Pictures, with when you last opened each. |
+| **Other disks** | A second disk, a partition or one on a cable. Off until you switch it on, in Disk Space or in Settings. Boost then looks there for large files and old projects, and counts its space. Time Machine and network disks are never offered. |
 | **AI Models** | Models that Ollama, Hugging Face and LM Studio downloaded, with sizes. Ollama models share files, so each size is what removing that one frees. |
 | **Apps** | Pick an app or drop one on the window. Leftovers in your Library are listed with sizes before anything moves, with an Undo. |
 

@@ -65,9 +65,11 @@ between 0.2 and 1.1 GB, depending on what was open and on when it had to stop.
 
 It needs no administrator rights. A switch in Settings, off at first, adds the part that
 does: Windows asks each time, and then the file cache shrinks, the pages Windows values
-least are let go, and pages that are the same in several places are kept once. Throwing
-away everything Windows keeps ready is left out on purpose. That memory counts as
-available already, and the PC would only have to read it from the disk again.
+least are let go, and pages that are the same in several places are kept once.
+
+A second switch, also off at first, empties the whole memory cache, everything Windows
+keeps ready. That memory counts as available already, and the PC has to read it from the
+disk again, so expect a slower minute and not a faster PC.
 
 **Out of sight.** With its window closed Boost looks every ten seconds instead of every
 second, and hands back its own memory first: about 20 MB stay.
@@ -103,6 +105,11 @@ tell, the screen says so and lists nothing.
 **Disk Space.** Only caches, and emptying the Recycle Bin, delete for good. The rest
 goes to the Recycle Bin. Junctions are not followed, and the real path is checked again
 right before each removal.
+
+**Other drives.** A second disk, a partition or a USB drive can be switched on in Disk
+Space or in Settings. Boost then looks there for large files and old projects. Windows,
+programs, games and folders with a program in them are left out. Network drives and
+discs are never offered.
 
 **Nothing is ticked before you press Choose Safe.** Tools run with npx are one row that
 always carries a warning, where the Mac app splits them in two.
