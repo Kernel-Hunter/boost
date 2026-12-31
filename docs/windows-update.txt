@@ -1,2 +1,6 @@
 # The newest version of Boost for Windows. windows/offer.sh writes this file.
-version=none
+version=0.2.0
+url=https://github.com/Kernel-Hunter/boost/releases/download/windows-v0.2.0/Boost.exe
+notes=https://github.com/Kernel-Hunter/boost/releases/tag/windows-v0.2.0
+length=762880
+signature=B3D/lPctIVXI4lpiedJI9kFRS4UeLMXtgZD4XMJHMHans8RWtTyt/Do+EW69bZVMJ5ks077AwySyKxlR2MFcDw==
