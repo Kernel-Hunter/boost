@@ -465,7 +465,7 @@ namespace Boost
         }
     }
 
-    // Groups run side by side, and pressing everything takes longest, so it is four.
+    // Groups run side by side, and pressing everything takes longest, so it is five.
     public static class PressMemoryTests
     {
         [Test("Everything on the Memory screen can be pressed")]
@@ -483,8 +483,13 @@ namespace Boost
     }
     public static class PressOtherTests
     {
-        [Test("Everything on Left Running and in Settings can be pressed")]
-        static void Other() { UiTests.PressAll(45, "strays", "settings"); }
+        [Test("Everything on Left Running, on the locked screens and in the first settings can be pressed")]
+        static void Other() { UiTests.PressAll(40, "strays", "pro|battery", "disk-pro|docker", "settings-general", "settings-look"); }
+    }
+    public static class PressSettingsTests
+    {
+        [Test("Everything in the other settings can be pressed")]
+        static void Others() { UiTests.PressAll(50, "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about"); }
     }
 
     /// <summary>The screens, with made-up figures and off the screen.</summary>
@@ -496,6 +501,8 @@ namespace Boost
             var t = new Thread(() =>
             {
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                // Nothing glides: a test looks at once.
+                Look.Still = true;
                 try { act(); } catch (Exception e) { failed = e; }
             });
             t.SetApartmentState(ApartmentState.STA);
@@ -518,7 +525,7 @@ namespace Boost
         }
         private static void Settle(Window w) { Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(() => { })); w.UpdateLayout(); }
 
-        private static readonly string[] Screens = { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "settings" };
+        private static readonly string[] Screens = { "memory", "strays", "disk-overview", "disk-caches", "disk-projects", "disk-large", "disk-models", "disk-apps", "disk-pro|docker", "pro|battery", "settings-general", "settings-look", "settings-free", "settings-cleaning", "settings-alerts", "settings-kept", "settings-about" };
         private static void Open(MainWindow w, string screen)
         {
             string[] at = screen.Split('-');
@@ -561,6 +568,9 @@ namespace Boost
                             // A question lies on top, and its last button is the yes.
                             List<ButtonBase> now = Buttons(w);
                             if (now.Any(x => AutomationProperties.GetName(x) == "Cancel")) { Press(now.Last()); Settle(w); }
+                            // And the sheet for a word to the maker, which has a test of its own.
+                            ButtonBase shut = now.FirstOrDefault(x => AutomationProperties.GetName(x) == "Close this");
+                            if (shut != null) { Press(shut); Settle(w); }
                         }
                         catch (Exception e) { throw new Exception(screen + ", \"" + name + "\": " + e); }
                         pressed++;
@@ -609,18 +619,162 @@ namespace Boost
             });
         }
 
-        [Test("Every sign is in the icon font of Windows 10 and in the one of Windows 11")]
+        [Test("Every sign can be drawn, fills its square and stays inside it")]
         static void Signs()
         {
             Sta(() =>
             {
-                foreach (string file in new[] { "segmdl2.ttf", "SegoeIcons.ttf" })
+                Check.True(Sign.All.Count() > 50, "only " + Sign.All.Count());
+                foreach (string sign in Sign.All)
                 {
-                    string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), file);
-                    if (!File.Exists(path)) { Check.True(file != "segmdl2.ttf", "no " + file); continue; }
-                    IDictionary<int, ushort> map = new GlyphTypeface(new Uri(path)).CharacterToGlyphMap;
-                    foreach (string sign in Sign.All) Check.True(map.ContainsKey(sign[0]), ((int)sign[0]).ToString("X4") + " is not in " + file);
+                    var v = new DrawingVisual();
+                    using (DrawingContext dc = v.RenderOpen()) Sign.Draw(dc, sign, new Rect(0, 0, 24, 24), Brushes.Black, 1.9);
+                    Rect b = v.ContentBounds;
+                    Check.True(!b.IsEmpty && Math.Max(b.Width, b.Height) > 9, sign + " is too small: " + b);
+                    Check.True(b.Left > -1 && b.Top > -1 && b.Right < 25 && b.Bottom < 25, sign + " sticks out: " + b);
                 }
+            });
+        }
+
+        [Test("The wheel goes as far as Windows says, and a touchpad only as far as the fingers")]
+        static void Wheel()
+        {
+            Check.Equal(54.0, MainWindow.WheelStep(-120, 3, 500));
+            Check.Equal(13.5, MainWindow.WheelStep(-30, 3, 500));
+            Check.Equal(-450.0, MainWindow.WheelStep(120, -1, 500));
+            Sta(() =>
+            {
+                MainWindow w = Window(Pictures.Sample());
+                Open(w, "memory");
+                ScrollViewer v = MainWindow.Below((DependencyObject)w.Content).OfType<ScrollViewer>().First(x => x.ScrollableHeight > 100);
+                Action<int> turn = d => { v.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, d) { RoutedEvent = UIElement.PreviewMouseWheelEvent }); Settle(w); };
+                turn(-8);
+                double one = v.VerticalOffset;
+                Check.True(one > 0 && one < 20, "a small step went " + one);
+                turn(-100000);
+                Check.Equal(v.ScrollableHeight, v.VerticalOffset);
+                turn(100000);
+                Check.Equal(0.0, v.VerticalOffset);
+                Check.Equal(PanningMode.VerticalOnly, v.PanningMode);
+                w.Close();
+            });
+        }
+
+        [Test("The wheel glides down and all the way back up, in one turn or in thirty")]
+        static void Glides()
+        {
+            Sta(() =>
+            {
+                Look.Still = false;
+                try
+                {
+                    MainWindow w = Window(Pictures.Sample());
+                    Open(w, "memory");
+                    Func<ScrollViewer> view = () => MainWindow.Below((DependencyObject)w.Content).OfType<ScrollViewer>().First(x => x.ScrollableHeight > 100);
+                    Action<int, int> turn = (d, times) => { for (int i = 0; i < times; i++) view().RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, d) { RoutedEvent = UIElement.PreviewMouseWheelEvent }); };
+                    foreach (int times in new[] { 1, 30 })
+                        for (int again = 0; again < 2; again++)
+                        {
+                            turn(-3600 / times, times);
+                            Check.True(Pump(() => view().VerticalOffset >= view().ScrollableHeight - 0.5, 3), times + " down: " + view().VerticalOffset);
+                            Pump(() => false, 0.4);
+                            turn(3600 / times, times);
+                            Check.True(Pump(() => view().VerticalOffset < 0.5, 3), times + " up: " + view().VerticalOffset);
+                            Pump(() => false, 0.4);
+                        }
+                    w.Close();
+                }
+                finally { Look.Still = true; }
+            });
+        }
+
+        [Test("A bar glides for a change one can see, and is simply right for a small one")]
+        static void QuietBars()
+        {
+            Sta(() =>
+            {
+                Look.Still = false;
+                try
+                {
+                    var bar = new Meterbar(Look.NamedFill("Mint", 1));
+                    var w = new Window { Content = bar, Left = -9000, Top = 0, Width = 300, Height = 80, ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                    w.Show();
+                    Check.True(Pump(() => bar.IsLoaded, 3), "never loaded");
+                    bar.Set(0.50);
+                    Check.True(bar.HasAnimatedProperties, "a big change did not glide");
+                    Pump(() => false, 0.7);
+                    bar.Set(0.51);
+                    Check.True(!bar.HasAnimatedProperties, "a small change glides");
+                    bar.Set(0.80);
+                    Check.True(bar.HasAnimatedProperties, "the next big change did not glide");
+                    w.Close();
+                }
+                finally { Look.Still = true; }
+            });
+        }
+
+        [Test("Everything in the menus can be chosen")]
+        static void Menus()
+        {
+            Sta(() =>
+            {
+                Engine e = Pictures.Sample();
+                MainWindow w = Window(e);
+                Open(w, "memory");
+                AppItem app = e.Items.First(e.CanTouch);
+                int done = 0;
+                foreach (Func<List<UI.Item>> menu in new Func<List<UI.Item>>[] { w.MoreActions, w.SortChoices, () => w.RowActions(app), w.FolderChoices })
+                    // The last first: what the first does to an app takes the others away.
+                    for (int i = menu().Count - 1; i >= 0; i--)
+                    {
+                        UI.Item item = menu()[i];
+                        if (item == null || item.Do == null) continue;
+                        Check.True(item.Title.Length > 0, "one without a name");
+                        item.Do();
+                        Settle(w);
+                        ButtonBase no = Buttons(w).FirstOrDefault(b => AutomationProperties.GetName(b) == "Cancel");
+                        if (no != null) { Press(no); Settle(w); }
+                        Open(w, "memory");
+                        done++;
+                    }
+                Check.True(done >= 10, "only " + done);
+                Check.True(UI.Menu(w.SortChoices()).Items.Count == w.SortChoices().Count, "the menu leaves some out");
+                w.Close();
+            });
+        }
+
+        [Test("The address of a word to the maker is never too long, and holds what was written")]
+        static void Issue()
+        {
+            string a = MainWindow.IssueAddress("Problem", "Memory", "It stops & starts #1\nmore", "Windows 10");
+            Check.True(a.StartsWith("https://github.com/Kernel-Hunter/boost/issues/new?title="), a);
+            Check.True(Uri.UnescapeDataString(a).Contains("[Problem] Memory: It stops & starts #1") && Uri.UnescapeDataString(a).Contains("Windows 10"), a);
+            Check.True(!a.Substring(a.IndexOf("title=")).Contains("#"), "what comes after a # would be lost");
+            // Pairs that make one letter, and an odd one before them so that every cut falls between two.
+            string long1 = "x" + string.Concat(Enumerable.Repeat("\uD83D\uDE00", 40000));
+            Check.True(MainWindow.IssueAddress("Idea", "Everything", long1, "d").Length <= 7520, "too long");
+            Check.True(MainWindow.IssueAddress("Idea", "Everything", "", null).Length < 300, "nothing written");
+        }
+
+        [Test("The sheet for a word to the maker opens, keeps what was typed, and closes")]
+        static void Sheet()
+        {
+            Sta(() =>
+            {
+                MainWindow w = Window(Pictures.Sample());
+                Open(w, "memory");
+                Action<string> press = name => { Press(Buttons(w).Last(b => AutomationProperties.GetName(b) == name)); Settle(w); };
+                Func<TextBox> box = () => MainWindow.Below((DependencyObject)w.Content).OfType<TextBox>().First(t => t.AcceptsReturn);
+                press("Report a problem or an idea");
+                Check.True(!Buttons(w).First(b => AutomationProperties.GetName(b) == "Continue on GitHub").IsEnabled, "nothing to send yet");
+                box().Text = "The list jumps";
+                press("Kind: Idea");
+                Check.Equal("The list jumps", box().Text);
+                press("Show");
+                press("Continue on GitHub");
+                press("Done");
+                Check.True(Buttons(w).All(b => AutomationProperties.GetName(b) != "Done"), "still open");
+                w.Close();
             });
         }
 
@@ -684,9 +838,11 @@ namespace Boost
                                 foreach (TextBlock t in MainWindow.Below((DependencyObject)w.Content).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
                                 {
                                     Brush on = Behind(t);
-                                    // The guidelines ask 3 to 1 of a sign.
-                                    Check.True(Contrast(t.Foreground, on) >= (t.FontFamily == UI.Icons ? 3 : 4.5), where + " " + screen + ": " + t.Text + " is " + t.Foreground + " on " + on);
+                                    Check.True(Contrast(t.Foreground, on) >= 4.5, where + " " + screen + ": " + t.Text + " is " + t.Foreground + " on " + on);
                                 }
+                                // The guidelines ask 3 to 1 of a sign.
+                                foreach (Mark m in MainWindow.Below((DependencyObject)w.Content).OfType<Mark>().Where(m => m.IsVisible))
+                                    Check.True(Contrast(m.Foreground, Behind(m)) >= 3, where + " " + screen + ": the sign " + m.Picture + " is " + m.Foreground + " on " + Behind(m));
                             }
                             w.Close();
                         });
@@ -800,7 +956,7 @@ namespace Boost
                 Open(w, "strays");
                 Press(Buttons(w).First(b => AutomationProperties.GetName(b) == "Choose All"));
                 Settle(w);
-                ButtonBase quit = Buttons(w).First(b => AutomationProperties.GetName(b).StartsWith("Quit "));
+                ButtonBase quit = Buttons(w).First(b => AutomationProperties.GetName(b) == "Quit");
                 string key = MainWindow.KeyOf(quit);
                 Check.True(w.FocusOn(key, 0), "could not be given the focus");
                 int before = e.StrayList.Count;
@@ -826,7 +982,7 @@ namespace Boost
             {
                 Engine e = Pictures.Sample();
                 MainWindow w = Window(e);
-                Func<string> shown = () => { Settle(w); return string.Join(",", Buttons(w).Where(b => b.IsVisible && AutomationProperties.GetName(b).StartsWith("Resume")).Select(b => AutomationProperties.GetName(b))); };
+                Func<string> shown = () => { Settle(w); return string.Join(",", Buttons(w).Where(b => b.IsVisible && (AutomationProperties.GetName(b) == "Resume" || AutomationProperties.GetName(b) == "Resume All")).Select(b => AutomationProperties.GetName(b))); };
                 AppItem one = e.Items.First(e.CanTouch), other = e.Items.Where(e.CanTouch).Skip(1).First();
                 e.ResumeAll();
                 e.Selected.Clear();
@@ -842,18 +998,23 @@ namespace Boost
             });
         }
 
-        [Test("A tick redraws the screen, and the keyboard stays where it was")]
+        [Test("A screen drawn anew leaves the keyboard where it was, and the tick too")]
         static void FocusStays()
         {
             Sta(() =>
             {
-                MainWindow w = Window(Pictures.Sample());
+                Engine e = Pictures.Sample();
+                MainWindow w = Window(e);
                 Open(w, "strays");
                 CheckBox box = Buttons(w).OfType<CheckBox>().First();
                 string name = AutomationProperties.GetName(box);
                 Check.True(w.FocusOn(MainWindow.KeyOf(box), 0), "could not be given the focus");
                 Press(box);
                 Settle(w);
+                Check.True(FocusManager.GetFocusedElement(w) == box, "the tick itself took it away");
+                e.Touch();
+                Settle(w);
+                Check.True(Buttons(w).OfType<CheckBox>().First().IsChecked == true, "the tick is gone");
                 var now = FocusManager.GetFocusedElement(w) as FrameworkElement;
                 Check.True(now != null && now != box && AutomationProperties.GetName(now) == name, "it went to " + now);
                 w.Close();

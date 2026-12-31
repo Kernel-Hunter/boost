@@ -23,6 +23,7 @@ namespace Boost
             if (args.Length > 0 && args[0] == StrayScan.ProbeArgument) return StrayScan.Probe(args.Skip(1).ToArray());
             // Copies of this program stand in for a leftover server, see LiveTests.
             if (args.Length > 0 && args[0] == "--sleep") { Thread.Sleep(60000); return 0; }
+            if (args.Length > 0 && args[0] == "--remember") return LiveTests.Remember();
             if (args.Length > 0 && args[0] == "--watchdog") return Program.Main(args);
             if (args.Length == 1 && args[0].StartsWith("--window")) { UiTests.Sta(() => EngineTests.ShowWindow(args[0])); return 0; }
             if (args.Length == 2 && args[0] == "--hold") { EngineTests.Hold(args[1]); return 0; }
@@ -255,6 +256,56 @@ namespace Boost
 
     public static class DecisionTests
     {
+        [Test("The page file is told of when it grows past the line, not while it stays there")]
+        static void Paging()
+        {
+            var a = new PageAlerts();
+            var t = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+            const ulong GB = 1UL << 30;
+            Check.True(!a.Evaluate(5 * GB, 2 * GB, t), "how it was at the start is no news");
+            Check.True(!a.Evaluate(1 * GB, 2 * GB, t.AddMinutes(1)), "it shrank");
+            Check.True(a.Evaluate(3 * GB, 2 * GB, t.AddMinutes(2)), "it grew past the line");
+            Check.True(!a.Evaluate(4 * GB, 2 * GB, t.AddMinutes(3)), "it only stayed there");
+            a.Evaluate(1 * GB, 2 * GB, t.AddMinutes(4));
+            Check.True(!a.Evaluate(3 * GB, 2 * GB, t.AddMinutes(5)), "twice within minutes");
+            a.Evaluate(1 * GB, 2 * GB, t.AddMinutes(6));
+            Check.True(a.Evaluate(3 * GB, 2 * GB, t.AddMinutes(30)), "later it counts again");
+            Check.True(!a.Evaluate(3 * GB, 1 * GB, t.AddMinutes(60)), "moving the line is no news");
+        }
+
+        [Test("Large figures are short, and small ones stay exact")]
+        static void Figures()
+        {
+            const ulong MB = 1UL << 20, GB = 1UL << 30;
+            Check.Equal("994 GB", Format.Whole(994 * GB));
+            Check.Equal("1.8 TB", Format.Whole(1863 * GB));
+            Check.Equal("640 MB", Format.Whole(640 * MB));
+            Check.Equal("9.6 GB", Format.Short(9830 * MB));
+            Check.Equal("310 MB", Format.Short(310 * MB));
+            Check.Equal("0 MB", Format.Short(0));
+        }
+
+        [Test("The list of cleans survives a restart, and a broken line does not stop it")]
+        static void Cleans()
+        {
+            var one = new Cleaned { What = "a|b\nc", When = new DateTime(2026, 5, 4, 3, 2, 1, DateTimeKind.Utc), Bytes = 77, ToBin = true };
+            List<Cleaned> back = Cleaned.Read(new[] { "rubbish", "1|2", "-5|1||x", "99999999999999999999|1||x", one.ToString() });
+            Check.Equal(1, back.Count);
+            Check.Equal("a|b c", back[0].What);
+            Check.Equal(one.When, back[0].When);
+            Check.True(back[0].ToBin && back[0].Bytes == 77, "the rest of it");
+            Check.Equal(0, Cleaned.Read(null).Count);
+        }
+
+        [Test("The icon of an installed app is a file on this PC, or none")]
+        static void IconFile()
+        {
+            Check.Equal(@"C:\App\a.exe", Installed.IconFile("\"C:\\App\\a.exe\",0"));
+            Check.Equal(@"C:\App\a.exe", Installed.IconFile(@"C:\App\a.exe,-101"));
+            Check.Equal(@"C:\A, B\a.ico", Installed.IconFile(@"C:\A, B\a.ico"));
+            foreach (string bad in new[] { null, "", ",0", @"\\server\share\a.exe", "a.exe", "C:a.exe", "C:\\a|b.exe" }) Check.True(Installed.IconFile(bad) == null, bad);
+        }
+
         private const ulong GB = 1073741824;
         private static readonly DateTime T = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
@@ -398,7 +449,43 @@ namespace Boost
             after[2].Cpu = 5000000;
             after[4].Mine = false;
             after[5].Suspended = true;
-            Check.Same(new[] { 10 }, Reclaim.Idle(before, after, @"C:\A\FRONT.exe").Select(x => x.Pid));
+            // The helper of the app in front has another name, and so has the helper of a kept one.
+            foreach (List<Proc> l in new[] { before, after })
+                l.AddRange(new[] { p(20, @"C:\web\view.exe"), p(21, @"C:\k\kept.exe"), p(22, @"C:\web\view.exe"), p(23, @"C:\web\view.exe"), p(24, @"C:\k\alone.exe") });
+            foreach (Proc x in after.Concat(before)) x.Ppid = x.Pid == 20 ? 11 : x.Pid == 22 ? 21 : x.Pid == 23 ? 10 : 0;
+            var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"c:\K\Kept.exe", @"C:\k\alone.exe" };
+            HashSet<ProcessKey> leave = Reclaim.Leave(after, new Dictionary<int, List<IntPtr>>(), 11, keep);
+            Check.Same(new[] { 10, 23 }, Reclaim.Idle(before, after, leave).Select(x => x.Pid).OrderBy(x => x));
+            Check.Same(new[] { 11, 20, 21, 22, 24 }, leave.Select(k => k.Pid).OrderBy(x => x));
+        }
+
+        [Test("Free Memory waits for Windows to keep up, but not for ever")]
+        static void Paces()
+        {
+            var idle = Enumerable.Range(10, 5).Select(i => new Proc { Pid = i }).ToList();
+            var at = new List<int>();
+            int clock = 0, clear = 0;
+            // After each one Windows needs 600 ms to put away what came back.
+            Func<MemoryStats> read = () => new MemoryStats { Total = 10 * GB, Available = 5 * GB, Modified = clock < clear ? GB : 0 };
+            Reclaim.Outcome o = Reclaim.Run(read, () => idle, k => { at.Add(clock); clear = clock + 600; return true; }, ms => clock += ms);
+            Check.True(o.Asked == 5 && !o.StoppedOnPaging, "did not finish");
+            for (int i = 1; i < at.Count; i++) Check.True(at[i] - at[i - 1] >= 600, "did not wait");
+            // One that never keeps up holds nobody for longer than the patience.
+            clock = 0; clear = 0; at.Clear();
+            o = Reclaim.Run(read, () => idle, k => { at.Add(clock); clear = int.MaxValue; return true; }, ms => clock += ms);
+            Check.True(o.Asked == 5 && clock < 20000, "took " + clock);
+        }
+
+        [Test("Free Memory says what it really did")]
+        static void WhatItSays()
+        {
+            var o = new Reclaim.Outcome { Freed = 803L << 20, Asked = 38 };
+            Check.Equal("Freed 803 MB from 38 idle processes.", Engine.Freed(o, null));
+            Check.Equal("Freed 803 MB from 38 idle processes. Windows' caches gave back 120 MB.", Engine.Freed(o, 120));
+            Check.True(Engine.Freed(o, Caches.Refused).EndsWith("left alone, because that was not allowed."), "refused");
+            Check.True(Engine.Freed(o, Caches.Failed).EndsWith("could not be cleared."), "failed");
+            Check.Equal("There was little sitting idle to give back.", Engine.Freed(new Reclaim.Outcome { Freed = -5L << 20, Asked = 3 }, null));
+            Check.True(Engine.Freed(new Reclaim.Outcome { Freed = -5, StoppedOnPaging = true }, null).EndsWith("Freed 0 MB."), "less than nothing");
         }
 
         [Test("Free Memory stops the moment Windows starts paging")]
@@ -886,6 +973,54 @@ namespace Boost
                 Check.True(Processes.End(key), "not ended");
                 Check.True(p.WaitForExit(5000) && !Processes.IsAlive(key), "still there");
             });
+        }
+
+        /// <summary>A program with something to lose: 64 MB it made up, checked when it is asked.</summary>
+        public static int Remember()
+        {
+            var kept = new byte[64 * 1048576];
+            new Random(7).NextBytes(kept);
+            Console.WriteLine("ready");
+            Console.ReadLine();
+            var again = new byte[kept.Length];
+            new Random(7).NextBytes(again);
+            return kept.SequenceEqual(again) ? 0 : 3;
+        }
+
+        [Test("Memory taken back from an idle program is really taken, and every byte is there when it wants it again")]
+        static void NothingIsLost()
+        {
+            using (Process p = Process.Start(new ProcessStartInfo(Self, "--remember") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true }))
+                try
+                {
+                    Check.Equal("ready", p.StandardOutput.ReadLine());
+                    Proc before = Find(p.Id);
+                    Check.True(before.Private > 60 * 1048576, "holds only " + before.Private);
+                    Check.True(Processes.Trim(before.Key), "not asked");
+                    Check.True(Until(() => Find(p.Id).Private < 20 * 1048576), "still holds " + Find(p.Id).Private);
+                    p.StandardInput.WriteLine();
+                    Check.True(p.WaitForExit(20000), "did not answer");
+                    Check.Equal(0, p.ExitCode);
+                }
+                finally { if (!p.HasExited) p.Kill(); p.WaitForExit(); }
+        }
+
+        [Test("The app in front is somebody else's window, never Boost's own")]
+        static void Front()
+        {
+            Dictionary<int, List<IntPtr>> windows = Processes.Windows();
+            int front = Processes.InFront(windows, 0);
+            Check.True(front == 0 || windows.ContainsKey(front), "a stranger");
+            Check.True(front == 0 || Processes.InFront(windows, front) != front, "took itself");
+        }
+
+        [Test("Only an administrator can have Windows' caches cleared")]
+        static void AdministratorsOnly()
+        {
+            bool may = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            int got = Caches.Clear();
+            Console.WriteLine("        " + (may ? "as an administrator: " : "as somebody else: ") + got);
+            Check.True(may ? got >= 0 : got == Caches.Refused, may + ": " + got);
         }
 
         [Test("Neither itself nor a protected process can be acted on")]
