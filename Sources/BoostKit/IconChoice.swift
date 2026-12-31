@@ -153,10 +153,13 @@ struct IconPicker: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
-            Picker("Background", selection: $look.iconBackground) {
-                ForEach(IconBackground.allCases) { Text($0.title).tag($0) }
+            HStack(spacing: 10) {
+                Text("Background").font(.system(size: 11)).foregroundStyle(.secondary)
+                Picker("Background", selection: $look.iconBackground) {
+                    ForEach(IconBackground.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
             icons
         }
     }
