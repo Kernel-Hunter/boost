@@ -892,10 +892,18 @@ namespace Boost
         public ulong Free, Total;
         /// <summary>The one Windows is on. Boost always looks there.</summary>
         public bool IsMain;
+        /// <summary>A stick or a card has none, and what is deleted there is gone.</summary>
+        public bool NoBin;
     }
 
     public static class Disk
     {
+        public static bool HasBin(string path)
+        {
+            try { return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Fixed; }
+            catch (ArgumentException) { return false; }
+        }
+
         /// <summary>Where a path really leads, every link followed, or null when it cannot be opened.</summary>
         public static string Resolve(string path)
         {
@@ -927,7 +935,7 @@ namespace Boost
                     if ((d.DriveType != DriveType.Fixed && d.DriveType != DriveType.Removable) || !d.IsReady || d.TotalSize <= 0) continue;
                     string label = d.VolumeLabel, letter = d.Name.TrimEnd('\\');
                     all.Add(new Drive { Root = d.Name, Name = (string.IsNullOrWhiteSpace(label) ? d.DriveType == DriveType.Removable ? "USB Drive" : "Local Disk" : label.Trim()) + " (" + letter + ")",
-                        Free = (ulong)d.TotalFreeSpace, Total = (ulong)d.TotalSize, IsMain = d.Name.Equals(main, StringComparison.OrdinalIgnoreCase) });
+                        Free = (ulong)d.TotalFreeSpace, Total = (ulong)d.TotalSize, IsMain = d.Name.Equals(main, StringComparison.OrdinalIgnoreCase), NoBin = !HasBin(d.Name) });
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }

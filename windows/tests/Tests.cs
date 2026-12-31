@@ -632,7 +632,7 @@ namespace Boost
             {
                 foreach (string file in new[] { "film.mkv", @"Backup\old\photos.zip", @"Documents\thesis.zip",
                     @"Windows\a.bin", @"Program Files\App\b.bin", @"Users\somebody\c.bin", @"SteamLibrary\steamapps\common\Game\d.pak", @"Stuff\steamapps\e.pak",
-                    @"Portable\Editor\data\f.bin", @"$RECYCLE.BIN\g.bin", @"Machines\pc.vhdx" }) Put(drive, file, 5000, 30);
+                    @"Portable\Editor\data\f.bin", @"$RECYCLE.BIN\g.bin", @"FileHistory\me\Data\h.bin", @"Machines\pc.vhdx" }) Put(drive, file, 5000, 30);
                 Put(drive, @"Portable\Editor\editor.dll", 10, 30);
                 Func<ICollection<string>, string[]> names = drives => LargeFileScan.Scan(new[] { Path.Combine(drive, "Documents") }, 4000, Now, () => false, drives).Select(i => i.Name).OrderBy(n => n).ToArray();
                 Check.Same(new[] { "thesis.zip" }, names(null));
@@ -661,11 +661,33 @@ namespace Boost
             });
         }
 
+        [Test("What appears in an old folder during a clean is looked at again before it goes")]
+        static void NewWhileCleaning()
+        {
+            Home(home =>
+            {
+                CleanupTarget t = DiskScan.Targets(home).Single(r => r.MinimumAgeDays > 0);
+                Check.True(t.Paths.Contains(Path.Combine(home, @"AppData\Local\Temp")), "not the row for old temporary files");
+                foreach (string name in new[] { "a", "b" }) Put(home, @"AppData\Local\Temp\" + name + @"\old", 10, 30);
+                Age(Path.Combine(home, @"AppData\Local\Temp"), 30);
+                string second = null;
+                // As soon as the first folder goes, a program writes into the other one.
+                DiskScan.Clean(t, home, Nobody, Now, Disk.Resolve, n =>
+                {
+                    if (second != null) return;
+                    second = Directory.Exists(Path.Combine(home, @"AppData\Local\Temp\b")) && !File.Exists(Path.Combine(home, @"AppData\Local\Temp\a\old")) ? "b" : "a";
+                    Put(home, @"AppData\Local\Temp\" + second + @"\new", 10);
+                });
+                Check.True(File.Exists(Path.Combine(home, @"AppData\Local\Temp\" + second + @"\new")), "the new file went");
+            });
+        }
+
         [Test("The drives of this PC are read, with the one Windows is on first")]
         static void Drives()
         {
             List<Drive> all = Disk.Drives();
             Check.True(all.Count > 0 && all[0].IsMain && all.Count(d => d.IsMain) == 1, "no main drive");
+            Check.True(!all[0].NoBin && Disk.HasBin(Program.Data) && !Disk.HasBin("nowhere"), "bin");
             foreach (Drive d in all) Check.True(d.Total > 0 && d.Free <= d.Total && d.Name.Contains("(" + d.Root.TrimEnd('\\') + ")"), d.Name);
         }
 

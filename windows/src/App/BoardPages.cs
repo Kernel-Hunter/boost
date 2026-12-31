@@ -495,7 +495,7 @@ namespace Boost
             foreach (Drive each in d.Drives)
             {
                 Drive drive = each;
-                string about = Format.Whole(drive.Total - drive.Free) + " used of " + Format.Whole(drive.Total) + ", " + Format.Whole(drive.Free) + " free";
+                string about = Format.Whole(drive.Total - drive.Free) + " used of " + Format.Whole(drive.Total) + ", " + Format.Whole(drive.Free) + " free" + (drive.NoBin ? ". It has no Recycle Bin, so Boost shows what is there and moves nothing" : "");
                 if (drive.IsMain) { yield return Line(drive.Name, about, UI.Text("Always on", 11, Look.Quiet)); continue; }
                 Grid line = Switch(drive.Name, about, d.LooksOn(drive), on => { if (engine.Busy == null) d.LookOn(drive, on); });
                 line.IsEnabled = engine.Busy == null && !d.Scanning;

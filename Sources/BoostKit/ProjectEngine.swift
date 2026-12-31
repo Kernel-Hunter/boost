@@ -57,9 +57,9 @@ public final class ProjectEngine: ObservableObject {
         // Only what is ticked now stays. The list can be used while it is read,
         // so the ticks are looked at again at the end, not remembered from here.
         if !keepingTicks { selection = [] }
-        let roots = ProjectScan.roots(extra: extraRoots + diskFolders)
-        let days = cutoffDays
+        let extra = extraRoots, days = cutoffDays
         scanTask = Task {
+            let roots = await Self.roots(extra)
             let work = Task.detached(priority: .userInitiated) {
                 ProjectScan.scan(roots: roots, olderThanDays: days,
                                  isCancelled: { Task.isCancelled })
@@ -85,9 +85,15 @@ public final class ProjectEngine: ObservableObject {
 
     // MARK: - Folders
 
-    /// On the other disks somebody switched on. Last, so a full disk cannot
-    /// use up the scan before your own projects had their turn.
-    private var diskFolders: [String] { DiskChoice.shared.active.flatMap { OtherDisks.folders(on: $0.url) } }
+    /// The folders on other disks somebody switched on come last, so a full disk
+    /// cannot use up the scan before your own projects had their turn. Not read on
+    /// the main actor: a disk that sleeps takes seconds.
+    private static func roots(_ extra: [String]) async -> [URL] {
+        let disks = await DiskChoice.shared.places()
+        return await Task.detached(priority: .userInitiated) {
+            ProjectScan.roots(extra: extra + disks.flatMap { OtherDisks.folders(on: $0) })
+        }.value
+    }
 
     /// Lets the user point the scan at a folder of their own. The panel is the
     /// consent: Boost only ever reads inside folders it was given.
@@ -125,9 +131,9 @@ public final class ProjectEngine: ObservableObject {
         trashing = true
         // Roots and cutoff are read again here, not reused from the scan, so
         // the safety check judges against the settings in force right now.
-        let roots = ProjectScan.roots(extra: extraRoots + diskFolders)
-        let days = cutoffDays
+        let extra = extraRoots, days = cutoffDays
         Task {
+            let roots = await Self.roots(extra)
             let r = await Task.detached(priority: .userInitiated) {
                 ProjectScan.moveToTrash(chosen, roots: roots, olderThanDays: days)
             }.value

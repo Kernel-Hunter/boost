@@ -44,7 +44,8 @@ enum OtherDisks {
     /// folders. Games too: a large file from there is part of a game.
     static let skipped: Set<String> = [
         "System", "Library", "Applications", "Users", "usr", "bin", "sbin", "opt", "etc", "dev", "private", "cores", "Volumes", "Network",
-        "Windows", "Program Files", "Program Files (x86)", "ProgramData", "System Volume Information", "Recovery",
+        "Windows", "Program Files", "Program Files (x86)", "ProgramData", "System Volume Information", "Recovery", "$RECYCLE.BIN",
+        "FileHistory", "WindowsImageBackup",
         "SteamLibrary", "steamapps", "Epic Games", "GOG Games",
     ]
 
@@ -100,11 +101,19 @@ final class DiskChoice: ObservableObject {
         }
     }
 
-    func read() {
-        Task {
-            let found = await Task.detached(priority: .utility) { OtherDisks.mounted() }.value
-            if found != disks { disks = found }
-        }
+    func read() { Task { await load() } }
+
+    private func load() async {
+        let found = await Task.detached(priority: .utility) { OtherDisks.mounted() }.value
+        if found != disks { disks = found }
+    }
+
+    /// The chosen disks that are here now, for a scan or a move. Right after a
+    /// start nobody has read them yet, so this does.
+    func places() async -> [URL] {
+        guard !chosen.isEmpty else { return [] }
+        await load()
+        return active.map(\.url)
     }
 
     func choose(_ disk: OtherDisk, _ on: Bool) {

@@ -76,8 +76,9 @@ public final class LargeFileEngine: ObservableObject {
         // Only what is ticked now stays. The list can be used while it is read,
         // so the ticks are looked at again at the end, not remembered from here.
         if !keepingTicks { selection = [] }
-        let minBytes = self.minBytes, disks = DiskChoice.shared.active.map(\.url)
+        let minBytes = self.minBytes
         scanTask = Task {
+            let disks = await DiskChoice.shared.places()
             let work = Task.detached(priority: .userInitiated) {
                 // Roots are found here, not on the main actor: the first read
                 // of a protected folder can wait on a permission prompt.
@@ -116,8 +117,8 @@ public final class LargeFileEngine: ObservableObject {
         let chosen = selectedItems
         guard !chosen.isEmpty, !trashing, !scanning else { return }
         trashing = true
-        let disks = DiskChoice.shared.active.map(\.url)
         Task {
+            let disks = await DiskChoice.shared.places()
             // Roots are read again here, not reused from the scan, so the
             // safety check judges against what is on disk right now.
             let r = await Task.detached(priority: .userInitiated) {

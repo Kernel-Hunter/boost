@@ -273,6 +273,7 @@ namespace Boost
             var result = new CleanResult();
             string proven = null, provenFor = null;
             var go = new List<FileSystemInfo>();
+            gone = gone ?? delegate { };
             foreach (FileSystemInfo f in Entries(t))
             {
                 string folder = Path.GetDirectoryName(f.FullName);
@@ -286,8 +287,12 @@ namespace Boost
                 if (!IsSafeToDelete(f.FullName, home, resolve, proven)) { result.Refused++; continue; }
                 if (t.MinimumAgeDays > 0 && TooNew(t, f, Files.Measure(f.FullName, () => false), utc)) { result.Skip(); continue; }
                 go.Add(f);
+                // Soon after the check, because something may begin to use it. Where age counts, at once.
+                if (go.Count < (t.MinimumAgeDays > 0 ? 1 : 200)) continue;
+                Remove(go, result, gone);
+                go.Clear();
             }
-            Remove(go, result, gone ?? delegate { });
+            Remove(go, result, gone);
             return result;
         }
 
@@ -369,7 +374,9 @@ namespace Boost
     {
         private static readonly HashSet<string> Never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "Windows", "Windows.old", "Program Files", "Program Files (x86)", "ProgramData", "Users", "$Recycle.Bin", "System Volume Information", "Recovery",
-            "PerfLogs", "MSOCache", "WindowsImageBackup", "WindowsApps", "WpSystem", "DeliveryOptimization", "Config.Msi",
+            "PerfLogs", "MSOCache",
+            // Backups that Windows made. They are the way back.
+            "WindowsImageBackup", "FileHistory", "WindowsApps", "WpSystem", "DeliveryOptimization", "Config.Msi",
             // Where shops keep games. A large file from there is part of a game.
             "steamapps", "SteamLibrary", "XboxGames", "Epic Games", "GOG Games", "Riot Games", "Battle.net", "EA Games", "Origin Games", "Ubisoft Game Launcher",
         };
