@@ -238,7 +238,7 @@ namespace Boost
         /// <summary>The new version in these tests is a copy of this program, and only says how it was started.</summary>
         public static int Started(string[] args) { File.WriteAllText(Program.Self + ".started", string.Join(" ", args)); return 0; }
 
-        /// <summary>This program says that it is Boost 0.1.0, because the whole app is compiled into it.</summary>
+        /// <summary>This program says which version of Boost it is, because the whole app is compiled into it.</summary>
         private static readonly byte[] Real = File.ReadAllBytes(Program.Self);
         private static byte[] Changed { get { var c = (byte[])Real.Clone(); c[c.Length / 2] ^= 1; return c; } }
 
@@ -250,7 +250,7 @@ namespace Boost
             With(r =>
             {
                 r.Offer(Real, Program.Version);
-                Check.Equal("Boost 0.1.0 is ready to install", r.Look());
+                Check.Equal("Boost " + Program.Version + " is ready to install", r.Look());
                 Check.Equal(News.Ready, r.Updates.News);
                 Check.Same(new[] { "Boost.exe", "Boost.exe.new" }, r.Files);
                 Check.Equal("the old one", File.ReadAllText(r.Exe));
@@ -324,7 +324,7 @@ namespace Boost
                 Check.True(r.Look().Contains("was refused"), r.Status);
                 Check.Same(new[] { "Boost.exe" }, r.Files);
             });
-            foreach (string current in new[] { Program.Version, "0.2.0" })
+            foreach (string current in new[] { Program.Version, "99.0.0" })
                 With(r =>
                 {
                     r.Offer(Real, Program.Version);
@@ -345,7 +345,7 @@ namespace Boost
                 Check.True(!r.Left && !r.Updates.IsReady, "installed");
                 Check.True(r.Status.Contains("was changed"), r.Status);
                 Check.Same(new[] { "Boost.exe" }, r.Files);
-                Check.Equal("Boost 0.1.0 is ready to install", r.Look());
+                Check.Equal("Boost " + Program.Version + " is ready to install", r.Look());
                 File.Delete(r.Exe + ".new");
                 r.Updates.RestartNow();
                 Check.True(!r.Left && r.Status.Contains("is gone"), r.Status);
@@ -363,7 +363,7 @@ namespace Boost
                 int at = BitConverter.ToInt32(foreign, 0x3C) + 4;
                 foreign[at] = 0x66; foreign[at + 1] = 0x01;
                 r.Offer(foreign, Program.Version);
-                Check.Equal("Boost 0.1.0 is ready to install", r.Look());
+                Check.Equal("Boost " + Program.Version + " is ready to install", r.Look());
                 r.Updates.RestartNow();
                 Check.True(!r.Left, "left without a new one");
                 Check.Equal("the old one", File.ReadAllText(r.Exe));
@@ -430,7 +430,7 @@ namespace Boost
                 r.Updates.InUse = () => true;
                 r.Offer(Real, Program.Version);
                 r.Look();
-                Check.Same(new[] { "Boost 0.1.0 is ready" }, r.Told);
+                Check.Same(new[] { "Boost " + Program.Version + " is ready" }, r.Told);
                 r.Updates.InstallIfQuiet();
                 Check.True(!r.Left, "with a window open");
                 r.Updates.InUse = () => false;
@@ -457,10 +457,10 @@ namespace Boost
             {
                 r.Updates.Installs = false;
                 r.Offer(Real, Program.Version);
-                Check.Equal("Boost 0.1.0 is available", r.Look());
+                Check.Equal("Boost " + Program.Version + " is available", r.Look());
                 Check.Equal(News.Available, r.Updates.News);
                 Check.Same(new[] { "Boost.exe" }, r.Files);
-                Check.Same(new[] { "Boost 0.1.0 is available" }, r.Told);
+                Check.Same(new[] { "Boost " + Program.Version + " is available" }, r.Told);
                 r.Updates.Later();
                 Check.Equal(News.None, r.Updates.News);
                 r.Updates.Fetch(true);
@@ -519,9 +519,9 @@ namespace Boost
                 Check.Equal("The answer of the update server could not be read.", r.Look());
                 r.Offer(Real, Program.Version);
                 r.Pages.Remove("/Boost.exe");
-                Check.Equal("Boost 0.1.0 could not be downloaded.", r.Look());
+                Check.Equal("Boost " + Program.Version + " could not be downloaded.", r.Look());
                 r.Offer(Real, Program.Version);
-                Check.Equal("Boost 0.1.0 is ready to install", r.Look());
+                Check.Equal("Boost " + Program.Version + " is ready to install", r.Look());
                 r.Pages.Clear();
                 r.Look();
                 Check.True(r.Updates.IsReady, "forgot what it had");

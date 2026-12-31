@@ -21,7 +21,7 @@ namespace Boost
 {
     public static class Program
     {
-        public const string Version = "0.1.0";
+        public const string Version = "0.2.0";
         public static readonly string Self = Assembly.GetExecutingAssembly().Location;
         /// <summary>BOOST_DATA moves it, so a test run never touches real settings.</summary>
         public static readonly string Data = Environment.GetEnvironmentVariable("BOOST_DATA")
