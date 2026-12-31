@@ -134,6 +134,26 @@ namespace Boost
     }
 
     /// <summary>
+    /// Once when the page file grows past the line, and not while it stays there. What
+    /// is in it at the start, or when the line is moved, is how this PC is, and no news.
+    /// </summary>
+    public sealed class PageAlerts
+    {
+        private ulong line;
+        private bool above;
+        private DateTime? last;
+        public bool Evaluate(ulong used, ulong limit, DateTime now)
+        {
+            bool over = used >= limit, crossed = line == limit && !above && over;
+            line = limit;
+            above = over;
+            if (!crossed || (last != null && now - last.Value < Alerts.Cooldown)) return false;
+            last = now;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Which processes Boost froze, so a crash cannot leave them frozen. The start
     /// time is kept beside each pid: Windows reuses numbers within minutes, not
     /// only after a restart, and waking a stranger would be wrong.

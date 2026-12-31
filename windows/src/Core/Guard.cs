@@ -52,6 +52,15 @@ namespace Boost
             return (bytes / 1024.0).ToString("0", CultureInfo.InvariantCulture) + " KB";
         }
 
+        /// <summary>For what is large: a disk, or all the memory there is.</summary>
+        public static string Whole(ulong bytes)
+        {
+            double gb = bytes / 1073741824.0;
+            return gb >= 1000 ? (gb / 1024).ToString("0.0", CultureInfo.InvariantCulture) + " TB" : gb >= 1 ? Math.Round(gb).ToString("0", CultureInfo.InvariantCulture) + " GB" : Bytes(bytes);
+        }
+        /// <summary>One figure after the point, for a card.</summary>
+        public static string Short(ulong bytes) { double gb = bytes / 1073741824.0; return gb >= 1 && gb < 100 ? gb.ToString("0.0", CultureInfo.InvariantCulture) + " GB" : Bytes(bytes); }
+
         public static string Count(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
 
         public static string Ago(TimeSpan t)
@@ -67,7 +76,7 @@ namespace Boost
 
     public sealed class MemoryStats
     {
-        public ulong Total, Available, App, Kernel, Compressed, Cached, Free, PageFileUsed, Commit, CommitLimit;
+        public ulong Total, Available, App, Kernel, Compressed, Modified, Cached, Free, PageFileUsed, Commit, CommitLimit;
         /// <summary>Windows' own low-memory signal, the one it sends to every app.</summary>
         public bool LowSignal;
 
