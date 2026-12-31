@@ -57,7 +57,7 @@ public final class ProjectEngine: ObservableObject {
         // Only what is ticked now stays. The list can be used while it is read,
         // so the ticks are looked at again at the end, not remembered from here.
         if !keepingTicks { selection = [] }
-        let roots = ProjectScan.roots(extra: extraRoots)
+        let roots = ProjectScan.roots(extra: extraRoots + diskFolders)
         let days = cutoffDays
         scanTask = Task {
             let work = Task.detached(priority: .userInitiated) {
@@ -84,6 +84,10 @@ public final class ProjectEngine: ObservableObject {
     }
 
     // MARK: - Folders
+
+    /// On the other disks somebody switched on. Last, so a full disk cannot
+    /// use up the scan before your own projects had their turn.
+    private var diskFolders: [String] { DiskChoice.shared.active.flatMap { OtherDisks.folders(on: $0.url) } }
 
     /// Lets the user point the scan at a folder of their own. The panel is the
     /// consent: Boost only ever reads inside folders it was given.
@@ -121,7 +125,7 @@ public final class ProjectEngine: ObservableObject {
         trashing = true
         // Roots and cutoff are read again here, not reused from the scan, so
         // the safety check judges against the settings in force right now.
-        let roots = ProjectScan.roots(extra: extraRoots)
+        let roots = ProjectScan.roots(extra: extraRoots + diskFolders)
         let days = cutoffDays
         Task {
             let r = await Task.detached(priority: .userInitiated) {

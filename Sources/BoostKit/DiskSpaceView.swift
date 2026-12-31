@@ -178,6 +178,7 @@ enum DiskSpaceScan {
 
 struct DiskOverviewView: View {
     @ObservedObject private var drive = DiskSpaceWatch.shared
+    @ObservedObject private var choice = DiskChoice.shared
     @ObservedObject private var caches = DiskEngine.shared
     @ObservedObject private var projects = ProjectEngine.shared
     @ObservedObject private var files = LargeFileEngine.shared
@@ -202,6 +203,7 @@ struct DiskOverviewView: View {
                 header
                 if caches.scheduledCleanWaiting { firstScheduled }
                 if Self.offersFiles(measured: files.hasScanned, scanning: files.scanning) { offerFiles }
+                DiskChoiceCard()
                 if Look.simple {
                     startHere
                 } else {
@@ -232,6 +234,7 @@ struct DiskOverviewView: View {
     }
 
     private func start() {
+        choice.watch()
         for section in Self.measured(filesAllowed: scanAll) {
             switch section {
             case .overview:   break
@@ -284,7 +287,7 @@ struct DiskOverviewView: View {
     // MARK: Header
 
     private var header: some View {
-        let disk = drive.space ?? DiskRoom()
+        let disk = choice.room(with: drive.space ?? DiskRoom())
         let safe = caches.safeBytes, held = caches.safeHeld
         let groups = groups
         return VStack(alignment: .leading, spacing: 12) {

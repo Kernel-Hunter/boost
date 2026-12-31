@@ -27,9 +27,12 @@ for icon in "${icons[@]}"; do
   done
   # The object by itself, lit as on the dark tile, for inside the windows.
   [ -s "$RENDERS/$name-cut.png" ] || "$WORK/render" $((scene / 100 * 100 + 2010 + scene % 10)) 1024 500 "$RENDERS/$name-cut.png"
-  "$WORK/tile" cutout "$RENDERS/$name-cut.png" "$WORK/$name-cut.png" 256
+  "$WORK/tile" cutout "$RENDERS/$name-cut.png" "$WORK/$name-cut.png" 512
   sips -s format heic -s formatOptions 90 "$WORK/$name-cut.png" --out "$OUT/AppIcons/$name-cut.heic" >/dev/null
 done
+# The logo by itself, for the website, the README and Windows.
+sips -Z 256 "$WORK/mint-cut.png" --out ../../docs/images/logo.png >/dev/null
+cp ../../docs/images/logo.png ../../docs/assets/img/logo.png
 [ -s "$RENDERS/mask.png" ] || "$WORK/render" 1019 512 60 "$RENDERS/mask.png"
 "$WORK/tile" mark "$RENDERS/mask.png" "$OUT/AppIcons/menubar.png"
 

@@ -37,6 +37,22 @@ struct AppIconChoiceTests {
         }
     }
 
+    @Test("Without a background unless one is chosen, and then the chosen one")
+    func background() throws {
+        #expect(IconBackground.stored(nil) == .none && IconBackground.stored("gone") == .none && IconBackground.stored("dark") == .dark)
+        #expect(IconBackground.none.isDark(mac: true) == nil)
+        #expect(IconBackground.automatic.isDark(mac: true) == true && IconBackground.automatic.isDark(mac: false) == false)
+        #expect(IconBackground.light.isDark(mac: true) == false && IconBackground.dark.isDark(mac: false) == true)
+        // Beside the middle of the left edge a tile is solid, and the object by itself is not there.
+        func alpha(_ background: IconBackground) throws -> CGFloat {
+            let picture = try #require(IconChoice.mint.dockPicture(on: background)?.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            let at = picture.width / 8
+            return try #require(NSBitmapImageRep(cgImage: picture).colorAt(x: at, y: at + at / 2)).alphaComponent
+        }
+        #expect(try alpha(.none) < 0.05)
+        #expect(try alpha(.dark) > 0.95)
+    }
+
     @Test("Every icon also comes without its tile, with nothing behind it", arguments: IconChoice.allCases)
     func cutouts(choice: IconChoice) throws {
         let image = try #require(choice.cutout)
