@@ -11,13 +11,16 @@ import Foundation
 public struct LargeFileRoots: Sendable, Equatable {
     public var deep: [URL]
     public var shallow: [URL]
+    /// Whole disks, read in full except for what `OtherDisks.skipped` names.
+    public var disks: [URL]
 
-    public init(deep: [URL], shallow: [URL] = []) {
+    public init(deep: [URL], shallow: [URL] = [], disks: [URL] = []) {
         self.deep = deep
         self.shallow = shallow
+        self.disks = disks
     }
 
-    public var isEmpty: Bool { deep.isEmpty && shallow.isEmpty }
+    public var isEmpty: Bool { deep.isEmpty && shallow.isEmpty && disks.isEmpty }
 }
 
 // MARK: - Results
@@ -146,7 +149,8 @@ public enum LargeFileScan {
     ///
     /// Nothing under `Library`, `/Applications`, `/System` or `/Volumes` is
     /// ever returned, even if one of the personal folders is a link into it.
-    public static func roots(home: URL? = nil) -> LargeFileRoots {
+    /// Other disks are, once somebody switched them on.
+    public static func roots(home: URL? = nil, disks: [URL] = []) -> LargeFileRoots {
         let h = home ?? fm.homeDirectoryForCurrentUser
         var seen = Set<String>()
         var deep: [URL] = []
@@ -160,7 +164,7 @@ public enum LargeFileScan {
         }
         let top = ProjectScan.canonical(h)
         let shallow = isAcceptableHome(top) ? [top] : []
-        return LargeFileRoots(deep: deep, shallow: shallow)
+        return LargeFileRoots(deep: deep, shallow: shallow, disks: disks)
     }
 
     /// The Projects rules (no home folder, no `Library`, no system folders),
@@ -218,17 +222,20 @@ public enum LargeFileScan {
 
         // Resolved once, so every path found below is spelled the way
         // `verify` will later spell it.
-        let walks: [(root: URL, shallow: Bool)] =
-            roots.deep.map { (ProjectScan.canonical($0), false) }
-            + roots.shallow.map { (ProjectScan.canonical($0), true) }
+        let walks: [(root: URL, shallow: Bool, disk: Bool)] =
+            roots.deep.map { (ProjectScan.canonical($0), false, false) }
+            + roots.shallow.map { (ProjectScan.canonical($0), true, false) }
+            + roots.disks.map { (ProjectScan.canonical($0), false, true) }
+        // A disk gets as much as all of your own folders, and takes nothing from them.
+        let own = walks.count - roots.disks.count
 
         for (index, walkRoot) in walks.enumerated() {
-            let (root, shallow) = walkRoot
+            let (root, shallow, disk) = walkRoot
             if isCancelled() { result.cancelled = true; return result }
             // Each folder gets an equal share of what is left, and a folder
             // that uses less hands the rest on. One huge Documents tree cannot
             // starve Movies, Music and Pictures.
-            let budget = max(1, (maxEntries - visited) / (walks.count - index))
+            let budget = disk ? maxEntries : max(1, (maxEntries - visited) / (own - index))
             var rootVisited = 0
             guard let e = fm.enumerator(
                 at: root, includingPropertiesForKeys: keys,
@@ -256,7 +263,8 @@ public enum LargeFileScan {
                 if v.isDirectory == true {
                     // A bundle is one opaque item, and a shallow root never
                     // goes below its top level.
-                    if shallow || v.isPackage == true || isOpaqueFolder(name) { e.skipDescendants() }
+                    if shallow || v.isPackage == true || isOpaqueFolder(name)
+                        || (disk && e.level == 1 && OtherDisks.skipped.contains(name)) { e.skipDescendants() }
                     continue
                 }
                 guard v.isRegularFile == true else { continue }
@@ -346,6 +354,10 @@ public enum LargeFileScan {
     static func rootContaining(_ url: URL, in roots: LargeFileRoots) -> (root: URL, shallow: Bool)? {
         for r in roots.deep.map(ProjectScan.canonical) where ProjectScan.isInside(url, of: r) {
             return (r, false)
+        }
+        for r in roots.disks.map(ProjectScan.canonical) where ProjectScan.isInside(url, of: r) {
+            let top = url.pathComponents[r.pathComponents.count]
+            return OtherDisks.skipped.contains(top) ? nil : (r, false)
         }
         let parent = url.deletingLastPathComponent()
         for r in roots.shallow.map(ProjectScan.canonical) where parent.pathComponents == r.pathComponents {

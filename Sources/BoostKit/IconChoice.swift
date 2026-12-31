@@ -3,11 +3,10 @@ import AppKit
 
 /// The app icons to choose from. Drawn by Scripts/icon/make.sh.
 ///
-/// Each comes light and dark, and follows the Mac. The usual one is a layered
-/// icon that macOS draws itself, clear and tinted too. Another choice shows in
-/// the Dock and the app switcher while the app runs, and the file in
-/// Applications keeps the usual one: writing another icon into the app would
-/// break its signature, and with it updates and permissions.
+/// Each comes by itself, and on a light and a dark tile. The choice shows in the
+/// Dock and the app switcher while the app runs. The file in Applications keeps
+/// the usual one, on the tile that macOS puts behind every icon: writing another
+/// icon into the app would break its signature, and with it updates and permissions.
 enum IconChoice: String, CaseIterable, Identifiable {
     case mint, ocean, star, sunset, dusk, loop, triangle, square, crown, flower, bolt
     var id: String { rawValue }
@@ -48,12 +47,12 @@ enum IconChoice: String, CaseIterable, Identifiable {
     /// The clear and tinted styles take the colours out of every icon.
     static func isGrey(style: String?) -> Bool { style.map { $0.hasPrefix("Clear") || $0.hasPrefix("Tinted") } ?? false }
 
-    /// As the Dock would show it now, in the style chosen in System Settings.
-    var dockPicture: NSImage? {
+    /// As the Dock should show it now, in the style chosen in System Settings.
+    func dockPicture(on background: IconBackground) -> NSImage? {
         let style = UserDefaults.standard.string(forKey: "AppleIconAppearanceTheme")
         let dark = Self.isDark(style: style, appearance: UserDefaults.standard.string(forKey: "AppleInterfaceStyle"))
-        guard let picture = picture(dark: dark), Self.isGrey(style: style) else { return picture(dark: dark) }
-        return Self.grey(picture) ?? picture
+        guard let picture = background.isDark(mac: dark).map({ picture(dark: $0) }) ?? free else { return nil }
+        return Self.isGrey(style: style) ? Self.grey(picture) ?? picture : picture
     }
 
     static func grey(_ picture: NSImage) -> NSImage? {
@@ -69,6 +68,17 @@ enum IconChoice: String, CaseIterable, Identifiable {
         context.fill(box)
         return context.makeImage().map { NSImage(cgImage: $0, size: picture.size) }
     }
+    /// The object by itself, a little larger than a tile, as it has no edge of its own.
+    private var free: NSImage? {
+        guard let object = cutout?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: 512, height: 512, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(object, in: CGRect(x: 32, y: 32, width: 448, height: 448))
+        return context.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: 512, height: 512)) }
+    }
+
     /// The object without its tile.
     var cutout: NSImage? { Self.load("\(rawValue)-cut.heic") }
 
@@ -94,6 +104,33 @@ enum IconChoice: String, CaseIterable, Identifiable {
     }
 }
 
+/// What is behind the icon in the Dock.
+enum IconBackground: String, CaseIterable, Identifiable {
+    case none, automatic, light, dark
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .none:      return "None"
+        case .automatic: return "Match Mac"
+        case .light:     return "Light"
+        case .dark:      return "Dark"
+        }
+    }
+
+    /// Whether the tile is the dark one, or nil without a tile.
+    func isDark(mac: Bool) -> Bool? {
+        switch self {
+        case .none:      return nil
+        case .automatic: return mac
+        case .light:     return false
+        case .dark:      return true
+        }
+    }
+
+    static func stored(_ name: String?) -> IconBackground { name.flatMap(IconBackground.init(rawValue:)) ?? .none }
+}
+
 /// The chosen icon without its tile, for inside a window. On the tile it
 /// looked like a sticker, and the dark tile was lost on a dark sidebar.
 struct AppMark: View {
@@ -115,6 +152,16 @@ struct IconPicker: View {
     @ObservedObject private var look = Look.shared
 
     var body: some View {
+        VStack(alignment: .trailing, spacing: 12) {
+            Picker("Background", selection: $look.iconBackground) {
+                ForEach(IconBackground.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            icons
+        }
+    }
+
+    private var icons: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: 10), count: 3), spacing: 12) {
             ForEach(IconChoice.allCases) { choice in
                 IconTile(choice: choice, on: look.icon == choice) { look.icon = choice }
@@ -128,13 +175,16 @@ private struct IconTile: View {
     let choice: IconChoice
     let on: Bool
     let pick: () -> Void
+    @ObservedObject private var look = Look.shared
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: pick) {
             VStack(spacing: 3) {
-                if let picture = choice.picture(dark: scheme == .dark) {
-                    Image(nsImage: picture).resizable().interpolation(.high).frame(width: 64, height: 64)
+                let tile = look.iconBackground.isDark(mac: scheme == .dark)
+                if let picture = tile.map({ choice.picture(dark: $0) }) ?? choice.cutout {
+                    Image(nsImage: picture).resizable().interpolation(.high)
+                        .padding(tile == nil ? 6 : 0).frame(width: 64, height: 64)
                         .padding(2)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(on ? 0.10 : 0)))
                         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)

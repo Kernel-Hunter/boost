@@ -165,9 +165,16 @@ public final class Look: ObservableObject {
         }
     }
 
-    /// Nil gives back the icon of the app itself.
+    @Published var iconBackground = IconBackground.stored(UserDefaults.standard.string(forKey: "appIconBackground")) {
+        didSet {
+            UserDefaults.standard.set(iconBackground.rawValue, forKey: "appIconBackground")
+            applyIcon()
+        }
+    }
+
+    /// Nil gives back the icon of the app itself, which follows the Mac.
     func applyIcon() {
-        NSApp.applicationIconImage = icon == .standard() ? nil : icon.dockPicture
+        NSApp.applicationIconImage = icon == .standard() && iconBackground == .automatic ? nil : icon.dockPicture(on: iconBackground)
         guard !followsIcons else { return }
         followsIcons = true
         let again: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { Look.shared.applyIcon() } }

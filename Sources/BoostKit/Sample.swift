@@ -92,6 +92,10 @@ enum Sample {
             ("Movies/Holiday 4K.mov", 14.6, 210), ("Downloads/ubuntu-26.04-desktop.iso", 6.1, 95), ("Downloads/dataset.zip", 4.4, 58),
             ("Movies/Screen recording.mov", 2.9, 130), ("Documents/Design archive.zip", 2.2, 300), ("Music/Session backup.aif", 1.2, 160),
         ]
+        DiskChoice.shared.sample([
+            OtherDisk(id: "sample-1", name: "Photos", url: URL(fileURLWithPath: "/Volumes/Photos"), room: DiskRoom(free: size(612), total: size(2000))),
+            OtherDisk(id: "sample-2", name: "Archive", url: URL(fileURLWithPath: "/Volumes/Archive"), room: DiskRoom(free: size(188), total: size(1000))),
+        ])
         LargeFileEngine.shared.sample(files.map { name, g, days in
             LargeFileItem(url: home.appending(path: name), bytes: size(g), lastAccessed: ago(days), lastModified: ago(days + 4))
         })

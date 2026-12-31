@@ -165,7 +165,7 @@ public struct BoostSettingsView: View {
         }
         Section {
             LabeledContent { IconPicker() } label: {
-                Explained("App icon", "For the Dock and this app while it is open. In the Applications folder it stays the same.")
+                Explained("App icon", "For the Dock and this app while it is open. In the Applications folder macOS puts a background behind every icon.")
             }
         }
     }
@@ -247,6 +247,7 @@ public struct BoostSettingsView: View {
                           + "The first time, \(Edition.name) shows you the list and waits.")
             }
         }
+        OtherDisksSection()
         Section {
             HStack {
                 Explained("History", history.log.entries.isEmpty ? "Nothing removed yet."
