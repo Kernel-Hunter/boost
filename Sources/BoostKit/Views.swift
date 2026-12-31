@@ -571,7 +571,7 @@ private struct MemoryRing: View {
                     }
                     VStack(spacing: 0) {
                         Text("\(mem.total >> 30)").font(.figure(20, .bold))
-                        Text("GB").font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text("GB total").font(.system(size: 10)).foregroundStyle(.secondary)
                     }
                 }
                 .frame(width: 94, height: 94)

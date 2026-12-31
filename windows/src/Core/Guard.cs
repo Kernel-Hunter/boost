@@ -85,8 +85,8 @@ namespace Boost
 
         /// <summary>
         /// Adds up what Windows holds itself, and leaves out a figure that cannot be true.
-        /// On a PC whose caches had just been cleared, these counters came to more than 60 GB
-        /// with 6 GB in use. What is left out shows as Other.
+        /// On a PC whose caches had just been cleared, the screen was seen to show more than
+        /// 16 GB here with 6 GB in use. What is left out shows as Other.
         /// </summary>
         public static ulong Holds(ulong inUse, params ulong[] parts)
         {

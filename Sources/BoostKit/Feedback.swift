@@ -155,7 +155,7 @@ struct FeedbackCard: View {
 
     var body: some View {
         if reports.mustTell {
-            line("ladybug", "\(Edition.name) reports its own faults", "When it crashes or freezes, it sends what broke, its version and your Mac's model. No name, files or apps.") {
+            line("ladybug", "\(Edition.name) reports its own faults", "After a crash, a freeze or a figure that cannot be true, it sends what broke, its version and your Mac's model. No name, files or apps.") {
                 Button("Turn Off") { reports.on = false; reports.told = true }.boostButton()
                 Button("OK") { reports.told = true }.boostProminentButton()
             }

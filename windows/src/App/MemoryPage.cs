@@ -195,7 +195,7 @@ namespace Boost
 
             var donut = new Donut { Width = 94, Height = 94, VerticalAlignment = VerticalAlignment.Center };
             TextBlock total = UI.At(UI.Figure("", 20, null, true), HorizontalAlignment.Center);
-            StackPanel middle = UI.Stack(-3, total, UI.At(UI.Text("GB", 10, Look.Quiet), HorizontalAlignment.Center));
+            StackPanel middle = UI.Stack(-3, total, UI.At(UI.Text("GB total", 10, Look.Quiet), HorizontalAlignment.Center));
             middle.VerticalAlignment = VerticalAlignment.Center;
             var ring = new Grid();
             ring.Children.Add(donut);

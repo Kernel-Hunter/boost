@@ -9,7 +9,7 @@ struct ReportsTests {
 
     private func fixture(told: Bool = true, since: Date? = .distantPast) throws -> (Reports, ProblemList, UserDefaults) {
         let store = try #require(UserDefaults(suiteName: "reports-\(UUID().uuidString)"))
-        store.set(told, forKey: "reportsTold")
+        store.set(told, forKey: Reports.toldKey)
         if let since { store.set(since, forKey: "reportsSent") }
         let list = ProblemList(file: FileManager.default.temporaryDirectory.appending(path: "reports-\(UUID().uuidString).jsonl"))
         list.add(Problem(kind: .crash, at: Date(timeIntervalSince1970: 100), version: "1.8", what: "EXC_BREAKPOINT\nBoost at \(NSHomeDirectory())/x"))
@@ -28,6 +28,35 @@ struct ReportsTests {
         let text = sent.bodies.map { String(decoding: $0, as: UTF8.self) }.joined()
         #expect(text.contains("EXC_BREAKPOINT") && text.contains("disk screen"))
         #expect(!text.contains("private words") && !text.contains(NSUserName()) && !text.contains("Users"))
+    }
+
+    @Test("A figure that cannot be true goes out in words the service takes")
+    func figure() async throws {
+        let (reports, list, _) = try fixture(since: Date(timeIntervalSince1970: 900)), sent = Sent()
+        list.add(Problem(kind: .figure, at: Date(timeIntervalSince1970: 1000), version: "1.9", what: "More in use than there is"))
+        await reports.send(from: list) { sent.bodies.append($0.httpBody ?? Data()); return true }
+        let report = try JSONDecoder().decode(Reports.Report.self, from: try #require(sent.bodies.first))
+        #expect(sent.bodies.count == 1 && report.kind == "crash")
+        #expect(report.what == "Not a crash, a figure that cannot be true.\nMore in use than there is")
+    }
+
+    @Test("Whoever agreed to crash reports is told again before figures are sent")
+    func toldAgain() throws {
+        let (_, _, store) = try fixture(told: false)
+        store.set(true, forKey: "reportsTold")
+        #expect(Reports(address: URL(string: "https://example.test"), store: store).mustTell)
+    }
+
+    @Test("A memory reading that cannot be true is noticed, and an ordinary one is not")
+    func oddMemory() {
+        let gb: UInt64 = 1 << 30
+        var m = MemStats(total: 16 * gb, used: 13 * gb, cached: 2 * gb, free: gb, compressed: 4 * gb, wired: 2 * gb)
+        #expect(m.odd == nil && MemStats().odd == nil && SystemScan.memory().odd == nil)
+        m.used = 20 * gb
+        #expect(m.odd?.hasPrefix("More in use than there is. Total 16") == true)
+        m.used = 13 * gb
+        m.wired = 15 * gb
+        #expect(m.odd?.hasPrefix("Wired and compressed") == true)
     }
 
     /// Sends one real report, so the app and the service are known to agree.

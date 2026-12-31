@@ -154,6 +154,19 @@ struct MemStats {
         return min(1.0, Double(used) / Double(total))
     }
 
+    /// What in this reading cannot be true, with the figures, or nil. Generous,
+    /// because the kernel counts some pages twice for a moment.
+    var odd: String? {
+        guard total > 0 else { return nil }
+        let what = free > total ? "More free than there is" : used > total + total / 20 ? "More in use than there is"
+            : wired + compressed > total ? "Wired and compressed are more than the whole"
+            : used + cached + free > total + total / 4 ? "The parts are more than the whole" : nil
+        return what.map {
+            "\($0). Total \(fmtBytes(total)), used \(fmtBytes(used)), cached \(fmtBytes(cached)), free \(fmtBytes(free)), "
+                + "compressed \(fmtBytes(compressed)), wired \(fmtBytes(wired))"
+        }
+    }
+
     /// The kernel's own verdict: 1 normal, 2 warning, 4 critical. It is what
     /// Activity Monitor colours its graph by, and it weighs how fast memory can
     /// be found, not how much is in use. Nil when it could not be read.

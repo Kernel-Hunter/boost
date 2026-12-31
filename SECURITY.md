@@ -56,7 +56,8 @@ an exact version in `Package.swift`.
 ## Crash reports
 
 When Boost crashes or freezes, it sends a short report the next time it opens, so
-the fault can be fixed. Boost says so on its first screen, and sends nothing
+the fault can be fixed. After version 1.9.0 it also reports a figure that cannot be
+true, such as more memory in use than the Mac has, with those figures. Boost says so on its first screen, and sends nothing
 before that message has been shown.
 
 - **What is sent.** What broke (the crash reason and the functions involved),

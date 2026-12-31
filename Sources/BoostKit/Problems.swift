@@ -4,7 +4,7 @@ import AppKit
 // and freezes on; nothing leaves the Mac from here.
 
 struct Problem: Codable, Equatable, Sendable {
-    enum Kind: String, Codable, Sendable { case crash, freeze, feedback }
+    enum Kind: String, Codable, Sendable { case crash, freeze, figure, feedback }
     let kind: Kind
     let at: Date
     let version: String
@@ -29,7 +29,7 @@ struct ProblemList: Sendable {
 }
 
 @MainActor
-final class Problems: ObservableObject {
+public final class Problems: ObservableObject {
     static let shared = Problems()
     nonisolated static let list = ProblemList(file: Edition.supportFolder.appending(path: "problems.jsonl"))
     nonisolated static var version: String {
@@ -62,6 +62,17 @@ final class Problems: ObservableObject {
                 Self.list.add(Problem(kind: .freeze, at: Date(), version: Self.version,
                                       what: String(format: "Did not answer for %.1f seconds, on the %@ screen", wait, screen)))
             }
+        }
+    }
+
+    private static var oddities: Set<String> = []
+    /// A figure that cannot be true: noted, and reported like a crash. Once for each until Boost is quit.
+    public static func odd(_ what: String) {
+        let problem = Problem(kind: .figure, at: Date(), version: version, what: what)
+        guard oddities.insert(Reports.signature(problem)).inserted else { return }
+        Task.detached(priority: .utility) {
+            list.add(problem)
+            await Reports.shared.send()
         }
     }
 

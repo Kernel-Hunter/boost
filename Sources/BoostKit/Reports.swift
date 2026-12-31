@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Sends crashes and freezes to the people who make Boost, by itself.
+/// Sends crashes, freezes and figures that cannot be true to the people who make
+/// Boost, by itself.
 ///
 /// Three rules. It says so once on the first screen, and sends nothing before
 /// that was on screen. One switch in Settings stops it. And a report holds what
@@ -17,19 +18,22 @@ final class Reports: ObservableObject {
         let app, version, macOS, mac, kind, what: String
     }
 
+    /// Named anew when more is sent than was said before, so it is said again first.
+    static let toldKey = "reportsToldFigures"
+
     let address: URL?
     private let store: UserDefaults
 
     @Published var on: Bool { didSet { store.set(!on, forKey: "reportsOff") } }
     /// The message about it was on screen.
-    @Published var told: Bool { didSet { store.set(told, forKey: "reportsTold") } }
+    @Published var told: Bool { didSet { store.set(told, forKey: Self.toldKey) } }
     private var sending = false
 
     init(address: URL? = Reports.configured, store: UserDefaults = .standard) {
         self.address = address
         self.store = store
         on = !store.bool(forKey: "reportsOff")
-        told = store.bool(forKey: "reportsTold")
+        told = store.bool(forKey: Self.toldKey)
     }
 
     nonisolated static var configured: URL? {
@@ -54,8 +58,10 @@ final class Reports: ObservableObject {
     }
 
     nonisolated static func report(_ problem: Problem, app: String, macOS: String, mac: String) -> Report {
-        Report(app: app, version: problem.version, macOS: macOS, mac: mac, kind: problem.kind.rawValue,
-               what: String(Problems.redact(problem.what).prefix(3000)))
+        // The service knows crashes and freezes only, so the text says that this is neither.
+        let figure = problem.kind == .figure
+        return Report(app: app, version: problem.version, macOS: macOS, mac: mac, kind: figure ? "crash" : problem.kind.rawValue,
+                      what: String(((figure ? "Not a crash, a figure that cannot be true.\n" : "") + Problems.redact(problem.what)).prefix(3000)))
     }
 
     /// Quiet either way. What could not be sent is tried at the next start.
@@ -99,7 +105,7 @@ struct ReportsSetting: View {
     var body: some View {
         Section {
             Toggle(isOn: $reports.on) {
-                Explained("Report faults by itself", "After a crash or a freeze, sends what broke, the version, macOS and your Mac's model. "
+                Explained("Report faults by itself", "After a crash, a freeze or a figure that cannot be true, sends what broke, the version, macOS and your Mac's model. "
                           + "Never your name, files or apps.")
             }
         }

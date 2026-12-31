@@ -337,6 +337,7 @@ public final class Engine: ObservableObject {
         }
     }
 
+    private var oddReadings = 0
     private func take(_ found: [Item]) {
         readings += 1
         // The first figures are drawn even behind another window, so it never
@@ -365,6 +366,9 @@ public final class Engine: ObservableObject {
         // seconds. That is ours, not the Mac's, so the last verdict stands.
         if busy != nil || Date() < settledAt { reading.kernelLevel = mem.kernelLevel }
         mem = reading
+        // One reading can go wrong. Three in a row are a fault.
+        oddReadings = reading.odd == nil ? 0 : oddReadings + 1
+        if oddReadings == 3, let odd = reading.odd { Problems.odd(odd) }
         // For the same reason none of it goes into the history.
         let own = busy != nil || Date() < settledAt
         if !own {

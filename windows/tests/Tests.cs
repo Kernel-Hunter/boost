@@ -1172,7 +1172,7 @@ namespace Boost
             const ulong GB = 1UL << 30;
             var m = new MemoryStats { Total = 16 * GB, Available = 9 * GB, App = 5 * GB, Kernel = 1 * GB, Cached = 6 * GB, Free = 3 * GB };
             Check.Equal(null, m.Odd(1 * GB));
-            Check.True(m.Odd(61 * GB).StartsWith("Windows' own memory. Total 16.0"), m.Odd(61 * GB));
+            Check.True(m.Odd(17 * GB).StartsWith("Windows' own memory. Total 16.0"), m.Odd(17 * GB));
             m.App = 14 * GB;
             Check.True(m.Odd(1 * GB).StartsWith("The parts are more"), "parts");
             Check.Equal(null, new Meter().Read(Processes.Snapshot()).Impossible);
