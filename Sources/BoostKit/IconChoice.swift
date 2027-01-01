@@ -164,6 +164,11 @@ enum FileIcon {
               FileManager.default.isWritableFile(atPath: app.path),
               NSWorkspace.shared.setIcon(picture, forFile: app.path) else { return false }
         store.set(picture == nil ? nil : name, forKey: "fileIcon")
+        // The Dock remembers the one before. DockTile.m shows this one instead.
+        NSWorkspace.shared.noteFileSystemChanged(app.path)
+        if let id = Bundle(url: app)?.bundleIdentifier {
+            DistributedNotificationCenter.default().postNotificationName(.init(id + ".icon"), object: nil, userInfo: nil, deliverImmediately: true)
+        }
         return true
     }
 }

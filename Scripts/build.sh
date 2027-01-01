@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 
 # One place. The release workflow reads it from here rather than being told
 # separately, so a tag and a bundle cannot disagree about what they are.
-VERSION="1.9.0"
+VERSION="1.9.1"
 
 # Where the app looks for new versions, and the key every update must be
 # signed with. The feed is docs/appcast.xml, served by the project's GitHub
@@ -114,6 +114,7 @@ PLIST
 # The .icns is for macOS 14 and 15. Later ones draw the layered icon in Assets.car.
 cp Resources/AppIcon.icns Resources/Assets.car "$STAGE/Contents/Resources/"
 cp -R Resources/ProExamples Resources/AppIcons "$STAGE/Contents/Resources/"
+./Scripts/dock-tile.sh "$STAGE"
 
 # Signed with a stable local identity, not ad-hoc ("-"). Ad-hoc signing keys
 # TCC (Accessibility, etc.) to the exact compiled bytes, so every rebuild
@@ -147,6 +148,7 @@ sign --preserve-metadata=entitlements "$SPARKLE/XPCServices/Downloader.xpc"
 sign "$SPARKLE/Autoupdate"
 sign "$SPARKLE/Updater.app"
 sign "$STAGE/Contents/Frameworks/Sparkle.framework"
+sign "$STAGE/Contents/PlugIns/DockTile.docktileplugin"
 sign "$STAGE"
 codesign --verify --deep --strict "$STAGE"
 echo "  signed: $IDENTITY"

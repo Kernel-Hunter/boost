@@ -112,6 +112,12 @@ struct AppIconChoiceTests {
         #expect(FileIcon.give(picture, named: "star none", to: app, store: store), "another choice")
         #expect(try codesign("--verify", "--deep") == 0)
 
+        // DockTile.m finds the picture this way, and has nobody to ask when it is not there.
+        let fork = [UInt8](try Data(contentsOf: app.appending(path: "Icon\r/..namedfork/rsrc")))
+        func number(_ at: Int) -> Int { fork[at..<at + 4].reduce(0) { $0 << 8 | Int($1) } }
+        let start = number(0), size = number(start)
+        #expect(NSImage(data: Data(fork[start + 4..<start + 4 + size])) != nil)
+
         // The hole in the middle of Mint shows what is behind it: nothing.
         let icon = NSWorkspace.shared.icon(forFile: app.path)
         icon.size = NSSize(width: 256, height: 256)
