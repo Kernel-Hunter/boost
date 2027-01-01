@@ -84,4 +84,42 @@ struct AppIconChoiceTests {
         #expect(mark.isTemplate)
         #expect(mark.size.height <= 18)
     }
+
+    @Test("The closed app has the chosen icon too, without a tile, and its signature still holds")
+    func fileIcon() throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "boost-icon-\(UUID().uuidString)")
+        let app = home.appending(path: "Small.app"), store = try #require(UserDefaults(suiteName: "boost-icon-test"))
+        store.removePersistentDomain(forName: "boost-icon-test")
+        defer { try? FileManager.default.removeItem(at: home); store.removePersistentDomain(forName: "boost-icon-test") }
+        try FileManager.default.createDirectory(at: app.appending(path: "Contents/MacOS"), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(atPath: "/usr/bin/true", toPath: app.appending(path: "Contents/MacOS/Small").path)
+        try Data(#"<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Small</string><key>CFBundleIdentifier</key><string>boost.test.small</string></dict></plist>"#.utf8)
+            .write(to: app.appending(path: "Contents/Info.plist"))
+        func codesign(_ arguments: String...) throws -> Int32 {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            task.arguments = arguments + [app.path]
+            task.standardError = FileHandle.nullDevice
+            try task.run()
+            task.waitUntilExit()
+            return task.terminationStatus
+        }
+        #expect(try codesign("--force", "--sign", "-") == 0)
+
+        let picture = try #require(IconChoice.mint.dockPicture(on: .none))
+        #expect(FileIcon.give(picture, named: "mint none", to: app, store: store))
+        #expect(!FileIcon.give(picture, named: "mint none", to: app, store: store), "already there")
+        #expect(FileIcon.give(picture, named: "star none", to: app, store: store), "another choice")
+        #expect(try codesign("--verify", "--deep") == 0)
+
+        // The hole in the middle of Mint shows what is behind it: nothing.
+        let icon = NSWorkspace.shared.icon(forFile: app.path)
+        icon.size = NSSize(width: 256, height: 256)
+        let pixels = NSBitmapImageRep(cgImage: try #require(icon.cgImage(forProposedRect: nil, context: nil, hints: nil)))
+        #expect(try #require(pixels.colorAt(x: pixels.pixelsWide / 2, y: pixels.pixelsHigh / 2)).alphaComponent < 0.05)
+
+        #expect(FileIcon.give(nil, named: "", to: app, store: store))
+        #expect(!FileManager.default.fileExists(atPath: app.appending(path: "Icon\r").path))
+        #expect(!FileIcon.give(picture, named: "x", to: home.appending(path: "boost"), store: store), "not an app")
+    }
 }

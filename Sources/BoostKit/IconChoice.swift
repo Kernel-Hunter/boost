@@ -4,9 +4,8 @@ import AppKit
 /// The app icons to choose from. Drawn by Scripts/icon/make.sh.
 ///
 /// Each comes by itself, and on a light and a dark tile. The choice shows in the
-/// Dock and the app switcher while the app runs. The file in Applications keeps
-/// the usual one, on the tile that macOS puts behind every icon: writing another
-/// icon into the app would break its signature, and with it updates and permissions.
+/// Dock and the app switcher while the app runs, and `FileIcon` gives it to the app
+/// in Applications, so it stays when the app is closed.
 enum IconChoice: String, CaseIterable, Identifiable {
     case mint, ocean, star, sunset, dusk, loop, triangle, square, crown, flower, bolt
     var id: String { rawValue }
@@ -145,6 +144,27 @@ struct AppMark: View {
                 .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.22), radius: 4, y: 2)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// The icon of the app in Applications, which the Dock shows while the app is closed.
+///
+/// macOS puts a tile behind every icon an app is built with, and behind none that was
+/// given to it in Finder's Get Info. So this does what Get Info does. It adds a file
+/// beside `Contents` and changes nothing that is signed. An update brings a new app
+/// without it, and the next start gives it again.
+enum FileIcon {
+    /// Gives `app` this icon, or its own back with nil. Does nothing when it has it already.
+    /// - Returns: whether anything was written.
+    @discardableResult
+    static func give(_ picture: NSImage?, named name: String, to app: URL, store: UserDefaults = .standard) -> Bool {
+        guard app.pathExtension == "app" else { return false }
+        let given = FileManager.default.fileExists(atPath: app.appending(path: "Icon\r").path)
+        guard picture == nil ? given : !given || store.string(forKey: "fileIcon") != name,
+              FileManager.default.isWritableFile(atPath: app.path),
+              NSWorkspace.shared.setIcon(picture, forFile: app.path) else { return false }
+        store.set(picture == nil ? nil : name, forKey: "fileIcon")
+        return true
     }
 }
 

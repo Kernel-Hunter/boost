@@ -174,7 +174,11 @@ public final class Look: ObservableObject {
 
     /// Nil gives back the icon of the app itself, which follows the Mac.
     func applyIcon() {
-        NSApp.applicationIconImage = icon == .standard() && iconBackground == .automatic ? nil : icon.dockPicture(on: iconBackground)
+        let picture = icon == .standard() && iconBackground == .automatic ? nil : icon.dockPicture(on: iconBackground)
+        NSApp.applicationIconImage = picture
+        let style = UserDefaults.standard.string(forKey: "AppleIconAppearanceTheme") ?? ""
+        let mac = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") ?? ""
+        FileIcon.give(picture, named: [icon.rawValue, iconBackground.rawValue, style, mac].joined(separator: " "), to: Bundle.main.bundleURL)
         guard !followsIcons else { return }
         followsIcons = true
         let again: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { Look.shared.applyIcon() } }

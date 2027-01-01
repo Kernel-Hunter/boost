@@ -100,7 +100,7 @@ The pictures show the Mac app. The Windows app has the same screens, [shown belo
 
 - The panel shows how tight memory is, the likeliest cause when things are slow, and the apps using the most. On Windows it opens from the icon by the clock.
 - Six themes in light and dark, or any of eight colors.
-- On a Mac, eleven app icons, by themselves or on a light or dark background.
+- On a Mac, eleven app icons, by themselves or on a light or dark background, also in the Dock when Boost is closed.
 - Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
 - A Simple view, if you want less on screen: one figure and your apps, without the charts.
 - An alert when memory stays tight, with the name of the app behind it. On a Mac also when swap grows.
