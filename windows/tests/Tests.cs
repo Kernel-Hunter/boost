@@ -1164,6 +1164,11 @@ namespace Boost
             Check.Equal(4UL, MemoryStats.Holds(10, 1, 60, 3));
             Check.Equal(1UL, MemoryStats.Holds(10, 1, 60, ulong.MaxValue));
             Check.Equal(0UL, MemoryStats.Holds(0, 1, 2, 3));
+            // Three pages below zero, as Windows gives it: 16384 GB.
+            const ulong GB = 1UL << 30, below = ((1UL << 32) - 3) * 4096;
+            Check.Equal(16383UL, below / GB);
+            Check.Equal(0UL, MemoryStats.Counted(below, 16 * GB));
+            Check.Equal(GB, MemoryStats.Counted(GB, 16 * GB));
         }
 
         [Test("A reading that cannot be true is noticed, and an ordinary one is not")]

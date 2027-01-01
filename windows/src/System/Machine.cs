@@ -496,13 +496,15 @@ namespace Boost
             bool signal;
             m.LowSignal = Native.QueryMemoryResourceNotification(low, out signal) && signal;
             if (query != IntPtr.Zero) Native.PdhCollectQueryData(query);
-            m.Cached = Value("Standby Cache Normal Priority Bytes") + Value("Standby Cache Reserve Bytes") + Value("Standby Cache Core Bytes") + Value("Modified Page List Bytes");
-            m.Modified = Value("Modified Page List Bytes");
-            m.Free = Value("Free & Zero Page List Bytes");
+            Func<string, ulong> value = name => MemoryStats.Counted(Value(name), m.Total);
+            m.Modified = value("Modified Page List Bytes");
+            m.Cached = value("Standby Cache Normal Priority Bytes") + value("Standby Cache Reserve Bytes") + value("Standby Cache Core Bytes") + m.Modified;
+            m.Free = value("Free & Zero Page List Bytes");
             foreach (Proc p in all) if (p.Name == "Memory Compression") m.Compressed += p.WorkingSet; else m.App += p.Private;
-            // The part of the paged pool that is in memory cannot be larger than all of it.
             ulong resident = Value("Pool Paged Resident Bytes"), drivers = Value("System Driver Resident Bytes");
-            m.Kernel = MemoryStats.Holds(m.Used > m.Compressed ? m.Used - m.Compressed : 0, fixedPool, Math.Min(resident, paged), drivers);
+            m.Kernel = MemoryStats.Holds(m.Used > m.Compressed ? m.Used - m.Compressed : 0, fixedPool,
+                // The part of the paged pool that is in memory cannot be larger than all of it.
+                MemoryStats.Counted(resident, paged), MemoryStats.Counted(drivers, m.Total));
             m.KernelParts = Format.Bytes(fixedPool) + " fixed, " + Format.Bytes(resident) + " of " + Format.Bytes(paged) + " paged, " + Format.Bytes(drivers) + " drivers";
             m.Impossible = m.Odd(fixedPool + resident + drivers);
             Graphics = Engines();

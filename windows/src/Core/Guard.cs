@@ -84,9 +84,15 @@ namespace Boost
         public string KernelParts = "";
 
         /// <summary>
+        /// One of Windows' counters, or nothing when it is more than it can be. Right after the
+        /// caches are cleared one can fall a little below zero. Windows counts pages in 32 bits,
+        /// so that reads as just under 16384 GB, and on one PC it filled the whole ring.
+        /// </summary>
+        public static ulong Counted(ulong value, ulong most) { return value <= most ? value : 0; }
+
+        /// <summary>
         /// Adds up what Windows holds itself, and leaves out a figure that cannot be true.
-        /// On a PC whose caches had just been cleared, the screen was seen to show more than
-        /// 16 GB here with 6 GB in use. What is left out shows as Other.
+        /// What is left out shows as Other.
         /// </summary>
         public static ulong Holds(ulong inUse, params ulong[] parts)
         {
