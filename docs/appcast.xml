@@ -6,6 +6,16 @@
     <description>New versions of Boost. Edited by Scripts/appcast.sh, not by hand.</description>
     <language>en</language>
     <item>
+      <title>Boost 1.9.1</title>
+      <pubDate>Fri, 01 Jan 2027 01:14:15 +0000</pubDate>
+      <sparkle:version>1.9.1</sparkle:version>
+      <sparkle:shortVersionString>1.9.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description>&lt;p&gt;See &lt;a href="https://github.com/Kernel-Hunter/boost/releases/tag/v1.9.1"&gt;what changed in Boost 1.9.1&lt;/a&gt; on GitHub.&lt;/p&gt;</description>
+      <sparkle:fullReleaseNotesLink>https://github.com/Kernel-Hunter/boost/releases/tag/v1.9.1</sparkle:fullReleaseNotesLink>
+      <enclosure url="https://github.com/Kernel-Hunter/boost/releases/download/v1.9.1/Boost.zip" length="11465412" type="application/octet-stream" sparkle:edSignature="TvSqsnemks3pEzL2r5HLAb4RiOfSquY2StI7EGPkNF9HQ9wA0GpagJq1O621Tq+bd3UeyYpDPkNXwIrvw5nDCw==" />
+    </item>
+    <item>
       <title>Boost 1.9.0</title>
       <pubDate>Thu, 31 Dec 2026 23:30:01 +0000</pubDate>
       <sparkle:version>1.9.0</sparkle:version>
