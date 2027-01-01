@@ -46,7 +46,7 @@ card() {
 .b{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:700;letter-spacing:-1px}.b img{width:68px;margin-left:-4px}
 h1{font-size:62px;line-height:1.04;letter-spacing:-1.6px;font-weight:700;margin:30px 0 22px}h1 span{color:#76e0ab;display:block;white-space:nowrap}
 p{font-size:23px;line-height:1.38;color:#aab5af}
-</style><div class=wash></div><img class=app src=memory-busy.png><div class=t><div class=b><img src=mark.png>Boost</div><h1>See what fills<br>your Mac. <span>Get it back.</span></h1><p>Memory, disk space and AI models.<br>Free and open source.</p></div>
+</style><div class=wash></div><img class=app src=memory-busy.png><div class=t><div class=b><img src=mark.png>Boost</div><h1>See what fills<br>your Mac or PC. <span>Get it back.</span></h1><p>Memory, disk space and AI models.<br>Free and open source.</p></div>
 HTML
   "$chrome" --headless --disable-gpu --user-data-dir="$work/profile" --allow-file-access-from-files --hide-scrollbars \
     --force-device-scale-factor="${3:-2}" --window-size="1280,$1" --screenshot="$work/raw.png" "file://$work/card.html" >/dev/null 2>&1

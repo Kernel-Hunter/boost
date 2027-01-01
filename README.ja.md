@@ -6,14 +6,14 @@
 
 # Boost
 
-**メモリとディスク容量のための、無料のオープンソース Mac アプリ。**<br>
+**メモリとディスク容量のための、Mac と Windows 向けの無料オープンソースアプリ。**<br>
 メニューバーに常駐し、RAM を本当に使っているものを示し、使っていないアプリを一時停止し、安全に削除できるものを見つけます。ターミナルを閉じたあとも動き続けている開発サーバー、MCP サーバー、コーディングエージェントも見つけます。
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [Web サイト](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [ダウンロード](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@
 CleanMyMac、iStat Menus、AppCleaner を検討したものの、サブスクリプションは避けたい。そんな方に、Boost は多くの人が実際に使う部分をひととおり提供します。アカウントは不要で、解析ツールもなく、通信するのはアップデート確認と、クラッシュ後のレポートだけで、どちらもオフにできます。
 
 ## インストール
+
+| お使いのコンピュータ | ダウンロード | そのあと |
+| --- | --- | --- |
+| **Mac**, macOS 14 以降、Apple Silicon または Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | 開いて Boost を「アプリケーション」にドラッグします |
+| **Windows** 10 または 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | 置いておける場所に移して開きます |
+
+Windows では初回に SmartScreen の警告が出ます。**詳細情報**を選び、**実行**を選んでください。
+
+Mac では Homebrew も使えます。
 
 ```bash
 brew install --cask kernel-hunter/boost/boost

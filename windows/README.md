@@ -127,7 +127,6 @@ always carries a warning, where the Mac app splits them in two.
 
 It has been used on real PCs with Windows 11 and Windows 10. What nobody has tried:
 
-- The administrator part of Free Memory on a PC in use. Only a test has run it.
 - Emptying the Recycle Bin from Boost, because that would have emptied a real one.
 - Windows on ARM, several monitors with different scaling, and running as administrator
   beside other people's sessions.

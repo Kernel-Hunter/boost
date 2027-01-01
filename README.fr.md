@@ -6,14 +6,14 @@
 
 # Boost
 
-**Une application Mac gratuite et open source pour la mémoire et l'espace disque.**<br>
+**Une application gratuite et open source, sur Mac et Windows, pour la mémoire et l'espace disque.**<br>
 Elle vit dans la barre des menus, montre ce qui utilise vraiment votre RAM, met en pause les apps que vous n'utilisez pas et trouve ce qu'on peut supprimer sans risque. Elle trouve aussi les serveurs de développement, serveurs MCP et agents de code qui tournent encore après la fermeture du terminal.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [Site web](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [Télécharger](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@ Elle vit dans la barre des menus, montre ce qui utilise vraiment votre RAM, met 
 Si vous avez regardé CleanMyMac, iStat Menus ou AppCleaner sans vouloir d'abonnement, Boost couvre les fonctions que la plupart des gens utilisent vraiment. Pas de compte, pas d'analytique, et il n'envoie que deux choses, que vous pouvez désactiver : une vérification de mise à jour et un rapport après un plantage.
 
 ## Installation
+
+| Votre ordinateur | Téléchargement | Ensuite |
+| --- | --- | --- |
+| **Mac**, macOS 14 ou plus récent, Apple Silicon ou Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | Ouvrez-le et glissez Boost dans Applications |
+| **Windows** 10 ou 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | Placez-le là où il peut rester et ouvrez-le |
+
+Sous Windows, SmartScreen affiche un avertissement la première fois. Choisissez **Informations complémentaires**, puis **Exécuter quand même**.
+
+Sur Mac, vous pouvez aussi utiliser Homebrew :
 
 ```bash
 brew install --cask kernel-hunter/boost/boost

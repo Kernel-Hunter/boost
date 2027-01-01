@@ -6,14 +6,14 @@
 
 # Boost
 
-**一款免费开源的 Mac 内存与磁盘空间工具。**<br>
+**一款免费开源的内存与磁盘空间工具，支持 Mac 和 Windows。**<br>
 它常驻菜单栏，告诉你内存到底被谁占用，可以暂停你暂时不用的应用，并找出可以放心清理的内容。它还能找出关闭终端后仍在运行的开发服务器、MCP 服务器和编程智能体。
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [官网](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [下载](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@
 如果你看过 CleanMyMac、iStat Menus 或 AppCleaner，又不想订阅付费，Boost 涵盖了大多数人真正会用到的部分。无需账号，没有统计分析，只有检查更新和崩溃后的报告会联网，两者都可以关闭。
 
 ## 安装
+
+| 你的电脑 | 下载 | 然后 |
+| --- | --- | --- |
+| **Mac**, macOS 14 或更高版本，Apple Silicon 或 Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | 打开后将 Boost 拖到“应用程序” |
+| **Windows** 10 或 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | 放到固定的位置，然后打开 |
+
+在 Windows 上，首次打开时 SmartScreen 会发出警告。点击**更多信息**，然后点击**仍要运行**。
+
+在 Mac 上也可以使用 Homebrew：
 
 ```bash
 brew install --cask kernel-hunter/boost/boost

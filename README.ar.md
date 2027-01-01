@@ -6,14 +6,14 @@
 
 # Boost
 
-**تطبيق ماك مجاني ومفتوح المصدر للذاكرة ومساحة القرص.**<br>
+**تطبيق مجاني ومفتوح المصدر للذاكرة ومساحة القرص، على ماك وويندوز.**<br>
 يعمل من شريط القوائم، ويُظهر ما يستهلك ذاكرة RAM فعلاً، ويوقف مؤقتاً التطبيقات التي لا تستخدمها، ويجد ما يمكن حذفه بأمان. كما يعثر على خوادم التطوير وخوادم MCP ووكلاء البرمجة التي ما زالت تعمل بعد إغلاق الطرفية.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [الموقع](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [التنزيل](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@
 إذا نظرت إلى CleanMyMac أو iStat Menus أو AppCleaner ولم ترغب في اشتراك، فإن Boost يغطي الأجزاء التي يستخدمها معظم الناس فعلاً. لا حساب ولا تحليلات، ولا يرسل سوى أمرين يمكنك إيقافهما: التحقق من التحديثات، وتقرير بعد حدوث عطل.
 
 ## التثبيت
+
+| حاسوبك | التنزيل | بعد ذلك |
+| --- | --- | --- |
+| **Mac**, macOS 14 أو أحدث، Apple Silicon أو Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | افتحه واسحب Boost إلى مجلد التطبيقات |
+| **Windows** 10 أو 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | ضعه في مكان ثابت ثم افتحه |
+
+على ويندوز يظهر تحذير SmartScreen في المرة الأولى. اختر **مزيد من المعلومات** ثم **التشغيل على أي حال**.
+
+على ماك يمكنك أيضاً استخدام Homebrew:
 
 ```bash
 brew install --cask kernel-hunter/boost/boost

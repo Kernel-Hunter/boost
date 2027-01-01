@@ -2,19 +2,18 @@
 
 <div align="center">
 
-<a href="https://kernel-hunter.github.io/boost/"><img src="docs/images/banner.png" alt="Boost. See what fills your Mac. Get it back." width="100%"></a>
+<a href="https://kernel-hunter.github.io/boost/"><img src="docs/images/banner.png" alt="Boost. See what fills your Mac or PC. Get it back." width="100%"></a>
 
 <h1>Boost</h1>
 
 **You closed the terminal. The servers it started may still be running.**<br>
-Boost finds dev servers, MCP servers and coding agents that were left behind, and shows the memory each one holds. It also shows what else fills your Mac's memory and disk. Free and open source.
+Boost finds dev servers, MCP servers and coding agents that were left behind, and shows the memory each one holds. It also shows what else fills your memory and disk. Free and open source, for Mac and Windows.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [**Download**](https://kernel-hunter.github.io/boost/#install) &nbsp;·&nbsp;
 [Website](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
@@ -41,12 +40,8 @@ On a Mac you can also use Homebrew:
 brew install --cask kernel-hunter/boost/boost
 ```
 
-### On Windows 10 and 11
-
-It is not signed for Windows, so SmartScreen warns the first time. Choose **More info**, then **Run anyway**.
-
-It has Memory, Left Running and Disk Space, but not everything the Mac app has. It has been used on
-real PCs with Windows 10 and Windows 11. [What it does and what is missing](windows/README.md).
+On Windows, SmartScreen warns the first time, because Boost is not signed for Windows.
+Choose **More info**, then **Run anyway**.
 
 ## See it
 
@@ -54,22 +49,24 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 
 ## Features
 
+The pictures show the Mac app. The Windows app has the same screens, [shown below](#the-same-app-on-windows).
+
 ### Find what kept running
 
 <img src="docs/images/strays.png" alt="Boost's Left Running screen: two dev servers and an MCP server still running after their terminal closed" width="100%">
 
 - **Left Running** finds MCP servers, dev servers and coding agents that outlived their terminal, and the memory each one holds.
 - You see which project each one belongs to and how long it has been running. Nothing is chosen until you choose it.
-- Services run by launchd or `brew services` are never listed.
+- Services are never listed, such as those run by launchd or `brew services` on a Mac.
 
-### Know why your Mac is slow
+### Know why your computer is slow
 
 <img src="docs/images/memory.png" alt="Boost's Memory screen: memory, processor, graphics and disk at the top, then a day of memory use, what fills it and the biggest apps" width="100%">
 
 - One line names the cause: an app holding most of the memory, one keeping the processor busy, heat, or a full disk. When nothing is wrong, it says so.
-- Memory, processor, graphics, their temperatures and free space, with a week of history.
+- Memory, processor, graphics and free space, with a week of memory history. The Mac app also shows temperatures.
 - **Pause** freezes an app and its helpers. It uses no processor and resumes exactly where it was.
-- **Free Memory** asks macOS for idle memory back. It closes none of your apps and asks for no password.
+- **Free Memory** gets idle memory back. It closes none of your apps and asks for no password.
 
 ### See your disk as a map
 
@@ -79,14 +76,14 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 - **Choose Safe** picks only what comes back by itself. Tools that a program is running from stay, and browsers can stay open.
 - Old `node_modules`, build folders and virtualenvs in projects you have not touched for months.
 - More than one disk? Switch on the others and Boost looks there too. Systems, programs, games and backups on them are left out.
-- Uninstall an app with its leftovers, and undo it.
+- On a Mac, uninstall an app with its leftovers, and undo it. On Windows, Boost opens the app's own uninstaller.
 
 <img src="docs/images/ai-models.png" alt="Boost's AI Models screen: Ollama and Hugging Face models with their sizes" width="100%">
 
 - **AI Models** lists what Ollama, Hugging Face and LM Studio downloaded, and what removing each one frees.
-- Caches of Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright and Xcode.
+- Caches of Homebrew, npm, Yarn, pnpm, Bun, pip, uv, Cargo, Go, CocoaPods, Gradle, Playwright and Xcode. On Windows also NuGet.
 
-### In your menu bar, in your colors
+### In your menu bar or by the clock, in your colors
 
 <p>
 <img src="docs/images/themes.png" alt="The Memory screen in six themes: Silk, Midnight, Forest, Plum, Ember and Graphite" width="69%">
@@ -101,15 +98,27 @@ real PCs with Windows 10 and Windows 11. [What it does and what is missing](wind
 <img src="docs/images/simple.png" alt="The Memory and Disk Space screens in the Simple view: one large figure and a list" width="100%">
 </p>
 
-- The panel shows how tight memory is, the likeliest cause of a slow Mac, and the apps using the most.
+- The panel shows how tight memory is, the likeliest cause when things are slow, and the apps using the most. On Windows it opens from the icon by the clock.
 - Six themes in light and dark, or any of eight colors.
-- Eleven app icons, by themselves or on a light or dark background.
+- On a Mac, eleven app icons, by themselves or on a light or dark background.
 - Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
 - A Simple view, if you want less on screen: one figure and your apps, without the charts.
-- An alert when swap grows or memory stays tight, with the name of the app behind it.
+- An alert when memory stays tight, with the name of the app behind it. On a Mac also when swap grows.
+
+### The same app on Windows
+
+<p>
+<img src="windows/images/memory.png" alt="Boost on Windows: memory, processor, graphics and disk use, a day of memory use, and the biggest apps" width="49%">
+<img src="windows/images/disk-overview.png" alt="Boost's Disk Space screen on Windows: what is safe to clean, the drives, and a map of what fills the disk" width="49%">
+</p>
+
+- Memory, Left Running and Disk Space, with Pause, Close and Free Memory, on Windows 10 and 11.
+- The same themes, the Glass and Matte materials, and the Simple view.
+- One file, with no installer. It has the same version number as the Mac app and updates itself too.
+- Not there yet: temperatures, leftovers of uninstalled apps, and pausing apps automatically. [More about the Windows app](windows/README.md).
 
 <details>
-<summary><b>Every feature in detail</b></summary>
+<summary><b>Every feature of the Mac app in detail</b></summary>
 
 <br>
 
@@ -149,18 +158,19 @@ systems get a drawn version of the same look.
 
 ## Why it is built this way
 
-Most Mac cleaners show you a big number and offer to make it smaller. The number
-is usually cached memory, which macOS is using well, and shrinking it makes your
-Mac slower. Boost does the opposite on purpose.
+Most cleaners show you a big number and offer to make it smaller. The number
+is usually cached memory, which the system is using well, and shrinking it makes your
+computer slower. Boost does the opposite on purpose.
 
-- **It tells you when there is nothing to do.** It uses the pressure
+- **It tells you when there is nothing to do.** On a Mac it uses the pressure
   level macOS itself reports, the one behind Activity Monitor's graph, so a full
-  bar or some old swap does not raise an alarm.
+  bar or some old swap does not raise an alarm. On Windows it listens to the system's own
+  low memory signal.
 - **It explains a figure before offering to change it.** Cached memory is shown
   as available, because it is.
 - **Nothing is ticked for you.** Removing files should be a decision.
-- **Almost everything goes to the Trash**, so you can put it back. Only the
-  caches in Disk Space are deleted, and the screen says so.
+- **Almost everything goes to the Trash or the Recycle Bin**, so you can put it back.
+  Only the caches in Disk Space are deleted, and the screen says so.
 - **Two safety layers guard deletion.** An allowlist of what may be scanned, and a
   second check of the resolved path right before each removal. A symlink in a
   cache that points at your documents is how tools like this destroy data, and
@@ -174,21 +184,22 @@ completely, with or without Boost.
 
 Boost updates itself. It looks for a new version when it opens and every five
 minutes, downloads it, and installs it while you are not using Boost. Then it comes
-back in the menu bar. If Boost is open, a card in the sidebar says when a version is
-ready, with a button to restart. This works the same if you installed with Homebrew.
+back in the menu bar, or by the clock on Windows. If Boost is open, a card in the
+sidebar says when a version is ready, with a button to restart. This works the same if
+you installed with Homebrew.
 
 To decide each time, turn off "Install updates by itself" in Settings, Updates. You
 then see what changed and click Install.
 
-If you have 1.4.1 or older, update once the old way (`brew upgrade --cask boost`,
+If you have 1.4.1 or older on a Mac, update once the old way (`brew upgrade --cask boost`,
 or download the new zip). After that the app does it.
 
 <details>
-<summary><b>About signing and Gatekeeper</b></summary>
+<summary><b>About signing, Gatekeeper and SmartScreen</b></summary>
 
 <br>
 
-Boost is not notarized, because notarizing needs a paid Apple Developer
+On a Mac, Boost is not notarized, because notarizing needs a paid Apple Developer
 account. A downloaded `.zip` will be stopped by Gatekeeper
 the first time. The Homebrew cask clears the quarantine flag for you, and building
 from source never sets one, so use one of those two.
@@ -196,6 +207,10 @@ from source never sets one, so use one of those two.
 If you downloaded the zip anyway: on macOS 14, right-click the app and choose
 Open. On macOS 15 and later, open it once, then go to System Settings, Privacy &
 Security, and click Open Anyway next to the message about Boost.
+
+On Windows, `Boost.exe` has no paid certificate, so SmartScreen says it does not know the
+publisher. The checksum of each file is on its release page. An update is installed only
+if it carries a signature made with Boost's own key.
 
 </details>
 
@@ -225,12 +240,18 @@ default, because it gets more back. At that level macOS may also end idle backgr
 helpers, as it does whenever memory runs out. Turn off Reclaim more in Settings for
 the gentler way.
 
+On Windows, Boost does use `EmptyWorkingSet`, and carefully: only on your own apps that did
+nothing for a moment, one at a time, and it stops when memory starts going to the page
+file. [How it works on Windows](windows/README.md#what-works-differently-and-why).
+
 </details>
 
 <details>
 <summary><b>What permissions does it need?</b></summary>
 
 <br>
+
+On a Mac:
 
 | What | Why | When |
 | --- | --- | --- |
@@ -240,6 +261,9 @@ the gentler way.
 | Notifications | The swap and pressure alerts | Only if you turn them on |
 | Login item | Starting Boost at login | Only if you turn it on |
 | Admin password | `/usr/sbin/purge` | Only if you turn on the optional disk cache purge |
+
+On Windows it runs without administrator rights. Windows asks for them only when you press
+Free Memory with one of the two cache options on, and both are off at first.
 
 Boost does not track how you use it. It makes two kinds of network request. The
 first is the update check: it downloads a small file listing the latest version from
@@ -307,11 +331,13 @@ them off in Settings, under General.
 ```
 
 Pins made in the app are written to `~/Library/Application Support/Boost/keep.txt`,
-and the script reads the same file.
+and the script reads the same file. It runs on a Mac only.
 
 </details>
 
 ## Building and contributing
+
+On a Mac:
 
 ```bash
 git clone https://github.com/Kernel-Hunter/boost.git
@@ -327,7 +353,16 @@ It builds with the Command Line Tools, so Xcode is not required.
 
 Use `Scripts/test.sh` rather than `swift test`. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the two flags it needs and why their error
-messages blame the wrong thing. Issues and pull requests are welcome. The bug
+messages blame the wrong thing.
+
+On Windows there is nothing to install, because the compiler comes with Windows:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File windows\build.ps1
+powershell -ExecutionPolicy Bypass -File windows\test.ps1
+```
+
+Issues and pull requests are welcome. The bug
 report form asks for a Copy Report from the popover, which makes memory problems
 much easier to track down.
 

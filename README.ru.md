@@ -6,14 +6,14 @@
 
 # Boost
 
-**Бесплатное приложение для Mac с открытым кодом: память и место на диске.**<br>
+**Бесплатное приложение с открытым кодом для Mac и Windows: память и место на диске.**<br>
 Живёт в строке меню, показывает, что на самом деле занимает оперативную память, приостанавливает приложения, которыми вы не пользуетесь, и находит то, что можно безопасно удалить. Ещё находит серверы разработки, MCP-серверы и агентов для программирования, которые продолжают работать после закрытия терминала.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [Сайт](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [Скачать](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@
 Если вы смотрели на CleanMyMac, iStat Menus или AppCleaner, но не хотели платить за подписку, Boost закрывает то, чем люди действительно пользуются. Без учётной записи, без аналитики, а в сеть уходят только проверка обновлений и отчёт после сбоя, и то и другое можно отключить.
 
 ## Установка
+
+| Ваш компьютер | Скачать | Затем |
+| --- | --- | --- |
+| **Mac**, macOS 14 или новее, Apple Silicon или Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | Откройте и перетащите Boost в «Программы» |
+| **Windows** 10 или 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | Положите туда, где файл может остаться, и откройте |
+
+В Windows при первом запуске SmartScreen покажет предупреждение. Нажмите **Подробнее**, затем **Выполнить в любом случае**.
+
+На Mac можно также использовать Homebrew:
 
 ```bash
 brew install --cask kernel-hunter/boost/boost

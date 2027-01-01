@@ -6,14 +6,14 @@
 
 # Boost
 
-**Eine kostenlose Open-Source-Mac-App für Arbeitsspeicher und Speicherplatz.**<br>
+**Eine kostenlose Open-Source-App für Mac und Windows, für Arbeitsspeicher und Speicherplatz.**<br>
 Sie sitzt in der Menüleiste, zeigt, was deinen RAM wirklich belegt, pausiert Apps, die du gerade nicht brauchst, und findet, was sich gefahrlos löschen lässt. Außerdem findet sie Entwicklungsserver, MCP-Server und Coding-Agents, die nach dem Schließen des Terminals weiterlaufen.
 
 [![Release](https://img.shields.io/github/v/release/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/releases/latest)
 [![Stars](https://img.shields.io/github/stars/Kernel-Hunter/boost?style=for-the-badge&logo=github&logoColor=white&labelColor=0d1117&color=159e86)](https://github.com/Kernel-Hunter/boost/stargazers)
 [![License](https://img.shields.io/badge/license-GPL--3.0-159e86?style=for-the-badge&logo=gnu&logoColor=white&labelColor=0d1117)](LICENSE)
 [![macOS](https://img.shields.io/badge/macOS-14%2B-159e86?style=for-the-badge&logo=apple&logoColor=white&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
-[![Universal](https://img.shields.io/badge/Apple_Silicon-%2B_Intel-159e86?style=for-the-badge&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-10_and_11-159e86?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIgMmg5LjV2OS41SDJ6TTEyLjUgMkgyMnY5LjVoLTkuNXpNMiAxMi41aDkuNVYyMkgyek0xMi41IDEyLjVIMjJWMjJoLTkuNXoiLz48L3N2Zz4%3D&labelColor=0d1117)](https://github.com/Kernel-Hunter/boost/releases/latest)
 
 [Website](https://kernel-hunter.github.io/boost/) &nbsp;·&nbsp;
 [Download](https://github.com/Kernel-Hunter/boost/releases/latest) &nbsp;·&nbsp;
@@ -33,6 +33,15 @@ Sie sitzt in der Menüleiste, zeigt, was deinen RAM wirklich belegt, pausiert Ap
 Wenn du dir CleanMyMac, iStat Menus oder AppCleaner angesehen hast, aber kein Abo wolltest, deckt Boost die Teile ab, die die meisten wirklich nutzen. Kein Konto, keine Analytics, und nur zwei Dinge gehen ins Netz, beide abschaltbar: die Update-Prüfung und ein Bericht nach einem Absturz.
 
 ## Installation
+
+| Dein Computer | Download | Danach |
+| --- | --- | --- |
+| **Mac**, macOS 14 oder neuer, Apple Silicon oder Intel | [Boost.zip](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.zip) | Öffnen und Boost in den Ordner „Programme“ ziehen |
+| **Windows** 10 oder 11 | [Boost.exe](https://github.com/Kernel-Hunter/boost/releases/latest/download/Boost.exe) | An einen festen Ort legen und öffnen |
+
+Unter Windows warnt SmartScreen beim ersten Mal. Wähle **Weitere Informationen** und dann **Trotzdem ausführen**.
+
+Auf dem Mac geht es auch mit Homebrew:
 
 ```bash
 brew install --cask kernel-hunter/boost/boost
