@@ -3,7 +3,7 @@ name: Windows
 # Apart from CI, so a change to the Mac app does not wait for a Windows machine.
 on:
   push:
-    branches: [main, next]
+    branches: [main]
     paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', 'docs/windows-update.txt', '.github/workflows/windows.yml']
   pull_request:
     paths: ['windows/**', 'docs/images/icon.png', 'docs/assets/img/mark.png', 'Resources/ProExamples/**', 'docs/windows-update.txt', '.github/workflows/windows.yml']
