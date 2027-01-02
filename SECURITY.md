@@ -22,7 +22,7 @@ Expect a reply within a week. There is no bounty — this is a solo project.
 | `SIGTERM` / `SIGKILL` | Close and Force Quit | Same |
 | `sysctl(KERN_PROC_ALL)` | Read the process table | Read-only, no privileges needed |
 | `proc_pid_rusage` | Per-process memory and CPU | Read-only; fails for root-owned processes, which is why they show `—` |
-| Accessibility (optional) | Count an app's open windows, for "close button quits the app" | Read-only, window counts only. Off unless you enable the feature |
+| Accessibility (optional) | See whether an app still has a window open, for "close button quits the app" and after you click Close | Read-only: how many windows, and whether each is minimized. Needs your permission |
 | Admin password (optional) | `/usr/sbin/purge` | Off by default. See below |
 
 It does **not** read window contents, keystrokes or files, and it does not track
@@ -60,7 +60,8 @@ the fault can be fixed. From version 1.9.1 it also reports a figure that cannot 
 true, such as more memory in use than the Mac has, with those figures. Boost says so on its first screen, and sends nothing
 before that message has been shown.
 
-- **What is sent.** What broke (the crash reason and the functions involved),
+- **What is sent.** What broke (the crash reason and the functions involved; for a
+  freeze how long, on which screen and in which functions),
   Boost's version, the macOS version and the Mac's model. No name, no file, no
   list of apps, and nothing that ties two reports to the same Mac. The home
   folder's name and email addresses are taken out before sending.
@@ -96,11 +97,16 @@ interpolation.
 
 ## Accessibility access
 
-Used by exactly one optional feature, "close button quits the app", which needs
-to know whether an app still has windows open. macOS exposes no other way to
-ask. Boost reads window *counts* and nothing else — not titles, not contents.
+Used in two places, and only if you give the permission:
 
-Turn the feature off and Boost never calls the API.
+- "Close button quits the app" needs to know whether an app still has windows open.
+- When you click Close and the app is still running a moment later, Boost looks
+  whether it shows a window. An app that does is asking you something, such as
+  whether to save, and is left alone. One that shows none is ended.
+
+Boost reads how many windows there are and whether each is minimized, not titles
+and not contents. Without the permission, the first does not work and the second
+never ends an app by force.
 
 ## Code signing
 

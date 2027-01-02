@@ -1019,7 +1019,7 @@ struct AccessibilityBanner: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(Edition.name) needs Accessibility access")
                     .font(.system(size: 12, weight: .semibold))
-                Text("It's how \(Edition.name) sees whether an app still has windows open. Nothing else uses it.")
+                Text("It's how \(Edition.name) sees whether an app still has windows open. It reads nothing else.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
             Spacer()
