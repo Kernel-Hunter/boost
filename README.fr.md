@@ -58,7 +58,7 @@ Nécessite macOS 14 ou plus récent. Un seul binaire universel pour Apple Silico
 
 ### Mise à jour
 
-À partir de la 1.5.0, Boost se met à jour tout seul. Choisissez Check for Updates… dans le menu Boost, ou laissez-le vérifier à l'ouverture puis toutes les cinq minutes (il vous le demande la deuxième fois que vous l'ouvrez). Quand une nouvelle version sort, vous voyez ce qui a changé et vous cliquez sur Install. Il n'y a rien à supprimer ni à télécharger à la main, et cela fonctionne de la même façon si vous l'avez installé avec Homebrew.
+À partir de la 1.5.0, Boost se met à jour tout seul. Choisissez Check for Updates… dans le menu Boost, ou laissez-le vérifier à l'ouverture puis toutes les cinq minutes. Quand une nouvelle version sort, vous voyez ce qui a changé et vous cliquez sur Install. Il n'y a rien à supprimer ni à télécharger à la main, et cela fonctionne de la même façon si vous l'avez installé avec Homebrew.
 
 Si vous avez la 1.4.1 ou une version plus ancienne, mettez à jour une fois à l'ancienne (`brew upgrade --cask boost`, ou téléchargez le nouveau zip). Ensuite, c'est l'app qui s'en charge.
 
@@ -149,13 +149,13 @@ Comptez de quelques centaines de Mo à environ un gigaoctet lors d'une exécutio
 | Quoi | Pourquoi | Quand |
 | --- | --- | --- |
 | Aucune | Lire la table des processus et les statistiques mémoire, et envoyer des signaux à vos propres apps | Toujours |
-| Accessibility | Compter les fenêtres ouvertes d'une app | Seulement pour « le bouton de fermeture quitte l'app » |
+| Accessibility | Voir si une app a encore une fenêtre ouverte | Seulement pour « le bouton de fermeture quitte l'app », et pour laisser tranquille une app qui vous demande encore quelque chose après Close |
 | Vos dossiers | Trouver les gros fichiers dans Desktop, Documents et Downloads | macOS peut demander la première fois que vous cliquez sur Scan |
 | Notifications | Les alertes de swap et de pression | Seulement si vous les activez |
 | Login item | Lancer Boost à l'ouverture de session | Seulement si vous l'activez |
 | Admin password | `/usr/sbin/purge` | Seulement si vous activez la purge facultative du cache disque |
 
-Boost ne suit pas votre utilisation. Il fait deux sortes de requêtes réseau. La première est la vérification de mise à jour : il télécharge en HTTPS depuis `kernel-hunter.github.io` un petit fichier qui indique la dernière version. Il n'envoie aucun identifiant, seulement ce que tout téléchargement envoie (votre adresse IP et un User-Agent qui nomme la version de Boost). Cela n'arrive qu'une fois que vous avez accepté les vérifications automatiques, ou quand vous cliquez sur Check for Updates. Désactivez-la dans Settings, sous Updates.
+Boost ne suit pas votre utilisation. Il fait deux sortes de requêtes réseau. La première est la vérification de mise à jour : il télécharge en HTTPS depuis `kernel-hunter.github.io` un petit fichier qui indique la dernière version. Il n'envoie aucun identifiant, seulement ce que tout téléchargement envoie (votre adresse IP et un User-Agent qui nomme la version de Boost). Cela arrive à l'ouverture de Boost, toutes les quelques minutes pendant qu'il tourne, et quand vous cliquez sur Check for Updates. Désactivez la vérification automatique dans Settings, sous Updates.
 
 La seconde est un rapport de plantage. Si Boost plante ou se fige, il envoie ce qui a cassé, sa version, la version de macOS et le modèle du Mac, pour que le défaut puisse être corrigé. Pas de nom, pas de fichiers, pas de liste d'apps. Boost vous prévient avant le premier envoi, et un réglage dans Settings les arrête. Voir [SECURITY.md](SECURITY.md).
 

@@ -1,7 +1,9 @@
 # Releasing Boost
 
-The Mac and the Windows version are released together, on one page and with one
-version number. GitHub Actions builds and publishes both files. Then the
+The Mac and the Windows version are released on one page. Usually both get the same
+version number. To release only one, leave the version of the other as it is: its
+file from that version goes on the new page again, so links to the latest release
+keep working. Then run only the script of the app that changed in step 4. GitHub Actions builds and publishes both files. Then the
 maintainer signs them on their own Mac and adds them to the two update feeds,
 which is what makes installed copies offer the update.
 
@@ -16,8 +18,8 @@ which is what makes installed copies offer the update.
    git push origin v1.9.0
    ```
 
-   `.github/workflows/release.yml` checks that both versions match the tag, runs
-   the tests of both, and publishes `Boost.zip` and `Boost.exe`, or nothing if
+   `.github/workflows/release.yml` checks that the newer of the two versions matches the tag, runs
+   the tests of what is new, and publishes `Boost.zip` and `Boost.exe`, or nothing if
    either fails. Running the workflow by hand does the same without publishing.
 3. Write what is new above the notes that are there. Keep the part about which
    file to download, and the two SHA-256 lines, which the next step reads.

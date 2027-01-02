@@ -53,14 +53,16 @@ public final class Problems: ObservableObject {
         }
         // Asks the main thread to answer every few seconds. The clock used here
         // stops while the Mac sleeps, so a nap is not a freeze.
+        let main = pthread_mach_thread_np(pthread_self())
         watch = Task.detached(priority: .utility) {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                let asked = ProcessInfo.processInfo.systemUptime
-                let screen = await MainActor.run { TabSelection.shared.addOn ?? TabSelection.shared.tab.rawValue }
-                guard let wait = Self.froze(asked: asked, answered: ProcessInfo.processInfo.systemUptime) else { continue }
+                let answer = await Self.ask(main) {
+                    await MainActor.run { TabSelection.shared.addOn ?? TabSelection.shared.tab.rawValue }
+                }
+                guard let wait = Self.froze(asked: 0, answered: answer.wait) else { continue }
                 Self.list.add(Problem(kind: .freeze, at: Date(), version: Self.version,
-                                      what: String(format: "Did not answer for %.1f seconds, on the %@ screen", wait, screen)))
+                                      what: Self.frozen(wait, on: answer.screen, in: answer.places)))
             }
         }
     }
@@ -74,6 +76,26 @@ public final class Problems: ObservableObject {
             list.add(problem)
             await Reports.shared.send()
         }
+    }
+
+    /// How long the thread took to answer, and what it was in when it took long.
+    /// Looked at while it lasts: afterwards nothing shows what it was.
+    nonisolated static func ask(_ thread: thread_act_t, lookAfter: TimeInterval = 1.5,
+                                _ answer: @Sendable () async -> String) async -> (wait: TimeInterval, screen: String, places: [String]) {
+        let asked = ProcessInfo.processInfo.systemUptime
+        let look = Task.detached(priority: .userInitiated) { () -> [String] in
+            // This clock stands still while the Mac sleeps, like the one above.
+            guard (try? await Task.sleep(for: .seconds(lookAfter), clock: .suspending)) != nil, !Task.isCancelled else { return [] }
+            return StuckThread.places(of: thread)
+        }
+        let screen = await answer()
+        let wait = ProcessInfo.processInfo.systemUptime - asked
+        look.cancel()
+        return (wait, screen, await look.value)
+    }
+
+    nonisolated static func frozen(_ wait: TimeInterval, on screen: String, in places: [String]) -> String {
+        ([String(format: "Did not answer for %.1f seconds, on the %@ screen", wait, screen)] + places).joined(separator: "\n")
     }
 
     nonisolated static func froze(asked: TimeInterval, answered: TimeInterval) -> TimeInterval? {

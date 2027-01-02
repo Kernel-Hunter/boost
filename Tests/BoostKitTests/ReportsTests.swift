@@ -30,6 +30,16 @@ struct ReportsTests {
         #expect(!text.contains("private words") && !text.contains(NSUserName()) && !text.contains("Users"))
     }
 
+    @Test("Two freezes are one fault when the same part of Boost was busy")
+    func sameFreeze() {
+        func key(_ seconds: Double, _ places: [String]) -> String {
+            Reports.signature(Problem(kind: .freeze, at: Date(), version: "1.9", what: Problems.frozen(seconds, on: "disk", in: places)))
+        }
+        #expect(key(2, ["libsystem_kernel.dylib  read", "Boost  slow", "Boost  main"]) == key(3, ["libsystem_malloc.dylib  malloc", "Boost  slow", "Boost  other"]))
+        #expect(key(2, ["Boost  slow"]) != key(2, ["Boost  another"]))
+        #expect(key(2, []) == key(3, []))
+    }
+
     @Test("A figure that cannot be true goes out in words the service takes")
     func figure() async throws {
         let (reports, list, _) = try fixture(since: Date(timeIntervalSince1970: 900)), sent = Sent()

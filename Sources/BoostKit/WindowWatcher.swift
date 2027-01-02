@@ -39,7 +39,19 @@ final class WindowWatcher {
     /// Called whenever an app is quit, for logging in tests and the UI.
     var onQuit: (String) -> Void = { _ in }
 
+    /// An app that may be quit, and how.
+    struct App { let pid: pid_t; let name: String; let quit: () -> Void }
+    /// These four are replaced in tests, where there are no such apps to ask.
+    var allowed: () -> Bool = { WindowWatcher.hasPermission }
+    lazy var apps: () -> [App] = { [weak self] in self?.running() ?? [] }
+    var windows: @Sendable (pid_t) async -> Int? = { await OtherWindows.count(of: $0) }
+    /// Whether it has a window on another desktop, where the count does not look.
+    var elsewhere: (pid_t) -> Bool = { WindowPlaces.hasWindow($0) }
+
     private var timer: Timer?
+    /// The apps being asked now. An app that hangs takes a second to give up on,
+    /// so the next round waits for this one to end.
+    private(set) var round: Task<Void, Never>?
     private var startedAt: Date?
     private var emptySince: [pid_t: Date] = [:]
     /// Apps we have actually seen holding a window. Only matters during the
@@ -88,7 +100,9 @@ final class WindowWatcher {
         }
     }
 
-    private func stop() {
+    func stop() {
+        round?.cancel()
+        round = nil
         timer?.invalidate()
         timer = nil
         startedAt = nil
@@ -96,71 +110,71 @@ final class WindowWatcher {
         everHadWindows.removeAll()
     }
 
-    private func windowCount(_ pid: pid_t) -> Int? {
-        var value: CFTypeRef?
-        let err = AXUIElementCopyAttributeValue(
-            AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
-        guard err == .success, let windows = value as? [AXUIElement] else { return nil }
-        return windows.count
-    }
-
-    private func tick() {
-        guard Self.hasPermission else { return }
-        let now = Date()
-        var seen = Set<pid_t>()
-
-        for app in NSWorkspace.shared.runningApplications
-        where app.activationPolicy == .regular && !app.isTerminated {
-            let pid = app.processIdentifier
+    private func running() -> [App] {
+        let now = Date(), kept = keepList()
+        return NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, !app.isTerminated else { return nil }
             let name = app.localizedName ?? ""
             let id = app.bundleIdentifier ?? name
-
-            if Guard.isProtected(id: id, name: name) { continue }   // Finder, Boost, the desktop
-            if keepList().contains(id) { continue }                  // you pinned it
-            if let launched = app.launchDate, now.timeIntervalSince(launched) < launchGrace { continue }
-
-            seen.insert(pid)
-            guard let count = windowCount(pid) else { continue }    // unreadable: leave it alone
-
-            if count > 0 {
-                emptySince[pid] = nil
-                everHadWindows.insert(pid)
-                continue
-            }
-            // Never seen it with a window — only a pass during the initial
-            // grace window. Past that, it's judged like everything else.
-            if !everHadWindows.contains(pid) {
-                let sinceStart = startedAt.map { now.timeIntervalSince($0) } ?? .infinity
-                if sinceStart < launchGrace { continue }
-            }
-
-            if let since = emptySince[pid] {
-                if now.timeIntervalSince(since) >= settleDelay {
-                    // Left running rather than quit into the middle of a
-                    // Free Memory or Close reading. emptySince is untouched,
-                    // so the next tick simply tries again — this defers the
-                    // quit rather than losing it.
-                    guard canQuitNow() else { continue }
-                    // Its window may be on another desktop, where the count
-                    // above does not look.
-                    guard !WindowPlaces.hasWindow(pid) else { emptySince[pid] = now; continue }
-                    emptySince[pid] = nil
-                    onQuit(name)
-                    // Unrefusable, straight away — not a lesser version of a
-                    // real quit. By the time an app's window count is genuinely
-                    // zero, the close has already fully happened: if there was
-                    // anything unsaved, macOS already put up that sheet and the
-                    // window would still be here. There is nothing left for a
-                    // polite terminate() to protect, only apps (Spotify, YT
-                    // Music) that accept it, stop what they're doing, and then
-                    // just never exit — which is what made this feel broken.
-                    app.forceTerminate()
-                }
-            } else {
-                emptySince[pid] = now
-            }
+            if Guard.isProtected(id: id, name: name) { return nil }   // Finder, Boost, the desktop
+            if kept.contains(id) { return nil }                        // you pinned it
+            if let launched = app.launchDate, now.timeIntervalSince(launched) < launchGrace { return nil }
+            // Unrefusable, straight away — not a lesser version of a
+            // real quit. By the time an app's window count is genuinely
+            // zero, the close has already fully happened: if there was
+            // anything unsaved, macOS already put up that sheet and the
+            // window would still be here. There is nothing left for a
+            // polite terminate() to protect, only apps (Spotify, YT
+            // Music) that accept it, stop what they're doing, and then
+            // just never exit — which is what made this feel broken.
+            return App(pid: app.processIdentifier, name: name) { app.forceTerminate() }
         }
+    }
+
+    func tick() {
+        guard round == nil, allowed() else { return }
+        let apps = apps(), windows = windows
+        let seen = Set(apps.map(\.pid))
         emptySince = emptySince.filter { seen.contains($0.key) }
         everHadWindows.formIntersection(seen)
+        round = Task {
+            for app in apps {
+                let count = await windows(app.pid)
+                // Switched off meanwhile.
+                guard !Task.isCancelled else { return }
+                // Judged at once, before another app is asked: a window may open any time.
+                // No answer: leave it alone, and wait anew once it does answer.
+                if let count { judge(app, windows: count) } else { emptySince[app.pid] = nil }
+            }
+            round = nil
+        }
+    }
+
+    private func judge(_ app: App, windows count: Int) {
+        let now = Date(), pid = app.pid
+        if count > 0 {
+            emptySince[pid] = nil
+            everHadWindows.insert(pid)
+            return
+        }
+        // Never seen it with a window — only a pass during the initial
+        // grace window. Past that, it's judged like everything else.
+        if !everHadWindows.contains(pid) {
+            let sinceStart = startedAt.map { now.timeIntervalSince($0) } ?? .infinity
+            if sinceStart < launchGrace { return }
+        }
+        guard let since = emptySince[pid] else { emptySince[pid] = now; return }
+        guard now.timeIntervalSince(since) >= settleDelay else { return }
+        // Left running rather than quit into the middle of a
+        // Free Memory or Close reading. emptySince is untouched,
+        // so the next tick simply tries again — this defers the
+        // quit rather than losing it.
+        guard canQuitNow() else { return }
+        guard !elsewhere(pid) else { emptySince[pid] = now; return }
+        emptySince[pid] = nil
+        // Others may have taken seconds to answer, and it may be pinned since.
+        guard apps().contains(where: { $0.pid == pid }) else { return }
+        onQuit(app.name)
+        app.quit()
     }
 }

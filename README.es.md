@@ -58,7 +58,7 @@ Requiere macOS 14 o posterior. Un único binario universal para Apple Silicon e 
 
 ### Actualización
 
-Desde la 1.5.0, Boost se actualiza solo. Elige Check for Updates… en el menú de Boost, o deja que compruebe al abrirse y cada cinco minutos (te lo pregunta la segunda vez que lo abres). Cuando hay una versión nueva ves qué ha cambiado y haces clic en Install. No hay nada que borrar ni descargar a mano, y funciona igual si lo instalaste con Homebrew.
+Desde la 1.5.0, Boost se actualiza solo. Elige Check for Updates… en el menú de Boost, o deja que compruebe al abrirse y cada cinco minutos. Cuando hay una versión nueva ves qué ha cambiado y haces clic en Install. No hay nada que borrar ni descargar a mano, y funciona igual si lo instalaste con Homebrew.
 
 Si tienes la 1.4.1 o una anterior, actualiza una vez a la antigua usanza (`brew upgrade --cask boost`, o descarga el zip nuevo). A partir de ahí lo hace la app.
 
@@ -149,13 +149,13 @@ Cuenta con unos cientos de MB hasta cerca de un gigabyte en una ejecución típi
 | Qué | Para qué | Cuándo |
 | --- | --- | --- |
 | Ninguno | Leer la tabla de procesos y las estadísticas de memoria, y enviar señales a tus propias apps | Siempre |
-| Accessibility | Contar las ventanas abiertas de una app | Solo para «el botón de cerrar sale de la app» |
+| Accessibility | Ver si una app aún tiene una ventana abierta | Solo para «el botón de cerrar sale de la app» y para no tocar una app que todavía te pregunta algo después de Close |
 | Tus carpetas | Encontrar archivos grandes en Desktop, Documents y Downloads | macOS puede preguntar la primera vez que pulsas Scan |
 | Notifications | Los avisos de swap y presión | Solo si los activas |
 | Login item | Iniciar Boost al arrancar sesión | Solo si lo activas |
 | Admin password | `/usr/sbin/purge` | Solo si activas la purga opcional de la caché de disco |
 
-Boost no registra cómo lo usas. Hace dos tipos de petición de red. La primera es la comprobación de actualizaciones: descarga por HTTPS un archivo pequeño que indica la última versión desde `kernel-hunter.github.io`. No envía identificadores, solo lo que envía cualquier descarga (tu dirección IP y un User-Agent con la versión de Boost). Ocurre solo después de que aceptes las comprobaciones automáticas, o cuando haces clic en Check for Updates. Se desactiva en Settings, en Updates.
+Boost no registra cómo lo usas. Hace dos tipos de petición de red. La primera es la comprobación de actualizaciones: descarga por HTTPS un archivo pequeño que indica la última versión desde `kernel-hunter.github.io`. No envía identificadores, solo lo que envía cualquier descarga (tu dirección IP y un User-Agent con la versión de Boost). Ocurre al abrir Boost, cada pocos minutos mientras funciona y cuando haces clic en Check for Updates. La comprobación automática se desactiva en Settings, en Updates.
 
 La segunda es un informe de fallo. Si Boost se cierra por un error o se bloquea, envía qué falló, su versión, la versión de macOS y el modelo del Mac, para poder corregirlo. Sin nombre, sin archivos, sin lista de apps. Boost te avisa antes del primero, y un ajuste en Settings los detiene. Consulta [SECURITY.md](SECURITY.md).
 

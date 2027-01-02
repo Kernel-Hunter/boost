@@ -58,7 +58,7 @@ macOS 14 이상이 필요합니다. Apple Silicon과 Intel을 모두 지원하�
 
 ### 업데이트
 
-1.5.0부터 Boost는 스스로 업데이트합니다. Boost 메뉴에서 Check for Updates…를 선택하거나, 열 때와 그 뒤 5분마다 자동으로 확인하게 두면 됩니다(두 번째로 열 때 먼저 물어봅니다). 새 버전이 나오면 바뀐 내용이 표시되고 Install을 누르면 됩니다. 직접 지우거나 내려받을 것이 없으며, Homebrew로 설치했어도 똑같이 동작합니다.
+1.5.0부터 Boost는 스스로 업데이트합니다. Boost 메뉴에서 Check for Updates…를 선택하거나, 열 때와 그 뒤 5분마다 자동으로 확인하게 두면 됩니다. 새 버전이 나오면 바뀐 내용이 표시되고 Install을 누르면 됩니다. 직접 지우거나 내려받을 것이 없으며, Homebrew로 설치했어도 똑같이 동작합니다.
 
 1.4.1 이하 버전이라면 예전 방식으로 한 번만 업데이트하세요(`brew upgrade --cask boost` 또는 새 zip 다운로드). 그 뒤로는 앱이 알아서 합니다.
 
@@ -149,13 +149,13 @@ Mem Reduct 같은 Windows 도구는 `EmptyWorkingSet`을 호출해 한 프로세
 | 항목 | 이유 | 시점 |
 | --- | --- | --- |
 | 없음 | 프로세스 테이블과 메모리 통계를 읽고, 사용자의 앱에 시그널을 보냄 | 항상 |
-| Accessibility | 앱의 열린 창 수 세기 | “닫기 버튼으로 앱 종료”를 쓸 때만 |
+| Accessibility | 앱에 아직 열린 창이 있는지 확인 | “닫기 버튼으로 앱 종료”를 쓸 때와, Close 뒤에도 아직 무언가를 묻고 있는 앱을 그대로 두기 위해서만 |
 | 내 폴더 | Desktop, Documents, Downloads에서 큰 파일 찾기 | 처음 Scan을 누를 때 macOS가 물어볼 수 있음 |
 | Notifications | 스왑과 메모리 압력 알림 | 켠 경우에만 |
 | Login item | 로그인 시 Boost 시작 | 켠 경우에만 |
 | Admin password | `/usr/sbin/purge` | 선택 사항인 디스크 캐시 비우기를 켠 경우에만 |
 
-Boost는 사용 방식을 추적하지 않습니다. 네트워크 요청은 두 가지입니다. 첫 번째는 업데이트 확인입니다. 최신 버전을 적은 작은 파일을 HTTPS로 `kernel-hunter.github.io`에서 내려받습니다. 식별자는 보내지 않으며, 어떤 다운로드에서든 전달되는 정보(IP 주소, 그리고 Boost 버전을 밝히는 User-Agent)만 전달됩니다. 자동 확인에 동의한 뒤이거나 Check for Updates를 눌렀을 때만 일어납니다. Settings의 Updates에서 끌 수 있습니다.
+Boost는 사용 방식을 추적하지 않습니다. 네트워크 요청은 두 가지입니다. 첫 번째는 업데이트 확인입니다. 최신 버전을 적은 작은 파일을 HTTPS로 `kernel-hunter.github.io`에서 내려받습니다. 식별자는 보내지 않으며, 어떤 다운로드에서든 전달되는 정보(IP 주소, 그리고 Boost 버전을 밝히는 User-Agent)만 전달됩니다. Boost를 열 때, 실행 중 몇 분마다, 그리고 Check for Updates를 눌렀을 때 일어납니다. 자동 확인은 Settings의 Updates에서 끌 수 있습니다.
 
 두 번째는 충돌 보고서입니다. Boost가 충돌하거나 멈추면 문제를 고칠 수 있도록 무엇이 고장 났는지, Boost 버전, macOS 버전, Mac 모델을 보냅니다. 이름, 파일, 앱 목록은 보내지 않습니다. 첫 보고서 전에 Boost가 알려 주며, Settings의 스위치로 끌 수 있습니다. [SECURITY.md](SECURITY.md)를 참고하세요.
 

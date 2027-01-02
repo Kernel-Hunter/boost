@@ -103,7 +103,7 @@ The pictures show the Mac app. The Windows app has the same screens, [shown belo
 - On a Mac, eleven app icons, by themselves or on a light or dark background, also in the Dock when Boost is closed.
 - Two materials. Glass is the usual one. Matte has solid surfaces and quieter colors, with no glass and no glow.
 - A Simple view, if you want less on screen: one figure and your apps, without the charts.
-- An alert when memory stays tight, with the name of the app behind it. On a Mac also when swap grows.
+- An alert when memory stays tight, with the name of the app behind it. Also when swap grows, which Windows calls the page file.
 
 ### The same app on Windows
 
@@ -256,7 +256,7 @@ On a Mac:
 | What | Why | When |
 | --- | --- | --- |
 | None | Reading the process table and memory stats, and signalling your own apps | Always |
-| Accessibility | Counting an app's open windows | Only for "close button quits the app" |
+| Accessibility | Seeing whether an app still has a window open | Only for "close button quits the app", and to leave an app alone that still asks something after Close |
 | Your folders | Finding large files in Desktop, Documents and Downloads | macOS may ask the first time you press Scan |
 | Notifications | The swap and pressure alerts | Only if you turn them on |
 | Login item | Starting Boost at login | Only if you turn it on |
@@ -269,8 +269,8 @@ Boost does not track how you use it. It makes two kinds of network request. The
 first is the update check: it downloads a small file listing the latest version from
 `kernel-hunter.github.io` over HTTPS. It sends no identifiers, only what any
 download sends (your IP address, and a User-Agent naming Boost's version). It
-happens only after you say yes to automatic checks, or when you click Check for
-Updates. Turn it off in Settings, under Updates.
+happens when Boost opens, every few minutes while it runs, and when you click Check for Updates. Turn the
+automatic one off in Settings, under Updates.
 
 The second is a crash report. If Boost crashes, freezes or reads a figure that cannot
 be true, it sends what broke, its own version, the macOS version and the Mac's model,
