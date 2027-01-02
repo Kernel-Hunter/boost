@@ -627,7 +627,9 @@ namespace Boost
                 using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
                     if (value) k.SetValue("Boost", "\"" + Program.Self + "\" --background"); else k.DeleteValue("Boost", false);
                 // Switched on here is on, also when it was switched off there before.
-                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) if (k != null) k.DeleteValue("Boost", false);
+                try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) if (k != null) k.DeleteValue("Boost", false); }
+                catch (System.Security.SecurityException) { if (value && !StartsWithWindows) Say("Windows keeps Boost switched off. Switch it on in Task Manager, under Startup."); }
+                catch (UnauthorizedAccessException) { if (value && !StartsWithWindows) Say("Windows keeps Boost switched off. Switch it on in Task Manager, under Startup."); }
             }
         }
     }
