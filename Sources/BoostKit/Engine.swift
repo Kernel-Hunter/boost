@@ -573,7 +573,8 @@ public final class Engine: ObservableObject {
             // "Save changes before closing?" is itself a window — and killing
             // it there destroys exactly the work the prompt existed to save.
             // An app that is genuinely just refusing to leave has none.
-            guard self.hasNothingOnScreen(stillHere) else { return }
+            guard await self.hasNothingOnScreen(stillHere),
+                  Self.stillRunning(item, among: self.items) != nil else { return }
             self.sendQuit(stillHere, force: true)
         }
     }
@@ -591,19 +592,10 @@ public final class Engine: ObservableObject {
     ///
     /// Unreadable (no Accessibility permission, or a process we can't inspect)
     /// counts as "something is showing", so we never force on a guess.
-    private func hasNothingOnScreen(_ item: Item) -> Bool {
-        guard let pid = item.runningAppPID else { return false }
-        var value: CFTypeRef?
-        let err = AXUIElementCopyAttributeValue(
-            AXUIElementCreateApplication(pid), kAXWindowsAttribute as CFString, &value)
-        guard err == .success, let windows = value as? [AXUIElement] else { return false }
-        let showing = windows.contains { w in
-            var mini: CFTypeRef?
-            AXUIElementCopyAttributeValue(w, kAXMinimizedAttribute as CFString, &mini)
-            return (mini as? Bool) != true      // a visible (non-minimised) window
-        }
+    private func hasNothingOnScreen(_ item: Item) async -> Bool {
+        guard let pid = item.runningAppPID, await OtherWindows.showsNothing(pid) else { return false }
         // The list leaves out windows on other desktops and in full screen.
-        return !showing && !WindowPlaces.hasWindow(pid)
+        return !WindowPlaces.hasWindow(pid)
     }
 
     private func sendQuit(_ item: Item, force: Bool) {
