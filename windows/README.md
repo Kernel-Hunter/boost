@@ -117,7 +117,8 @@ always carries a warning, where the Mac app splits them in two.
 
 ## Not there yet
 
-- Temperatures, which Windows only gives to a driver.
+- Temperatures. Windows gives that of the processor only to a driver. Graphics chips and NVMe
+  drives may tell theirs without one, which has not been tried.
 - Leftovers of uninstalled apps. Uninstall opens the maker's own uninstaller.
 - Pausing apps automatically in the background, and cleaning on a schedule. Switching to a
   paused app may not wake it on Windows, so somebody could find it frozen.

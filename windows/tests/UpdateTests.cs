@@ -193,7 +193,7 @@ namespace Boost
                 Engine = new Engine { IsActive = () => false };
                 foreach (string s in new[] { "updateChecks", "updateInstalls" }) Engine.Settings.Set(s, true);
                 foreach (string s in new[] { "lastVersion", "updatedAt" }) Engine.Settings.Set(s, "");
-                Engine.Alert += (title, text) => Told.Add(title);
+                Engine.Alert += (title, text, where) => { Told.Add(title); Check.Equal("updates", where); };
                 Updates = new Updates(Engine, Exe, address + "/feed", Convert.ToBase64String(Signer.Public), new Version(current)) { Leave = () => Left = true, InUse = () => false };
             }
             private void Serve()

@@ -129,8 +129,9 @@ namespace Boost
         [Test("Start with Windows is written with quotes, starts in the background, and is taken out again")]
         static void Startup()
         {
-            string real = Engine.RunKey, mine = @"Software\Boost-test-" + Guid.NewGuid().ToString("N");
+            string real = Engine.RunKey, approved = Engine.ApprovedKey, mine = @"Software\Boost-test-" + Guid.NewGuid().ToString("N");
             Engine.RunKey = mine;
+            Engine.ApprovedKey = mine + @"\Approved";
             try
             {
                 UiTests.Sta(() =>
@@ -140,12 +141,23 @@ namespace Boost
                     engine.StartsWithWindows = true;
                     using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(mine)) Check.Equal("\"" + Program.Self + "\" --background", (string)k.GetValue("Boost"));
                     Check.True(engine.StartsWithWindows, "not on");
+                    // What Task Manager writes when it is switched off and on there.
+                    using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(mine + @"\Approved"))
+                    {
+                        k.SetValue("Boost", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, Microsoft.Win32.RegistryValueKind.Binary);
+                        Check.True(!engine.StartsWithWindows, "on, and switched off in Task Manager");
+                        k.SetValue("Boost", new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, Microsoft.Win32.RegistryValueKind.Binary);
+                        Check.True(engine.StartsWithWindows, "off, and switched on in Task Manager");
+                        k.SetValue("Boost", new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 }, Microsoft.Win32.RegistryValueKind.Binary);
+                        engine.StartsWithWindows = true;
+                        Check.True(engine.StartsWithWindows, "switched on in Boost, and still off for Windows");
+                    }
                     engine.StartsWithWindows = false;
                     engine.StartsWithWindows = false;
                     Check.True(!engine.StartsWithWindows, "still on");
                 });
             }
-            finally { Engine.RunKey = real; Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(mine, false); }
+            finally { Engine.RunKey = real; Engine.ApprovedKey = approved; Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(mine, false); }
         }
 
         [Test("A Keep list or settings file that is locked at the start is not taken for an empty one, and is not overwritten")]

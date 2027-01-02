@@ -206,7 +206,7 @@ namespace Boost
         {
             if (Newest.Equals(toldOutside) || Newest.Equals(putOff) || !UpdateRules.Notifies(engine.IsActive(), IsQuiet)) return;
             toldOutside = Newest;
-            engine.Tell("Boost " + Newest + " is " + (ready ? "ready" : "available"), ready ? "Restart Boost to use it. It takes a few seconds." : "Open Boost to get it.");
+            engine.Tell("Boost " + Newest + " is " + (ready ? "ready" : "available"), ready ? "Restart Boost to use it. It takes a few seconds." : "Open Boost to get it.", "updates");
         }
 
         public string Status(DateTime now)
