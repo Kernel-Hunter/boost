@@ -84,7 +84,8 @@ public final class Problems: ObservableObject {
                                 _ answer: @Sendable () async -> String) async -> (wait: TimeInterval, screen: String, places: [String]) {
         let asked = ProcessInfo.processInfo.systemUptime
         let look = Task.detached(priority: .userInitiated) { () -> [String] in
-            guard (try? await Task.sleep(for: .seconds(lookAfter))) != nil else { return [] }
+            // This clock stands still while the Mac sleeps, like the one above.
+            guard (try? await Task.sleep(for: .seconds(lookAfter), clock: .suspending)) != nil, !Task.isCancelled else { return [] }
             return StuckThread.places(of: thread)
         }
         let screen = await answer()

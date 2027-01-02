@@ -52,9 +52,15 @@ final class Reports: ObservableObject {
             .suffix(most))
     }
 
-    /// Two freezes on one screen are one fault, however long each took.
+    /// Two freezes on one screen in the same part of Boost are one fault, however
+    /// long each took and whatever macOS was doing for it.
     nonisolated static func signature(_ problem: Problem) -> String {
-        problem.what.replacingOccurrences(of: #"[0-9]+(\.[0-9]+)?"#, with: "#", options: .regularExpression)
+        var what = problem.what
+        if problem.kind == .freeze {
+            let lines = what.split(separator: "\n")
+            what = [lines.first, lines.dropFirst().first { $0.hasPrefix("Boost") }].compactMap { $0.map(String.init) }.joined(separator: "\n")
+        }
+        return what.replacingOccurrences(of: #"[0-9]+(\.[0-9]+)?"#, with: "#", options: .regularExpression)
     }
 
     nonisolated static func report(_ problem: Problem, app: String, macOS: String, mac: String) -> Report {
