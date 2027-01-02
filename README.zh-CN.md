@@ -58,7 +58,7 @@ cd boost && ./Scripts/build.sh
 
 ### 更新
 
-从 1.5.0 起，Boost 可以自行更新。在 Boost 菜单中选择 Check for Updates…，或者让它在打开时以及之后每五分钟检查一次（第二次打开时会先征求你的同意）。有新版本时，你会看到更新内容，点击 Install 即可。不用手动删除或下载任何东西，用 Homebrew 安装的也一样。
+从 1.5.0 起，Boost 可以自行更新。在 Boost 菜单中选择 Check for Updates…，或者让它在打开时以及之后每五分钟检查一次。有新版本时，你会看到更新内容，点击 Install 即可。不用手动删除或下载任何东西，用 Homebrew 安装的也一样。
 
 如果你用的是 1.4.1 或更早的版本，请先按旧方式更新一次（`brew upgrade --cask boost`，或下载新的 zip）。之后就由应用自己更新了。
 
@@ -149,13 +149,13 @@ Mem Reduct 这类 Windows 工具会调用 `EmptyWorkingSet`，让一个进程把
 | 项目 | 用途 | 何时需要 |
 | --- | --- | --- |
 | 无 | 读取进程表和内存统计，并向你自己的应用发送信号 | 始终 |
-| Accessibility | 统计应用打开的窗口数 | 仅用于“关闭按钮即退出应用” |
+| Accessibility | 查看应用是否还有打开的窗口 | 仅用于“关闭按钮即退出应用”，以及在点击 Close 后不打扰仍在向你提问的应用 |
 | 你的文件夹 | 在 Desktop、Documents 和 Downloads 中查找大文件 | 第一次点击 Scan 时 macOS 可能会询问 |
 | Notifications | swap 和内存压力提醒 | 仅在你开启时 |
 | Login item | 登录时启动 Boost | 仅在你开启时 |
 | Admin password | `/usr/sbin/purge` | 仅在你开启可选的磁盘缓存清理时 |
 
-Boost 不会跟踪你的使用方式。它有两种网络请求。第一种是检查更新：通过 HTTPS 从 `kernel-hunter.github.io` 下载一个列出最新版本的小文件。它不发送任何标识符，只有任何下载都会带的信息（你的 IP 地址，以及标明 Boost 版本的 User-Agent）。只有在你同意自动检查之后，或你点击 Check for Updates 时才会发生。可在 Settings 的 Updates 下关闭。
+Boost 不会跟踪你的使用方式。它有两种网络请求。第一种是检查更新：通过 HTTPS 从 `kernel-hunter.github.io` 下载一个列出最新版本的小文件。它不发送任何标识符，只有任何下载都会带的信息（你的 IP 地址，以及标明 Boost 版本的 User-Agent）。它会在 Boost 打开时、运行期间每隔几分钟，以及你点击 Check for Updates 时发生。自动检查可在 Settings 的 Updates 下关闭。
 
 第二种是崩溃报告。如果 Boost 崩溃或卡死，它会发送出错的内容、自身版本、macOS 版本和 Mac 型号，以便修复问题。不含姓名、文件或应用列表。第一次发送前 Boost 会告诉你，也可以在 Settings 中关闭。参见 [SECURITY.md](SECURITY.md)。
 

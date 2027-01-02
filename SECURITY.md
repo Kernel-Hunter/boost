@@ -64,7 +64,8 @@ before that message has been shown.
   freeze how long, on which screen and in which functions),
   Boost's version, the macOS version and the Mac's model. No name, no file, no
   list of apps, and nothing that ties two reports to the same Mac. The home
-  folder's name and email addresses are taken out before sending.
+  folder's name is taken out before sending, and the service takes out email
+  addresses before it keeps anything.
 - **On Windows**, from version 1.9.0, the same after a crash, a freeze or a figure that
   cannot be true, such as more memory in use than the PC has. It sends the functions
   involved or those figures, Boost's version, the Windows version, the amount of memory
