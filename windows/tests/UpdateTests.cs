@@ -193,7 +193,7 @@ namespace Boost
                 Engine = new Engine { IsActive = () => false };
                 foreach (string s in new[] { "updateChecks", "updateInstalls" }) Engine.Settings.Set(s, true);
                 foreach (string s in new[] { "lastVersion", "updatedAt" }) Engine.Settings.Set(s, "");
-                Engine.Alert += (title, text) => Told.Add(title);
+                Engine.Alert += (title, text, where) => { Told.Add(title); Check.Equal("updates", where); };
                 Updates = new Updates(Engine, Exe, address + "/feed", Convert.ToBase64String(Signer.Public), new Version(current)) { Leave = () => Left = true, InUse = () => false };
             }
             private void Serve()
@@ -230,6 +230,12 @@ namespace Boost
                 Updates.Check(true);
                 Check.True(UiTests.Pump(() => !Updates.Checking && Updates.News != News.Downloading, 20), "took too long");
                 return Status;
+            }
+            /// <summary>Waits for a look it takes by itself. Not by the time of the last one: a look here
+            /// is over before the clock of some versions of Windows goes on.</summary>
+            public bool LooksAgain()
+            {
+                return UiTests.Pump(() => { lock (Asked) return Asked.Count > 0 && !Updates.Checking; }, 10);
             }
             public string[] Files { get { return Directory.GetFiles(Folder).Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).ToArray(); } }
             public string Old { get { return Files.Single(f => f.EndsWith(".old")); } }
@@ -304,11 +310,10 @@ namespace Boost
                 Check.Equal("the old one", File.ReadAllText(r.Exe));
                 Check.True(!r.Left, "left");
                 // Looks again by itself, and does not fetch it.
-                DateTime? before = r.Updates.Checked;
                 r.Asked.Clear();
                 r.Updates.Start();
                 r.Updates.Looks = true;
-                Check.True(UiTests.Pump(() => r.Updates.Checked != before, 10), "did not look");
+                Check.True(r.LooksAgain(), "did not look");
                 UiTests.Pump(() => false, 0.5);
                 Check.Equal(1, r.Asked.Count(h => h.StartsWith("Host")));
             });
@@ -483,9 +488,9 @@ namespace Boost
                 r.Updates.Later();
                 r.Engine.IsActive = () => false;
                 r.Updates.Start();
-                DateTime? before = r.Updates.Checked;
+                r.Asked.Clear();
                 r.Updates.Looks = true;
-                Check.True(UiTests.Pump(() => r.Updates.Checked != before, 10), "did not look");
+                Check.True(r.LooksAgain(), "did not look");
                 Check.Equal(0, r.Told.Count);
                 Check.Equal(News.None, r.Updates.News);
             });

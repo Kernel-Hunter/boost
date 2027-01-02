@@ -169,7 +169,8 @@ namespace Boost
 
         public event Action Updated = delegate { }, Changed = delegate { };
         public event Action<string> Said = delegate { };
-        public event Action<string, string> Alert = delegate { };
+        /// <summary>Title, text, and the screen that a click on it opens.</summary>
+        public event Action<string, string, string> Alert = delegate { };
 
         private readonly string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         private readonly HashSet<ProcessKey> paused = new HashSet<ProcessKey>();
@@ -240,7 +241,7 @@ namespace Boost
 
         public void Say(string message) { Said(message); }
         /// <summary>Said by Windows, for when nobody is looking at Boost.</summary>
-        public void Tell(string title, string text) { Alert(title, text); }
+        public void Tell(string title, string text, string where) { Alert(title, text, where); }
         public void Touch() { Changed(); }
 
         // MARK: Reading
@@ -330,11 +331,11 @@ namespace Boost
                 if (alerts.Evaluate(Memory.Level != MemoryLevel.Easy, DateTime.UtcNow) && Settings.On("alerts"))
                 {
                     AppItem most = Items.Where(CanTouch).OrderByDescending(i => i.Bytes).FirstOrDefault();
-                    Alert("Your PC is short on memory", "It has been for over a minute." + (most == null ? "" : " " + most.Name + " is using " + Format.Bytes(most.Bytes) + "."));
+                    Alert("Your PC is short on memory", "It has been for over a minute." + (most == null ? "" : " " + most.Name + " is using " + Format.Bytes(most.Bytes) + "."), "memory");
                 }
             }
             if (pageAlerts.Evaluate(Memory.PageFileUsed, (ulong)Math.Max(1, Settings.Number("pageGB", 2)) << 30, DateTime.UtcNow) && Settings.On("pageAlerts"))
-                Alert("Windows is moving memory to the disk", Format.Bytes(Memory.PageFileUsed) + " is in the page file now. Closing something large helps.");
+                Alert("Windows is moving memory to the disk", Format.Bytes(Memory.PageFileUsed) + " is in the page file now. Closing something large helps.", "memory");
             if ((DateTime.UtcNow - lastSave).TotalMinutes > 5) SaveHistory();
             if ((DateTime.UtcNow - lastStrays).TotalSeconds > (IsVisible() ? 60 : 600)) CheckStrays();
             Updated();
@@ -605,14 +606,30 @@ namespace Boost
 
         /// <summary>Not a constant, so that a test can point it at a key of its own.</summary>
         public static string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        /// <summary>Where Task Manager and Settings keep what was switched off there. The Run key stays as it is then.</summary>
+        public static string ApprovedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
         public bool StartsWithWindows
         {
-            get { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return !Sample && k != null && k.GetValue("Boost") != null; }
+            get
+            {
+                if (Sample) return false;
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) if (k == null || k.GetValue("Boost") == null) return false;
+                // An odd first byte means off. No entry means that nobody touched it.
+                using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey))
+                {
+                    var state = k == null ? null : k.GetValue("Boost") as byte[];
+                    return state == null || state.Length == 0 || state[0] % 2 == 0;
+                }
+            }
             set
             {
                 if (Sample) return;
                 using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
                     if (value) k.SetValue("Boost", "\"" + Program.Self + "\" --background"); else k.DeleteValue("Boost", false);
+                // Switched on here is on, also when it was switched off there before.
+                try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(ApprovedKey, true)) if (k != null) k.DeleteValue("Boost", false); }
+                catch (System.Security.SecurityException) { if (value && !StartsWithWindows) Say("Windows keeps Boost switched off. Switch it on in Task Manager, under Startup."); }
+                catch (UnauthorizedAccessException) { if (value && !StartsWithWindows) Say("Windows keeps Boost switched off. Switch it on in Task Manager, under Startup."); }
             }
         }
     }

@@ -244,7 +244,7 @@ namespace Boost
         }
 
         [Test("Boost cannot close or pause itself")]
-        static void Self() { Check.True(Guard.IsProtected(@"C:\Users\x\Boost.exe"), "itself"); }
+        static void Self() { Check.True(Guard.IsProtected(@"C:\Users\x\Boost.exe"), "itself"); Check.True(Guard.IsProtected(@"C:\Users\x\Boost Pro.exe"), "Boost Pro"); }
 
         [Test("What cannot be named cannot be touched")]
         static void Nameless() { Check.True(Guard.IsProtected("") && Guard.IsProtected(null), "nameless"); }

@@ -20,8 +20,8 @@ namespace Boost
             "ApplicationFrameHost", "RuntimeBroker", "dllhost", "conhost", "OpenConsole", "audiodg", "spoolsv", "WUDFHost",
             // Pausing the virus scanner is what malware does.
             "MsMpEng", "NisSrv", "SecurityHealthService", "SecurityHealthSystray", "MpDefenderCoreService",
-            // Itself: a stopped Boost could wake nothing.
-            "Boost",
+            // Itself: a stopped Boost could wake nothing. And the paid one, which would stand beside it.
+            "Boost", "Boost Pro",
         };
 
         /// <summary>Whole names only, or an app called "Explorer Plus" could never be closed.</summary>

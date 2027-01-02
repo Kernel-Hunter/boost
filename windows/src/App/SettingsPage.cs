@@ -152,7 +152,7 @@ namespace Boost
         private UIElement[] AboutLines()
         {
             return new UIElement[] {
-                Line("Version", Program.Version + ". The only connection it makes is to look for updates, which you can turn off.", null),
+                Line("Version", Program.Version + ". It connects only to look for updates and to report a fault, and you can turn off both.", null),
                 Line("Source", "Free and open source, GPL-3.0.", UI.Pill(Sign.Globe, "GitHub", () => Browse(Home))),
                 UI.Rule(),
                 Line("Report a problem or an idea", "Opens GitHub in your browser, filled in.", UI.Pill(Sign.Bubble, "Tell Us", OpenFeedback)),

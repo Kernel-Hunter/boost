@@ -779,7 +779,7 @@ namespace Boost
                 points.Add(UI.Columns(new double[] { 0, -1 }, UI.Icon(Sign.Check, 10, Look.Brand, 2.8), words));
             }
             StackPanel left = UI.Stack(12, pro, UI.Stack(4, UI.Heavy(UI.Text(l.Title, 30)), UI.Wrapped(l.Line, 14, Look.Quiet)), UI.Stack(9, points.ToArray()),
-                UI.Wrapped("Boost Pro is a separate app. It runs on the Mac today and is not on sale yet. Everything else in Boost stays free.", 12, Look.Quiet));
+                UI.Wrapped("Boost Pro is a separate app for the Mac, and not on sale yet. There is none for Windows, where some of this is not possible. Everything else in Boost stays free.", 12, Look.Quiet));
             left.Width = 270;
 
             var example = new Grid { MaxWidth = 400, MaxHeight = 300, Margin = new Thickness(32, 0, 0, 0) };

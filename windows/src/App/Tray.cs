@@ -22,6 +22,8 @@ namespace Boost
         private readonly HwndSource keys;
         private Window panel;
         private DateTime closed;
+        /// <summary>The screen that a click on the last notification opens. Null only brings the window.</summary>
+        private string leads;
 
         public Tray(Engine engine, MainWindow window)
         {
@@ -29,7 +31,7 @@ namespace Boost
             this.window = window;
             icon = new Forms.NotifyIcon { Text = "Boost", Icon = OwnIcon(), Visible = true };
             icon.MouseClick += (s, e) => { if (e.Button == Forms.MouseButtons.Left) Toggle(); };
-            icon.BalloonTipClicked += (s, e) => window.Open("memory");
+            icon.BalloonTipClicked += (s, e) => { if (leads == null) window.Bring(); else if (leads == "updates") window.Open("settings", "updates"); else window.Open(leads); };
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Open Boost", null, (s, e) => window.Bring());
             menu.Items.Add("Free Memory", null, (s, e) => engine.FreeMemory());
@@ -40,7 +42,7 @@ namespace Boost
             icon.ContextMenuStrip = menu;
             engine.Alert += Balloon;
             // What happens while the window is closed is said here instead.
-            engine.Said += m => { if (m == null) Balloon("Boost is still here", "Click this icon to open it, or right-click to quit."); else if (!window.IsVisible && panel == null) Balloon("Boost", m); };
+            engine.Said += m => { if (m == null) Balloon("Boost is still here", "Click this icon to open it, or right-click to quit.", null); else if (!window.IsVisible && panel == null) Balloon("Boost", m, null); };
             engine.Updated += () =>
             {
                 string text = "Boost: memory " + Math.Round(engine.Memory.Pressure * 100) + "% full";
@@ -59,7 +61,7 @@ namespace Boost
             catch (ArgumentException) { return System.Drawing.SystemIcons.Application; }
         }
 
-        private void Balloon(string title, string text) { icon.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.None); }
+        private void Balloon(string title, string text, string where) { leads = where; icon.ShowBalloonTip(6000, title, text, Forms.ToolTipIcon.None); }
 
         private void Shortcut(bool say)
         {
