@@ -61,7 +61,7 @@ true, such as more memory in use than the Mac has, with those figures. Boost say
 before that message has been shown.
 
 - **What is sent.** What broke (the crash reason and the functions involved; for a
-  freeze how long, on which screen and in which functions),
+  freeze how long, on which screen and, from version 1.9.2, in which functions),
   Boost's version, the macOS version and the Mac's model. No name, no file, no
   list of apps, and nothing that ties two reports to the same Mac. The home
   folder's name is taken out before sending, and the service takes out email

@@ -2,6 +2,8 @@ name: Release
 
 # Cutting a release is pushing a tag like v1.9.0. It tests and builds the Mac and the
 # Windows version and publishes both on one page, or nothing at all when either fails.
+# An app whose version is older than the tag is not built: its file of that version goes
+# on the page again. So one of the two can be released without the other.
 # Nobody is offered it as an update before Scripts/appcast.sh and windows/offer.sh have
 # signed the two files on the maintainer's Mac.
 #
@@ -15,24 +17,36 @@ permissions:
   contents: read
 
 jobs:
-  # The tag and the two apps must not be able to disagree about the version.
+  # The tag must be the version of at least one app, and the other may only be older.
   version:
     runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.look.outputs.mac }}
+      windows: ${{ steps.look.outputs.windows }}
+      old: ${{ steps.look.outputs.old }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check that both apps have the version of the tag
+      - name: See which app the tag is for
+        id: look
         run: |
           MAC="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' Scripts/build.sh)"
           WINDOWS="$(sed -n 's/.*const string Version = "\([^"]*\)".*/\1/p' windows/src/App/Program.cs)"
           echo "Mac $MAC, Windows $WINDOWS, ${GITHUB_REF_TYPE} ${GITHUB_REF_NAME}"
-          [ "$GITHUB_REF_TYPE" = tag ] || exit 0
-          if [ "v$MAC" != "$GITHUB_REF_NAME" ] || [ "v$WINDOWS" != "$GITHUB_REF_NAME" ]; then
-            echo "Change VERSION in Scripts/build.sh and Version in windows/src/App/Program.cs to match the tag." >&2
+          echo "mac=$MAC" >> "$GITHUB_OUTPUT"
+          echo "windows=$WINDOWS" >> "$GITHUB_OUTPUT"
+          NEWEST="$(printf '%s\n%s\n' "$MAC" "$WINDOWS" | sort -V | tail -1)"
+          # Started by hand, both are always built.
+          if [ "$GITHUB_REF_TYPE" != tag ]; then exit 0; fi
+          if [ "v$NEWEST" != "$GITHUB_REF_NAME" ]; then
+            echo "Change VERSION in Scripts/build.sh or Version in windows/src/App/Program.cs to match the tag." >&2
             exit 1
           fi
+          if [ "$MAC" != "$NEWEST" ]; then echo "old=mac" >> "$GITHUB_OUTPUT"; fi
+          if [ "$WINDOWS" != "$NEWEST" ]; then echo "old=windows" >> "$GITHUB_OUTPUT"; fi
 
   mac:
     needs: version
+    if: needs.version.outputs.old != 'mac'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +72,7 @@ jobs:
 
   windows:
     needs: version
+    if: needs.version.outputs.old != 'windows'
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -78,7 +93,9 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [mac, windows]
+    needs: [version, mac, windows]
+    # One of the two may have been left out, but none may have failed.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -89,9 +106,16 @@ jobs:
           path: files
           merge-multiple: true
 
+      - name: Fetch the app that stays as it is
+        if: needs.version.outputs.old != ''
+        run: |
+          if [ "${{ needs.version.outputs.old }}" = windows ]
+          then bash Scripts/carry-over.sh Boost.exe "${{ needs.version.outputs.windows }}" files
+          else bash Scripts/carry-over.sh Boost.zip "${{ needs.version.outputs.mac }}" files; fi
+
       - name: Write the notes
         run: |
-          bash Scripts/release-notes.sh files/Boost.zip files/Boost.exe > notes.md
+          bash Scripts/release-notes.sh files/Boost.zip files/Boost.exe "${{ needs.version.outputs.mac }}" "${{ needs.version.outputs.windows }}" > notes.md
           cat notes.md >> "$GITHUB_STEP_SUMMARY"
 
       # What follows the # is the name shown on the page. The files keep theirs, because
